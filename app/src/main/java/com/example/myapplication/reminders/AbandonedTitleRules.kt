@@ -2,7 +2,10 @@ package com.example.myapplication.reminders
 
 import com.example.myapplication.data.models.AiringProgress
 import com.example.myapplication.data.models.WatchStatus
+import com.example.myapplication.domain.seasons.SeasonEpisode
 import com.example.myapplication.domain.seasons.SeasonEpisodesEntry
+import com.example.myapplication.domain.seasons.isAiringNow
+import com.example.myapplication.domain.seasons.latestSeasonEpisode
 import com.example.myapplication.domain.seasons.regularSeasons
 
 /** Чем считается прогресс тайтла: серии (аниме, сериал) или главы (манга). */
@@ -29,9 +32,9 @@ data class ReminderRecord(val lastAt: Long, val count: Int)
  * проверить тестами.
  *
  * Тайтл заброшен, если: просмотрено (прочитано) минимум [MIN_UNITS], с последней активности прошло
- * минимум [MIN_IDLE_DAYS], пользователь не отметил его «Просмотрено» или «Брошено», и впереди ещё
- * есть вышедший, но не просмотренный материал. Последнее и есть проверка «не закончился ли
- * тайтл»: если смотреть больше нечего, напоминать не о чем.
+ * минимум [MIN_IDLE_DAYS], пользователь не отметил его «Просмотрено» или «Брошено», и ПОСЛЕ места
+ * остановки есть вышедший материал. Последнее и есть проверка «не закончился ли тайтл»: если
+ * дальше смотреть нечего, напоминать не о чем.
  */
 object AbandonedTitleRules {
     const val MIN_UNITS = 2
@@ -65,18 +68,39 @@ object AbandonedTitleRules {
     fun isInWindow(hourOfDay: Int): Boolean = hourOfDay in WINDOW_START_HOUR until WINDOW_END_HOUR
 
     /**
-     * Сколько серий уже вышло и доступно, по тому же приоритету, что у карточки: расклад сезонов,
-     * затем снимок выходящего сезона, затем сохранённый счётчик. null = источники молчат, и
-     * проверить, не закончился ли тайтл, нечем (тогда не напоминаем).
+     * Вышло ли что-то ПОСЛЕ места остановки [watched]. Сравниваются позиции, а не количества: серии,
+     * пропущенные до этого места (смотрели в другом приложении), отметок не имеют, и счёт «отметок
+     * меньше, чем вышло» звал продолжать досмотренный до конца тайтл.
+     *
+     * Последняя вышедшая серия берётся как у карточки ([latestSeasonEpisode]); без расклада и номера
+     * сезона это счётчик первого сезона. Всё неясное (источники молчат, номер серии не помещается в
+     * свой сезон) = false: тогда не напоминаем.
      */
-    fun releasedEpisodes(layout: SeasonEpisodesEntry?, airing: AiringProgress?, stored: Int): Int? {
+    fun hasEpisodesAhead(
+        watched: SeasonEpisode,
+        layout: SeasonEpisodesEntry?,
+        airing: AiringProgress?,
+        stored: Int,
+    ): Boolean {
         val seasons = layout.regularSeasons()
-        if (seasons.isNotEmpty()) return seasons.sumOf { it.episodes }
-        airing?.airedEpisodes?.takeIf { it > 0 }?.let { return it }
-        return stored.takeIf { it > 0 }
+        // Закрытый снимок с сезоном дальше расклада — промах нумерации по цепочке приквелов.
+        val fresh = airing?.takeUnless { a ->
+            val last = seasons.lastOrNull() ?: return@takeUnless false
+            !a.isAiringNow() && (a.seasonNumber ?: 0) > last.seasonNumber
+        }
+        val latest = latestSeasonEpisode(layout, fresh)
+            ?: (fresh?.airedEpisodes?.takeIf { it > 0 } ?: stored.takeIf { it > 0 })
+                ?.let { SeasonEpisode(1, it) }
+            ?: return false
+        val ahead = compareValuesBy(latest, watched, { it.season }, { it.episode }) > 0
+        val own = seasons.firstOrNull { it.seasonNumber == watched.season }
+        // Серий просмотрено больше, чем в сезоне есть: у источника своя нумерация, и «следующий
+        // сезон» расклада может быть уже виденным. Верим только свежему снимку того же сезона.
+        if (own != null && watched.episode > own.episodes) return ahead && latest.season == watched.season
+        return ahead
     }
 
-    /** Есть ли что продолжать: вышедшего больше, чем сделанного. Неизвестное число = нет. */
+    /** Для манги: вышедшего больше, чем прочитано. Неизвестное число = нет. */
     fun hasUnfinishedContent(released: Int?, done: Int): Boolean = released != null && released > done
 
     /** Можно ли напомнить об этом тайтле с учётом истории. */

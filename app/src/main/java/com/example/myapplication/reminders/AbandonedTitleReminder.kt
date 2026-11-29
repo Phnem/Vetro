@@ -5,7 +5,9 @@ import com.example.myapplication.data.local.SeasonEpisodesStore
 import com.example.myapplication.data.local.SeriesSeasonsStore
 import com.example.myapplication.data.models.MediaType
 import com.example.myapplication.data.models.effectiveWatchStatus
+import com.example.myapplication.domain.seasons.SeasonEpisode
 import com.example.myapplication.domain.seasons.regularSeasons
+import com.example.myapplication.domain.seasons.watchedThroughPosition
 import com.example.myapplication.domain.status.AutoWatchStatusResolver
 import com.example.myapplication.manga.data.MangaReadingStore
 import com.example.myapplication.media.progress.EpisodePlaybackStore
@@ -16,7 +18,7 @@ import java.util.Calendar
 /**
  * Фоновая проверка «не бросили ли что-то на полпути». Вызывается из `AnimeUpdateWorker` ПОСЛЕ проверки
  * новых серий, глав и обновления раскладов сезонов, поэтому счётчики вышедшего к этому моменту свежие:
- * это и есть обязательная проверка «не закончился ли тайтл» (см. [AbandonedTitleRules.hasUnfinishedContent]).
+ * это и есть обязательная проверка «не закончился ли тайтл» (см. [AbandonedTitleRules.hasEpisodesAhead]).
  *
  * За один вызов показывается не больше одного напоминания, и только в дневное окно по местному времени.
  */
@@ -88,12 +90,25 @@ class AbandonedTitleReminder(
                 .maxOfOrNull { it.updatedAt } ?: return@mapNotNull null
             if (!AbandonedTitleRules.isIdleLongEnough(last, t)) return@mapNotNull null
             val layout = layouts[anime.id]
-            val released = AbandonedTitleRules.releasedEpisodes(layout, airing[anime.id], anime.episodes)
-            if (!AbandonedTitleRules.hasUnfinishedContent(released, watched.size)) return@mapNotNull null
-            if (!AbandonedTitleRules.passesHistory(history.perTitle[anime.id], last, t)) return@mapNotNull null
-            val furthest = watched.keys.maxWithOrNull(compareBy({ it.season }, { it.episode }))
+            val seasons = layout.regularSeasons()
+            val fromPlayback = watched.keys.maxWithOrNull(compareBy({ it.season }, { it.episode }))
                 ?: return@mapNotNull null
-            val multiSeason = layout.regularSeasons().size > 1 || furthest.season > 1
+            // Место остановки то же, что в списке серий: у аниме учитывается и счётчик тайтла.
+            val furthest = watchedThroughPosition(
+                countsAsWatched = anime.mediaType == MediaType.ANIME,
+                count = anime.episodes,
+                seasons = seasons,
+                ownSeasonNumber = seasons.firstOrNull { s ->
+                    (anime.anilistId != null && s.anilistId == anime.anilistId) ||
+                        (anime.malId != null && s.malId == anime.malId)
+                }?.seasonNumber,
+                playbackFurthest = SeasonEpisode(fromPlayback.season, fromPlayback.episode),
+            ) ?: return@mapNotNull null
+            if (!AbandonedTitleRules.hasEpisodesAhead(furthest, layout, airing[anime.id], anime.episodes)) {
+                return@mapNotNull null
+            }
+            if (!AbandonedTitleRules.passesHistory(history.perTitle[anime.id], last, t)) return@mapNotNull null
+            val multiSeason = seasons.size > 1 || furthest.season > 1
             AbandonedCandidate(
                 animeId = anime.id,
                 title = anime.title,
