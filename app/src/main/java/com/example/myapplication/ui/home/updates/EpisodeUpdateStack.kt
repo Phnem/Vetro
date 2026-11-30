@@ -555,8 +555,9 @@ fun EpisodeUpdateStack(
                     ) {
                         EpisodeUpdateCard(
                             update = update,
-                            // Memo: resolve пути идёт в БД, а стопка рекомпозируется каждый кадр драга.
-                            coverPath = remember(update.animeId) { coverPathFor(update.animeId) },
+                            // Без remember: пути грузятся отдельно от уведомлений и могут прийти позже
+                            // карточки — запомненный null оставил бы заглушку вместо обложки.
+                            coverPath = coverPathFor(update.animeId),
                             episodeLabel = episodeLabelFor(update),
                             isDark = isDark,
                             // Задней карточке бэкдроп не нужен: у её материала нет размытия, а под

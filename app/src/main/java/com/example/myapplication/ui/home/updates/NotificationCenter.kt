@@ -232,7 +232,7 @@ fun NotificationCenter(
                         update = update,
                         reveal = { itemReveal(p(), index) },
                         bellCenter = bellCenter,
-                        coverPath = remember(update.animeId) { coverPathFor(update.animeId) },
+                        coverPath = coverPathFor(update.animeId),
                         episodeLabel = episodeLabelFor(update),
                         backdrop = backdrop,
                         material = material,
@@ -296,7 +296,7 @@ fun NotificationCenter(
                 ) {
                     EpisodeUpdateCard(
                         update = card.update,
-                        coverPath = remember(card.update.animeId) { coverPathFor(card.update.animeId) },
+                        coverPath = coverPathFor(card.update.animeId),
                         episodeLabel = episodeLabelFor(card.update),
                         isDark = isDark,
                         backdrop = backdrop,
