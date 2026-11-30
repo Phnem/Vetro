@@ -271,6 +271,16 @@ class AnimeLocalDataSource(
         mirrorCoordinator.requestExportIfEnabled()
     }
 
+    /**
+     * Тайтл открыли по пушу: его плашки прочитаны. Просто удалить строку мало — без отметки
+     * следующая проверка серий прислала бы то же уведомление снова.
+     */
+    suspend fun markTitleUpdatesRead(animeId: String): Unit = withContext(Dispatchers.IO) {
+        val pending = getUpdates().filter { it.animeId == animeId }
+        if (pending.isNotEmpty()) markUpdatesRead(pending)
+    }
+
+    /** Только для удалённого тайтла: прочитанным ничего не помечается. */
     suspend fun removeUpdate(animeId: String): Unit = withContext(Dispatchers.IO) {
         db().animeQueries.deleteUpdateByAnimeId(animeId)
         mirrorCoordinator.requestExportIfEnabled()

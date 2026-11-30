@@ -43,6 +43,8 @@ class BatchEpisodeCheckUseCase(
     private val availabilityGate: com.example.myapplication.updates.availability.UpdateAvailabilityGate? = null,
     /** Тайтлы с выключенными уведомлениями (см. MutedTitlesStore): до порога доступности и ленты не доходят. */
     private val mutedTitles: suspend () -> Set<String> = { emptySet() },
+    /** Досмотренное в плеере в шкале newEpisodes (см. [watchedCountForUpdate]); null — неизвестно. */
+    private val watchedByPlayer: suspend (anime: Anime, franchise: Boolean) -> Int? = { _, _ -> null },
 ) {
 
     /**
@@ -78,7 +80,8 @@ class BatchEpisodeCheckUseCase(
         // найдёт их снова (их никто не подтвердил) и спросит фильтр ещё раз, не чаще раза в шесть часов.
         // Выключенные колокольчиком тайтлы отсеиваются раньше порога: ни пуша, ни аудита озвучек ради них.
         val muted = runSuspendCatching { mutedTitles() }.getOrDefault(emptySet())
-        val audible = if (muted.isEmpty()) detected.updates else detected.updates.filterNot { it.animeId in muted }
+        val unwatched = dropWatched(animeOnly, detected)
+        val audible = if (muted.isEmpty()) unwatched else unwatched.filterNot { it.animeId in muted }
         val publishable = availabilityGate?.let { gate ->
             runSuspendCatching { gate.filter(audible) }
                 .onFailure { Log.w(TAG, "availability gate failed: ${it.message}") }
@@ -91,6 +94,26 @@ class BatchEpisodeCheckUseCase(
             getAcknowledged = { runCatching { localDataSource.getIgnoredMap() }.getOrElse { emptyMap() } },
             setUpdates = localDataSource::setUpdates,
         )
+    }
+
+    /**
+     * Серии, досмотренные в плеере, новыми не считаются. Досмотрено всё — плашка этого тайтла
+     * снимается и число запоминается, как если бы пользователь прочитал уведомление.
+     */
+    private suspend fun dropWatched(anime: List<Anime>, detected: DetectResult): List<AnimeUpdate> {
+        val byId = anime.associateBy { it.id }
+        val seen = mutableListOf<AnimeUpdate>()
+        val left = detected.updates.mapNotNull { update ->
+            val title = byId[update.animeId] ?: return@mapNotNull update
+            val watched = runSuspendCatching { watchedByPlayer(title, update.animeId in detected.franchiseIds) }
+                .getOrNull()
+            update.withoutWatched(watched).also { if (it == null) seen += update }
+        }
+        if (seen.isNotEmpty()) {
+            runSuspendCatching { localDataSource.markUpdatesRead(seen) }
+                .onFailure { Log.w(TAG, "markUpdatesRead failed: ${it.message}") }
+        }
+        return left
     }
 
     /**
@@ -257,7 +280,7 @@ class BatchEpisodeCheckUseCase(
             if (!closed || now - prev.updatedAt <= FINISHED_ROW_TTL_MS) airingById[anime.id] = prev
         }
 
-        return DetectResult(updates, airingById.values.toList())
+        return DetectResult(updates, airingById.values.toList(), franchiseSeeds.keys)
     }
 
     /**
@@ -784,6 +807,8 @@ class BatchEpisodeCheckUseCase(
     private data class DetectResult(
         val updates: List<AnimeUpdate>,
         val airing: List<AiringProgress>,
+        /** У этих тайтлов newEpisodes — сумма по франшизе. */
+        val franchiseIds: Set<String>,
     )
 
     /** Итог резолва записи: сколько серий вышло и где искать франшизу. */

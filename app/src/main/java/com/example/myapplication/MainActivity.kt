@@ -151,7 +151,7 @@ class MainActivity : FragmentActivity() {
                     if (splashVisible || !destination.isDeepLinkReady()) return@LaunchedEffect
                     pendingAnimeId.value = null
                     // Пуш открыт — прочитано и в колокольчике приложения.
-                    runSuspendCatching { animeLocalData.removeUpdate(animeId) }
+                    runSuspendCatching { animeLocalData.markTitleUpdatesRead(animeId) }
                     // Из плеера «Выйти» зовёт сюда же: если Details этого тайтла уже под плеером, второй не кладём.
                     val shown = navEntry
                     val alreadyOnTitle = shown?.destination?.hasRoute<com.example.myapplication.ui.navigation.DetailsRoute>() == true &&

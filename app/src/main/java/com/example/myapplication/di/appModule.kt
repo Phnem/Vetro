@@ -141,6 +141,9 @@ val appModule = module {
             observations = get(),
             availabilityGate = get(),
             mutedTitles = { get<com.example.myapplication.data.local.MutedTitlesStore>().current() },
+            watchedByPlayer = { anime, franchise ->
+                com.example.myapplication.updates.playerWatchedCount(anime, franchise, get(), get())
+            },
         )
     }
     single { com.example.myapplication.data.local.MutedTitlesStore(get(named("settings"))) }

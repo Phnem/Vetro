@@ -26,8 +26,7 @@ const val EXTRA_OPEN_ANIME_ID = "com.phnem.vetro.extra.OPEN_ANIME_ID"
 /** Абстракция для тестирования и инверсии зависимостей (SOLID). */
 interface AnimeNotifier {
     /**
-     * Показать пуши «вышла новая серия» одной пачкой. Серии к этому моменту уже
-     * проставлены в коллекции (авто-принятие) — уведомление только информирует,
+     * Показать пуши «вышла новая серия» одной пачкой. Уведомление только информирует,
      * кнопок действий у него нет; тап открывает Details тайтла.
      *
      * @param episodeLabels animeId → «S3 E5» (сезон и серия вместо сквозного счёта); у тайтлов
@@ -91,8 +90,8 @@ class AnimeNotifierImpl(
         // Строки не в UiStrings: у класса лимит параметров конструктора (см. UiStrings).
         val body = if (episodeLabel != null) {
             when (language) {
-                AppLanguage.RU -> "$episodeLabel — отмечено в коллекции"
-                AppLanguage.EN -> "$episodeLabel — marked in your collection"
+                AppLanguage.RU -> "Вышло: $episodeLabel"
+                AppLanguage.EN -> "Out now: $episodeLabel"
             }
         } else {
             String.format(
