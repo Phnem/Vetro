@@ -48,6 +48,7 @@ import com.example.myapplication.data.models.RatingScale
 import com.example.myapplication.domain.search.apiRatingTo10
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.network.ApiSearchResult
+import com.example.myapplication.network.sourceLabel
 import com.example.myapplication.ui.shared.fluidClickable
 import com.example.myapplication.ui.shared.icons.HeroCheck
 import com.example.myapplication.ui.shared.theme.LightBorder
@@ -103,7 +104,7 @@ fun ApiSearchResultCard(
                     },
                 )
                 append(" · ")
-                append(result.source)
+                append(result.sourceLabel)
             },
             posterUrl = result.posterUrl,
             isAdded = isAdded,

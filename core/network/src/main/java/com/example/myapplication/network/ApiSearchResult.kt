@@ -75,7 +75,13 @@ data class ApiSearchResult(
     val linkWeight: Int? = null,
     /** Число голосов за рейтинг (TMDB vote_count). null = источник не сообщил; нужно для Bayesian-сглаживания. */
     val voteCount: Int? = null,
+    /** Тайтл найден в каталоге api.vetrostudio.bid. [source] при этом называет базу, чей id открывает и добавляет запись. */
+    val fromVetroCatalog: Boolean = false,
 )
+
+/** Подпись источника на экране: найденное в своём каталоге подписано им, а не базой, по id которой открывается. */
+val ApiSearchResult.sourceLabel: String
+    get() = if (fromVetroCatalog) "Vetro" else source
 
 /** Ключ результата в списках: без categoryType фильм и сериал TMDB с одним id совпадали. */
 val ApiSearchResult.listKey: String

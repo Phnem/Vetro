@@ -56,6 +56,7 @@ import com.example.myapplication.data.models.RatingScale
 import com.example.myapplication.domain.search.apiRatingTo10
 import com.example.myapplication.network.ApiSearchResult
 import com.example.myapplication.network.AppLanguage
+import com.example.myapplication.network.sourceLabel
 import com.example.myapplication.ui.details.DetailsGlassBackButton
 import com.example.myapplication.ui.details.DetailsScreen
 import com.example.myapplication.ui.details.SectionHeader
@@ -430,7 +431,7 @@ private fun previewFacts(result: ApiSearchResult, ru: Boolean): PreviewFacts {
         result.format?.takeIf { it.isNotBlank() }?.let { add((if (ru) "Формат" else "Format") to it.uppercase()) }
         result.studio?.takeIf { it.isNotBlank() }?.let { add((if (ru) "Студия" else "Studio") to it) }
         result.seasonYear?.let { add((if (ru) "Год" else "Year") to it.toString()) }
-        result.source.takeIf { it.isNotBlank() }?.let { add((if (ru) "Источник" else "Source") to it) }
+        result.sourceLabel.takeIf { it.isNotBlank() }?.let { add((if (ru) "Источник" else "Source") to it) }
     }
     return PreviewFacts(headline, cards)
 }

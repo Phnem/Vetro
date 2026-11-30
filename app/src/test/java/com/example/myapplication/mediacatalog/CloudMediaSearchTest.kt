@@ -3,6 +3,8 @@ package com.example.myapplication.mediacatalog
 import com.example.myapplication.network.ApiSearchResult
 import com.example.myapplication.network.AppContentType
 import com.example.myapplication.network.AppLanguage
+import com.example.myapplication.network.ExternalIds
+import com.example.myapplication.network.sourceLabel
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -93,5 +95,26 @@ class CloudMediaSearchTest {
         val merged = CloudMediaSearch.mergeCloudFirst(cloud, existing)
         assertEquals(listOf("Rich A", "Cloud B", "Other"), merged.map { it.title })
         assertEquals(existing, CloudMediaSearch.mergeCloudFirst(emptyList(), existing))
+    }
+
+    @Test fun `a title found under another database id is one card, with the richer data and the Vetro label`() {
+        val cloud = search.parse(body, AppContentType.ANIME, AppLanguage.RU).take(1)
+        val existing = listOf(
+            hit("Shikimori", "16498", "Rich").copy(episodes = 25),
+            hit("Jikan", "16498", "Thin copy"),
+            hit("Shikimori", "999", "Other"),
+        )
+        val merged = CloudMediaSearch.mergeCloudFirst(cloud, existing)
+        assertEquals(listOf("Rich", "Other"), merged.map { it.title })
+        assertEquals(listOf("Vetro", "Shikimori"), merged.map { it.sourceLabel })
+        assertEquals("Shikimori", merged[0].source)
+    }
+
+    @Test fun `two cloud records matching one older result do not repeat it, and anime seasons sharing a TMDB id stay apart`() {
+        val first = hit("AniList", "1", "Cloud").copy(externalIds = ExternalIds(anilist = 1, mal = 5, tmdb = 77))
+        val twin = hit("AniList", "2", "Twin").copy(externalIds = ExternalIds(anilist = 2, mal = 5))
+        val season2 = hit("Shikimori", "6", "Season 2").copy(externalIds = ExternalIds(tmdb = 77))
+        val merged = CloudMediaSearch.mergeCloudFirst(listOf(first, twin), listOf(hit("MAL", "5", "Old"), season2))
+        assertEquals(listOf("Old", "Season 2"), merged.map { it.title })
     }
 }

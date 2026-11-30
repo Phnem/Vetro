@@ -140,6 +140,7 @@ class CloudMediaSearch(
             titleEn = en,
             titleRu = ru,
             externalIds = ids,
+            fromVetroCatalog = true,
         )
     }
 
@@ -159,21 +160,42 @@ class CloudMediaSearch(
 
         /**
          * Облачная выдача — первой (она быстрее и уже отфильтрована по базе), остальное из прежних источников следом. Если запись есть и там,
-         * и там (тот же источник и id), остаётся прежняя: у неё богаче постер, описание и жанры, а место берётся облачное.
+         * и там (совпал id любой из баз), остаётся прежняя: у неё богаче постер, описание и жанры, а место и подпись берутся облачные.
+         * Остальные копии того же тайтла из прежних источников убираются.
          */
         fun mergeCloudFirst(cloud: List<ApiSearchResult>, existing: List<ApiSearchResult>): List<ApiSearchResult> {
             if (cloud.isEmpty()) return existing
-            // Тип входит в ключ: у TMDB фильм 550 и сериал 550 — разные тайтлы.
-            fun key(r: ApiSearchResult) = r.externalId?.let { "${r.source.lowercase()}:${r.categoryType}:$it" }
-            val richer = existing.mapNotNull { r -> key(r)?.let { it to r } }.toMap()
-            val used = HashSet<String>()
-            val head = cloud.map { c ->
-                val k = key(c)
-                val better = k?.let { richer[it] }
-                if (k != null && better != null) used += k
-                better ?: c
+            val index = HashMap<String, MutableList<Int>>()
+            existing.forEachIndexed { i, r -> identityKeys(r).forEach { index.getOrPut(it) { mutableListOf() }.add(i) } }
+            val used = HashSet<Int>()
+            val head = cloud.mapNotNull { c ->
+                val matches = identityKeys(c).flatMap { index[it].orEmpty() }.distinct()
+                if (matches.isEmpty()) return@mapNotNull c
+                // Все совпадения уже заняты записью выше — это тот же тайтл, второй раз он не нужен.
+                val free = matches.filter { it !in used }
+                used += free
+                val best = free.firstOrNull { existing[it].episodes > 0 } ?: free.firstOrNull()
+                best?.let { existing[it].copy(fromVetroCatalog = true) }
             }
-            return head + existing.filter { r -> key(r)?.let { it !in used } ?: true }
+            return head + existing.filterIndexed { i, _ -> i !in used }
+        }
+
+        /**
+         * Все id записи с пометкой базы и типа. Тип входит в ключ: у TMDB фильм 550 и сериал 550 — разные тайтлы. У аниме id TMDB не
+         * берётся: он общий для всех сезонов.
+         */
+        private fun identityKeys(r: ApiSearchResult): List<String> {
+            val perSeason = r.categoryType == "ANIME" || r.categoryType == "MANGA"
+            return listOfNotNull(
+                r.externalId?.let { r.source to it },
+                r.externalIds.anilist?.let { "anilist" to it.toString() },
+                r.externalIds.shikimori?.let { "shikimori" to it.toString() },
+                (r.externalIds.mal ?: r.malId)?.let { "mal" to it.toString() },
+                r.externalIds.tmdb?.takeUnless { perSeason }?.let { "tmdb" to it.toString() },
+            ).map { (source, id) ->
+                val base = source.lowercase().let { if (it == "jikan") "mal" else it }
+                "$base:${r.categoryType}:$id"
+            }.distinct()
         }
     }
 }
