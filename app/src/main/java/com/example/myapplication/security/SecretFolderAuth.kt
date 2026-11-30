@@ -10,15 +10,19 @@ import androidx.fragment.app.FragmentActivity
 
 /**
  * Биометрия для секретной папки: тот же системный промпт, что у входа в приложение
- * ([AppLockActivity]), но без отдельного экрана — он показывается поверх «засова».
+ * ([AppLockActivity]), но без отдельного экрана — он показывается поверх замка.
  */
 object SecretFolderAuth {
 
-    /** Запускает системный промпт. false — биометрия недоступна, причина уже ушла в [onFailure]. */
+    /**
+     * Запускает системный промпт. false — биометрия недоступна, причина уже ушла в [onFailure].
+     * [onMiss] — палец приложен, но не узнан: промпт остаётся открытым.
+     */
     fun authenticate(
         activity: FragmentActivity,
         ru: Boolean,
         onSuccess: () -> Unit,
+        onMiss: () -> Unit,
         onFailure: (String) -> Unit,
     ): Boolean {
         if (BiometricManager.from(activity).canAuthenticate(BIOMETRIC_WEAK) != BiometricManager.BIOMETRIC_SUCCESS) {
@@ -39,7 +43,7 @@ object SecretFolderAuth {
                 }
 
                 // Промпт остаётся открытым и сам ждёт следующую попытку.
-                override fun onAuthenticationFailed() = Unit
+                override fun onAuthenticationFailed() = onMiss()
             },
         )
         prompt.authenticate(

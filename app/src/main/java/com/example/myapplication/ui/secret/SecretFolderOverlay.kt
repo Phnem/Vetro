@@ -55,7 +55,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -107,6 +110,9 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 private const val BULGE_SEGMENTS = 64
+
+/** Сколько замок держится сжатым после чтения пальца. */
+private const val SCAN_HOLD_MILLIS = 260L
 
 /** Цвета секретной папки: те же бренд-зелёный и моно, но в другом ключе, чем оранжевая главная. */
 private class SecretPalette(
@@ -211,17 +217,22 @@ fun SecretFolderOverlay(
 
     var message by remember { mutableStateOf<String?>(null) }
     var running by remember { mutableStateOf(false) }
+    // Реакция замка на палец. Момент самого касания система приложению не сообщает,
+    // только итог чтения: узнан палец или нет.
+    var accepted by remember { mutableStateOf(false) }
+    var misses by remember { mutableIntStateOf(0) }
+    var missed by remember { mutableStateOf(false) }
     val authenticate: () -> Unit = {
-        if (!running && activity != null) {
+        if (!running && !accepted && activity != null) {
             message = null
             running = SecretFolderAuth.authenticate(
                 activity = activity,
                 ru = ru,
                 onSuccess = {
                     running = false
-                    performHaptic(view, Haptic.Success)
-                    viewModel.unlock()
+                    accepted = true
                 },
+                onMiss = { misses++ },
                 onFailure = {
                     running = false
                     message = it
@@ -236,6 +247,26 @@ fun SecretFolderOverlay(
     // Замок сам просит биометрию, как только папка встала на место.
     LaunchedEffect(fullyOpen, unlocked) {
         if (fullyOpen && !unlocked) currentAuthenticate()
+    }
+
+    LaunchedEffect(misses) {
+        if (misses > 0) {
+            missed = true
+            delay(SCAN_HOLD_MILLIS)
+            missed = false
+        }
+    }
+    // Узнанный палец: замок мгновение остаётся сжатым и подсвеченным и только потом открывается.
+    // Папку за это время могли закрыть — тогда открывать нечего.
+    LaunchedEffect(accepted) {
+        if (accepted) {
+            delay(SCAN_HOLD_MILLIS)
+            if (viewModel.isOpen) {
+                performHaptic(view, Haptic.Success)
+                viewModel.unlock()
+            }
+            accepted = false
+        }
     }
 
     // Экран замка уходит с задержкой: сначала должно быть видно, как замок открылся.
@@ -334,9 +365,10 @@ fun SecretFolderOverlay(
                         SecretLockScreen(
                             palette = palette,
                             ru = ru,
+                            touched = accepted || missed,
                             unlocked = unlocked,
                             message = message,
-                            running = running,
+                            running = running || accepted,
                             onAuthenticate = authenticate,
                             onClose = {
                                 performHaptic(view, Haptic.Light)
@@ -375,6 +407,7 @@ fun SecretFolderOverlay(
 private fun SecretLockScreen(
     palette: SecretPalette,
     ru: Boolean,
+    touched: Boolean,
     unlocked: Boolean,
     message: String?,
     running: Boolean,
@@ -393,6 +426,7 @@ private fun SecretLockScreen(
         verticalArrangement = Arrangement.Center,
     ) {
         SecretLock(
+            touched = touched,
             unlocked = unlocked,
             dark = palette.background.luminance() < 0.5f,
             enabled = !running && !unlocked,
@@ -414,11 +448,15 @@ private fun SecretLockScreen(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(28.dp))
+        // Сканер вызывается сам, поэтому кнопка нужна только после отмены или ошибки.
+        // Место под ней занято всегда, чтобы замок не прыгал.
+        val retry = message != null && !running && !unlocked
         Box(
             Modifier
+                .alpha(if (retry) 1f else 0f)
                 .clip(CircleShape)
-                .background(palette.accent.copy(alpha = if (running) 0.5f else 1f))
-                .clickable(enabled = !running, onClick = onAuthenticate)
+                .background(palette.accent)
+                .clickable(enabled = retry, onClick = onAuthenticate)
                 .padding(horizontal = 32.dp, vertical = 14.dp),
             contentAlignment = Alignment.Center,
         ) {

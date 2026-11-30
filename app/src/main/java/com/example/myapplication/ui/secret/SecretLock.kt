@@ -66,11 +66,13 @@ private class LockColors(
 }
 
 /**
- * Замок секретной папки. Тап вызывает [onClick]; при [unlocked] поворачивается скважина, отщёлкивается
- * дужка и расходится волна, а оранжевый акцент становится зелёным «успехом».
+ * Замок секретной папки. Пока палец на сканере ([touched]) или на самом замке, он сжат и подсвечен;
+ * тап вызывает [onClick]. При [unlocked] поворачивается скважина, отщёлкивается дужка и расходится
+ * волна, а оранжевый акцент становится зелёным «успехом».
  */
 @Composable
 internal fun SecretLock(
+    touched: Boolean,
     unlocked: Boolean,
     dark: Boolean,
     enabled: Boolean,
@@ -81,10 +83,16 @@ internal fun SecretLock(
     val colors = remember(dark) { LockColors.of(dark) }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val held = pressed || touched
     val press = animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = if (pressed) MotionTokens.springPressIn() else MotionTokens.springSnappy(),
+        targetValue = if (held) 0.92f else 1f,
+        animationSpec = if (held) MotionTokens.springPressIn() else MotionTokens.springSnappy(),
         label = "secretLockPress",
+    )
+    val warmth = animateFloatAsState(
+        targetValue = if (held) 1f else 0f,
+        animationSpec = if (held) MotionTokens.springPressIn() else MotionTokens.easeEnter(),
+        label = "secretLockWarmth",
     )
     // Механика с лёгким перелётом, свет — короткой кривой без него.
     val open = animateFloatAsState(
@@ -116,14 +124,15 @@ internal fun SecretLock(
             .semantics { contentDescription = description },
     ) {
         val light = wave.value
+        val warm = warmth.value.coerceIn(0f, 1f)
         val accent = lerp(BrandOrange, StatusSuccess, light)
 
         // Рассеянный свет за замком.
         val glowRadius = 92.dp.toPx() * (1f + 0.19f * light)
         drawCircle(
             brush = Brush.radialGradient(
-                0f to accent.copy(alpha = 0.20f + 0.16f * light),
-                0.55f to accent.copy(alpha = 0.07f + 0.08f * light),
+                0f to accent.copy(alpha = 0.20f + 0.16f * light + 0.18f * warm),
+                0.55f to accent.copy(alpha = 0.07f + 0.08f * light + 0.09f * warm),
                 1f to Color.Transparent,
                 center = center,
                 radius = glowRadius,
@@ -148,7 +157,7 @@ internal fun SecretLock(
         }) {
             drawLockShadow(colors)
             drawShackle(colors, open.value)
-            drawLockBody(colors, accent, open.value)
+            drawLockBody(colors, accent, open.value, warm)
         }
     }
 }
@@ -204,7 +213,7 @@ private fun DrawScope.drawShackle(colors: LockColors, open: Float) {
 }
 
 /** Стеклянный корпус со скважиной: корпус чуть проседает, скважина поворачивается на 90°. */
-private fun DrawScope.drawLockBody(colors: LockColors, accent: Color, open: Float) {
+private fun DrawScope.drawLockBody(colors: LockColors, accent: Color, open: Float, warm: Float) {
     withTransform({
         translate(0f, 3f * open)
         scale(1f + 0.025f * open, 1f + 0.025f * open, pivot = Offset(80f, 106f))
@@ -223,7 +232,7 @@ private fun DrawScope.drawLockBody(colors: LockColors, accent: Color, open: Floa
         // Тёплый отсвет акцента снизу связывает стекло с палитрой приложения.
         drawRoundRect(
             brush = Brush.verticalGradient(
-                listOf(Color.Transparent, accent.copy(alpha = 0.18f)),
+                listOf(accent.copy(alpha = 0.10f * warm), accent.copy(alpha = 0.18f + 0.20f * warm)),
                 startY = 96f,
                 endY = 144f,
             ),
@@ -257,6 +266,16 @@ private fun DrawScope.drawLockBody(colors: LockColors, accent: Color, open: Floa
             cornerRadius = corner,
             style = Stroke(1.5f),
         )
+        // Подсветка под пальцем: кромка корпуса загорается акцентом.
+        if (warm > 0f) {
+            drawRoundRect(
+                color = accent.copy(alpha = 0.70f * warm),
+                topLeft = topLeft,
+                size = bodySize,
+                cornerRadius = corner,
+                style = Stroke(1.5f),
+            )
+        }
 
         withTransform({ rotate(90f * open, pivot = Offset(80f, 105f)) }) {
             drawCircle(accent, radius = 7.5f, center = Offset(80f, 100f))
