@@ -108,6 +108,7 @@ internal fun DetailsPickerContent(
     onPickRatingMode: (Boolean) -> Unit,
     onPickDateMode: (Boolean) -> Unit,
     onSaveWatchDates: (java.time.LocalDate, java.time.LocalDate?) -> Unit,
+    manga: Boolean = false,
 ) {
     if (state == DetailsPickerState.None) return
     Column(
@@ -118,7 +119,7 @@ internal fun DetailsPickerContent(
         when (state) {
             is DetailsPickerState.Covers -> CoversContent(state, ru, onPickCover)
             is DetailsPickerState.Sources -> SourcesContent(state, ru, onPickSource, onNoneOfThese, onSearch)
-            is DetailsPickerState.Status -> StatusContent(state, ru, isDark, onPickStatus)
+            is DetailsPickerState.Status -> StatusContent(state, ru, manga, isDark, onPickStatus)
             is DetailsPickerState.RatingMode -> TrackingModeContent(true, state.manual, ru, isDark, onPickRatingMode)
             is DetailsPickerState.DateMode -> TrackingModeContent(false, state.preferences.manualDates, ru, isDark, onPickDateMode)
             is DetailsPickerState.WatchDates -> WatchDatesContent(state, ru, isDark, onSaveWatchDates)
@@ -249,11 +250,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoversContent(
 private fun androidx.compose.foundation.layout.ColumnScope.StatusContent(
     state: DetailsPickerState.Status,
     ru: Boolean,
+    manga: Boolean,
     isDark: Boolean,
     onPick: (WatchStatus?) -> Unit,
 ) {
     SheetTitle(
-        title = if (ru) "Статус просмотра" else "Watch status",
+        title = if (manga) {
+            if (ru) "Статус чтения" else "Reading status"
+        } else {
+            if (ru) "Статус просмотра" else "Watch status"
+        },
         subtitle = if (ru) {
             "Виден в Details и работает в фильтре сортировки. Без выбора статус определяется по прогрессу."
         } else {
@@ -271,6 +277,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StatusContent(
             StatusRow(
                 status = status,
                 ru = ru,
+                manga = manga,
                 isDark = isDark,
                 selected = state.effective == status,
                 accent = status.accent(neutral),
@@ -300,6 +307,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StatusContent(
 private fun StatusRow(
     status: WatchStatus,
     ru: Boolean,
+    manga: Boolean,
     isDark: Boolean,
     selected: Boolean,
     accent: Color,
@@ -333,14 +341,14 @@ private fun StatusRow(
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = status.label(ru),
+                text = status.label(ru, manga),
                 fontFamily = SnProFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
                 color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = status.hint(ru),
+                text = status.hint(ru, manga),
                 fontFamily = SnProFamily,
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),

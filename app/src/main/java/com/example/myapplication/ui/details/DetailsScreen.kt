@@ -691,6 +691,7 @@ fun DetailsScreen(
                 state = displayedPicker,
                 ru = language == AppLanguage.RU,
                 isDark = isDark,
+                manga = isManga,
                 onPickCover = viewModel::pickCover,
                 onPickSource = viewModel::pickSource,
                 onNoneOfThese = viewModel::rejectSource,
@@ -879,7 +880,9 @@ private fun DetailsInfoPage(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (watchStatus != null) WatchStatusChip(watchStatus, ru, isDark, onOpenStatus)
+                if (watchStatus != null) {
+                    WatchStatusChip(watchStatus, ru, anime.mediaType == MediaType.MANGA, isDark, onOpenStatus)
+                }
                 if (anime.mediaType != MediaType.MANGA) {
                     TrackingChip(
                         label = if (tracking.preferences.manualRating) "Manual · ${RatingScale.format(anime.rating)}" else "Auto",
@@ -915,9 +918,10 @@ private fun DetailsInfoPage(
                     ru = ru,
                     onClick = onToggleFavorite,
                 )
+                val manga = anime.mediaType == MediaType.MANGA
                 ActionButton(
-                    label = if (ru) "Смотреть" else "Watch",
-                    icon = Icons.Rounded.PlayArrow,
+                    label = if (manga) { if (ru) "Читать" else "Read" } else { if (ru) "Смотреть" else "Watch" },
+                    icon = if (manga) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.PlayArrow,
                     bg = MaterialTheme.colorScheme.primary,
                     fg = Color.White,
                     onClick = onWatch,
@@ -1343,7 +1347,7 @@ private fun rememberPosterAccent(imgPath: String?): Color {
 }
 /** Пилюля статуса просмотра под названием: цвет и иконка по статусу, шеврон намекает, что она нажимается. */
 @Composable
-private fun WatchStatusChip(status: WatchStatus, ru: Boolean, isDark: Boolean, onClick: () -> Unit) {
+private fun WatchStatusChip(status: WatchStatus, ru: Boolean, manga: Boolean, isDark: Boolean, onClick: () -> Unit) {
     val accent = status.accent(neutral = if (isDark) Color.White.copy(alpha = 0.78f) else Color.Black.copy(alpha = 0.66f))
     Row(
         modifier = Modifier
@@ -1365,7 +1369,7 @@ private fun WatchStatusChip(status: WatchStatus, ru: Boolean, isDark: Boolean, o
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            text = status.label(ru),
+            text = status.label(ru, manga),
             style = MaterialTheme.typography.labelLarge.copy(
                 fontFamily = SnProFamily,
                 fontWeight = FontWeight.SemiBold,

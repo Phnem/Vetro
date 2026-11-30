@@ -201,12 +201,8 @@ class WatchingCardBuilder(
         return cleaned.takeIf { it.isNotEmpty() }?.let { it.takeWholeChars(320) }
     }
 
-    private fun statusLabel(status: WatchStatus?, manga: Boolean, ru: Boolean): String = when {
-        status == null -> if (ru) "В коллекции" else "In collection"
-        status == WatchStatus.WATCHING && manga -> if (ru) "Читаю" else "Reading"
-        status == WatchStatus.COMPLETED && manga -> if (ru) "Прочитано" else "Completed"
-        else -> status.label(ru)
-    }
+    private fun statusLabel(status: WatchStatus?, manga: Boolean, ru: Boolean): String =
+        status?.label(ru, manga) ?: if (ru) "В коллекции" else "In collection"
 
     private fun addedSince(dateAdded: Long, ru: Boolean): String {
         if (dateAdded <= 0L) return ""

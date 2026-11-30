@@ -20,9 +20,20 @@ enum class WatchStatus(
     DROPPED("Брошено", "Dropped", "Начал, но решил не продолжать", "Started, chose not to continue"),
     NOT_STARTED("Не начато", "Not Started", "Добавлено в коллекцию без конкретных планов", "In the collection, no plans yet");
 
-    fun label(ru: Boolean): String = if (ru) this.ru else en
+    /** [manga] — мангу читают: «Читаю», а не «Смотрю». */
+    fun label(ru: Boolean, manga: Boolean = false): String = when {
+        manga && this == WATCHING -> if (ru) "Читаю" else "Reading"
+        manga && this == COMPLETED -> if (ru) "Прочитано" else "Completed"
+        manga && this == REWATCHING -> if (ru) "Перечитываю" else "Rereading"
+        else -> if (ru) this.ru else en
+    }
 
-    fun hint(ru: Boolean): String = if (ru) ruHint else enHint
+    fun hint(ru: Boolean, manga: Boolean = false): String = when {
+        manga && this == PLANNED -> if (ru) "Собираюсь прочитать" else "Going to read"
+        manga && this == WATCHING -> if (ru) "В процессе чтения" else "In progress"
+        manga && this == REWATCHING -> if (ru) "Повторное чтение" else "Reading again"
+        else -> if (ru) ruHint else enHint
+    }
 
     companion object {
         /** Неизвестная/пустая строка → null («авто»), а не исключение: запись из будущей версии не должна ронять чтение. */
