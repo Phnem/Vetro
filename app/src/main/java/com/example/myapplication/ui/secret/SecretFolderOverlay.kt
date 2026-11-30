@@ -56,8 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -173,8 +171,8 @@ private fun bulgePath(touchY: Float, edge: Float, width: Float, height: Float): 
 
 /**
  * Секретная папка поверх рабочей области: вытянутая кромка при жесте, потом три экрана —
- * «засов» (каждый раз при открытии, пока не пройдена биометрия), пустое состояние и основной
- * список. Содержимое не компонуется, пока засов не открыт.
+ * замок (каждый раз при открытии, пока не пройдена биометрия), пустое состояние и основной
+ * список. Содержимое не компонуется, пока замок не открыт.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -190,7 +188,7 @@ fun SecretFolderOverlay(
     val open = viewModel.isOpen
     BackHandler(enabled = open) { host.close() }
 
-    // Приложение ушло в фон — папка закрывается и снова встретит засовом.
+    // Приложение ушло в фон — папка закрывается и снова встретит замком.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, host) {
         val observer = LifecycleEventObserver { _, event ->
@@ -235,17 +233,18 @@ fun SecretFolderOverlay(
     val fullyOpen by remember(host) {
         derivedStateOf { viewModel.isOpen && host.screenWidth > 0f && host.edge >= host.screenWidth * 0.98f }
     }
-    // Засов сам просит биометрию, как только папка встала на место.
+    // Замок сам просит биометрию, как только папка встала на место.
     LaunchedEffect(fullyOpen, unlocked) {
         if (fullyOpen && !unlocked) currentAuthenticate()
     }
 
-    val boltExit = animateFloatAsState(
+    // Экран замка уходит с задержкой: сначала должно быть видно, как замок открылся.
+    val lockExit = animateFloatAsState(
         targetValue = if (unlocked) 1f else 0f,
-        animationSpec = tween(durationMillis = 340, delayMillis = 220, easing = FastOutSlowInEasing),
-        label = "secretBoltExit",
+        animationSpec = tween(durationMillis = 420, delayMillis = 480, easing = FastOutSlowInEasing),
+        label = "secretLockExit",
     )
-    val showBolt by remember { derivedStateOf { !viewModel.unlocked || boltExit.value < 0.999f } }
+    val showLock by remember { derivedStateOf { !viewModel.unlocked || lockExit.value < 0.999f } }
 
     val base = MaterialTheme.colorScheme
     val scheme = remember(base, palette) {
@@ -331,8 +330,8 @@ fun SecretFolderOverlay(
                             },
                         )
                     }
-                    if (showBolt) {
-                        SecretBolt(
+                    if (showLock) {
+                        SecretLockScreen(
                             palette = palette,
                             ru = ru,
                             unlocked = unlocked,
@@ -343,7 +342,13 @@ fun SecretFolderOverlay(
                                 performHaptic(view, Haptic.Light)
                                 host.close()
                             },
-                            modifier = Modifier.graphicsLayer { translationX = -size.width * boltExit.value },
+                            // Открытый замок приближается и растворяется, под ним уже лежит папка.
+                            modifier = Modifier.graphicsLayer {
+                                val progress = lockExit.value
+                                alpha = 1f - progress
+                                scaleX = 1f + 0.12f * progress
+                                scaleY = 1f + 0.12f * progress
+                            },
                         )
                     }
                 }
@@ -364,10 +369,10 @@ fun SecretFolderOverlay(
     }
 }
 
-// ——— Экран 1: засов ———
+// ——— Экран 1: замок ———
 
 @Composable
-private fun SecretBolt(
+private fun SecretLockScreen(
     palette: SecretPalette,
     ru: Boolean,
     unlocked: Boolean,
@@ -377,11 +382,6 @@ private fun SecretBolt(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val slide by animateFloatAsState(
-        targetValue = if (unlocked) 1f else 0f,
-        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-        label = "secretBoltSlide",
-    )
     Column(
         modifier
             .fillMaxSize()
@@ -392,8 +392,14 @@ private fun SecretBolt(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        BoltIllustration(palette, slide, Modifier.size(width = 240.dp, height = 132.dp))
-        Spacer(Modifier.height(36.dp))
+        SecretLock(
+            unlocked = unlocked,
+            dark = palette.background.luminance() < 0.5f,
+            enabled = !running && !unlocked,
+            description = if (ru) "Открыть секретную папку" else "Open the secret folder",
+            onClick = onAuthenticate,
+        )
+        Spacer(Modifier.height(16.dp))
         Text(
             text = if (ru) "Секретная папка" else "Secret folder",
             style = MaterialTheme.typography.headlineMedium.copy(fontFamily = SnProFamily, fontWeight = FontWeight.Black),
@@ -402,7 +408,7 @@ private fun SecretBolt(
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = message ?: if (ru) "Подтвердите отпечатком пальца или лицом, чтобы отодвинуть засов" else "Confirm with your fingerprint or face to slide the bolt",
+            text = message ?: if (ru) "Подтвердите отпечатком пальца или лицом, чтобы открыть замок" else "Confirm with your fingerprint or face to open the lock",
             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = SnProFamily),
             color = palette.muted,
             textAlign = TextAlign.Center,
@@ -432,46 +438,6 @@ private fun SecretBolt(
                 .clickable(onClick = onClose)
                 .padding(horizontal = 20.dp, vertical = 10.dp),
         )
-    }
-}
-
-/** Засов: планка продета в две скобы; при [slide] = 1 она выезжает из правой. */
-@Composable
-private fun BoltIllustration(palette: SecretPalette, slide: Float, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val stroke = 3.dp.toPx()
-        val centerY = size.height / 2f
-        drawRoundRect(
-            color = palette.ink.copy(alpha = 0.06f),
-            cornerRadius = CornerRadius(28.dp.toPx()),
-        )
-        val guideWidth = 34.dp.toPx()
-        val guideHeight = 52.dp.toPx()
-        val leftX = 30.dp.toPx()
-        val rightX = size.width - 30.dp.toPx() - guideWidth
-        val guideColor = palette.ink.copy(alpha = 0.38f)
-        listOf(leftX, rightX).forEach { x ->
-            drawRoundRect(
-                color = guideColor,
-                topLeft = Offset(x, centerY - guideHeight / 2f),
-                size = Size(guideWidth, guideHeight),
-                cornerRadius = CornerRadius(10.dp.toPx()),
-                style = Stroke(stroke),
-            )
-        }
-        val barHeight = 18.dp.toPx()
-        val barLength = 150.dp.toPx()
-        val travel = 46.dp.toPx()
-        val barLeft = leftX + 10.dp.toPx() - travel * slide
-        drawRoundRect(
-            color = palette.accent,
-            topLeft = Offset(barLeft, centerY - barHeight / 2f),
-            size = Size(barLength, barHeight),
-            cornerRadius = CornerRadius(barHeight / 2f),
-        )
-        val knobCenter = Offset(barLeft + 34.dp.toPx(), centerY)
-        drawCircle(palette.background, radius = 11.dp.toPx(), center = knobCenter)
-        drawCircle(palette.ink, radius = 5.dp.toPx(), center = knobCenter)
     }
 }
 
