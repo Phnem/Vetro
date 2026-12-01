@@ -97,6 +97,39 @@ class CloudMediaSearchTest {
         assertEquals(existing, CloudMediaSearch.mergeCloudFirst(emptyList(), existing))
     }
 
+    private val carded = """{"items":[
+        {"kind":"anime","id":"A00000001","ru":"Готовое","ext":{"anilist":1},"detail":{"eps":8,"st":"released","rate":{"v":7.37,"n":4},
+         "gen":["4-koma manga","comedy","Сёдзё","Комедия","Comedy","Romance"],"desc":{"t":"Про школу","l":"ru"},"stu":["Studio A"]}},
+        {"kind":"anime","id":"A00000002","en":"Airing","ext":{"anilist":2},"detail":{"eps":24,"st":"ongoing","gen":["pirate"]}}
+    ]}"""
+
+    @Test fun `the card of a hit fills episodes, rating, genres, description and studio`() {
+        val (done, airing) = search.parse(carded, AppContentType.ANIME, AppLanguage.RU)
+        assertEquals(8, done.episodes)
+        assertEquals(74, done.rating)
+        assertEquals(listOf("Сёдзё", "Комедия"), done.genres)
+        assertEquals("Про школу", done.description)
+        assertEquals("Studio A", done.studio)
+        assertEquals(false, done.isOngoing)
+        // A planned count of an airing anime is not an episode counter, and lowercase catalogue tags are not genres.
+        assertEquals(0, airing.episodes)
+        assertEquals(24, airing.totalEpisodes)
+        assertEquals(emptyList<String>(), airing.genres)
+
+        val english = search.parse(carded, AppContentType.ANIME, AppLanguage.EN)[0]
+        assertEquals(listOf("Comedy", "Romance"), english.genres)
+        assertEquals("", english.description)
+    }
+
+    @Test fun `an older source that lacks data takes it from the catalogue`() {
+        val cloud = search.parse(carded, AppContentType.ANIME, AppLanguage.RU).take(1)
+        val merged = CloudMediaSearch.mergeCloudFirst(cloud, listOf(hit("AniList", "1", "Thin").copy(rating = 0))).single()
+        assertEquals("Thin", merged.title)
+        assertEquals(8, merged.episodes)
+        assertEquals(74, merged.rating)
+        assertEquals(listOf("Сёдзё", "Комедия"), merged.genres)
+    }
+
     @Test fun `a title found under another database id is one card, with the richer data and the Vetro label`() {
         val cloud = search.parse(body, AppContentType.ANIME, AppLanguage.RU).take(1)
         val existing = listOf(

@@ -73,6 +73,7 @@ One search over the three databases (books, anime, films and series), or over ju
 - `kind=all` (default): each database is ranked on its own and the lists are interleaved (anime, series, films, books, then the second best of each…), so the best match of every database is near the top. `counts` says how many items came from each.
 - `kind=anime`, `movie`, `tv` or `book`: only that database is searched. Use it when the user has already chosen a direction, for example a search screen with "Anime", "Series" and "Books" buttons: the query "attack on titan" with `kind=anime` never returns books or series.
 - An unknown `kind` returns `400 bad_kind` with the allowed values.
+- Every item also carries `alt` (other titles, when known) and `detail`, the same card the single-title route returns, so no second request is needed. The example below leaves them out.
 
 ```json
 { "q": "attack on titan", "kind": "all", "counts": { "anime": 1, "tv": 1, "book": 1 }, "items": [
@@ -115,7 +116,9 @@ Row keys: `t` is `anime`, `movie` or `tv_series`; `ru`, `en`, `ro` (romaji), `or
 (bit 1 = has a cover, bit 2 = the cover has a restricted licence); `cv` cover revision; `ext` ids of the title in other databases (when known), so a client can open it in its own source. The card (`detail`) holds optional keys: `desc` `{t, l}`
 description and language, `gen` genres, `fr` `{t, i, n}` franchise title, position and size, `ol` original language, `seas` seasons, `eps` episodes,
 `dur` minutes per episode, `st` release status, `ext` ids in other databases (`mal`, `shikimori`, `anilist`, `kitsu`, `tmdb`, `imdb`, `tvmaze`, `tvdb`, `wikidata`)
-and `cover` `{src, lic, w, h}` the source and licence of the cover. Search matches Latin, Cyrillic and transliterated titles; Japanese characters are not searchable.
+and `cover` `{src, lic, w, h}` the source and licence of the cover, `nat` the title in its own script, `rate` `{v, n}` the combined rating out of 10 and the
+number of sources behind it, `stu` anime studios, `prod` production companies, `dirs` directors, `cast` actors, `net` the network, `attr` the attribution
+of the data, `rel` ids of other titles in the same franchise. Search matches Latin, Cyrillic and transliterated titles; Japanese characters are not searchable.
 Some titles exist both as `anime` and as `tv_series` because they come from different databases.
 
 ### `GET /v1/manifest` and `GET /v1/index/...` (Ultra)

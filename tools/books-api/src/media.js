@@ -6,7 +6,8 @@
 //   GET /covers/media/{small|large}/{id}.avif  covers (R2), URL carries ?v=<cv> for cache busting
 //
 // Rows (D1 table `media`): id, t (anime|movie|tv_series), ru, en, ro (romaji), orig, y, st (subtype), f (bit 1 cover, bit 2 restricted
-// licence), cv (cover revision), d (JSON card: desc{t,l}, gen[], fr{t,i,n}, ol, seas, eps, dur, st, ext{}, cover{src,lic,w,h}).
+// licence), cv (cover revision), d (JSON card: desc{t,l}, gen[], fr{t,i,n}, ol, seas, eps, dur, st, ext{}, cover{src,lic,w,h},
+// nat, rate{v,n}, stu[], prod[], dirs[], cast[], net, attr, rel[]). /v1/find returns the card of every item as `detail`.
 // The helpers (json, cached, ...) come from worker.js through `h`, so this file does not import it back.
 
 export const MEDIA_COVER_PATH = /^\/covers\/media\/(small|large)\/([A-Z]\d{8})\.avif$/;
@@ -28,6 +29,28 @@ export function mediaItem(r) {
   }
   for (const k of Object.keys(o)) if (o[k] === null || o[k] === undefined || o[k] === "") delete o[k];
   return o;
+}
+
+/** The stored JSON card; an empty one when it is missing or broken. */
+function parseCard(text) {
+  try { return JSON.parse(text ?? "{}") ?? {}; } catch { return {}; }
+}
+
+/** `alt` and `detail` of the given rows (the same fields the single-title routes return), read with one query. */
+async function cardsById(env, table, ids) {
+  if (!ids.length) return new Map();
+  const marks = ids.map((_, i) => `?${i + 1}`).join(",");
+  const { results } = await env.DB.prepare(`SELECT id, alt, d FROM ${table} WHERE id IN (${marks})`).bind(...ids).all();
+  return new Map(results.map((r) => [r.id, { alt: r.alt || undefined, detail: parseCard(r.d) }]));
+}
+
+/** Search results carry everything the catalogue knows, so a client needs no second request per title. */
+async function withCards(env, items) {
+  const [media, books] = await Promise.all([
+    cardsById(env, "media", items.filter((i) => i.kind !== "book").map((i) => i.id)),
+    cardsById(env, "works", items.filter((i) => i.kind === "book").map((i) => Number(i.id))),
+  ]);
+  return items.map((i) => ({ ...i, ...(i.kind === "book" ? books.get(Number(i.id)) : media.get(i.id)) }));
 }
 
 /** Smaller is better: bm25, minus a boost for well-known titles, minus a big one when a title is exactly what was typed. */
@@ -86,7 +109,8 @@ export async function find(h, env, ctx, request, url) {
   const tokens = q.split(" ").filter((t) => t.length <= 40).slice(0, h.MAX_TOKENS);
   if (!tokens.length) return h.json({ q, kind, items: [] }, 200, h.SEARCH_TTL);
 
-  const key = new Request(`https://cache.invalid/v1/find?q=${encodeURIComponent(tokens.join(" "))}&kind=${kind}&limit=${limit}`);
+  // v is the shape of the answer: bump it when items change, so the edge cache does not serve the old shape.
+  const key = new Request(`https://cache.invalid/v1/find?v=2&q=${encodeURIComponent(tokens.join(" "))}&kind=${kind}&limit=${limit}`);
   return h.cached(ctx, key, async () => {
     if (await h.throttled(env, request)) return h.json({ error: "rate_limited" }, 429, 0);
     const wantBooks = kind === "all" || kind === "book";
@@ -118,7 +142,7 @@ export async function find(h, env, ctx, request, url) {
     }
     const counts = {};
     for (const it of items) counts[it.kind] = (counts[it.kind] ?? 0) + 1;
-    return h.json({ q, kind, counts, items }, 200, h.SEARCH_TTL);
+    return h.json({ q, kind, counts, items: await withCards(env, items) }, 200, h.SEARCH_TTL);
   });
 }
 

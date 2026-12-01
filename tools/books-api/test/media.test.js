@@ -149,6 +149,16 @@ test("find: every item says which database it came from, kind filters to one dat
     assert.equal(only.items.length, 1, kind);
     assert.deepEqual(only.items.map((i) => i.kind), [kind]);
   }
+  // Every item carries its card, the same one the single-title route returns.
+  const anime = all.items.find((i) => i.kind === "anime");
+  assert.deepEqual(anime.detail, {});
+  sqlite.prepare("UPDATE media SET alt = 'AoT', d = ? WHERE id = 'A00000050'").run('{"eps":25,"gen":["Action"],"rate":{"v":8.5,"n":4}}');
+  sqlite.prepare("UPDATE works SET d = ? WHERE id = 900").run('{"gen":["fantasy"]}');
+  const carded = await (await get(`/v1/find?q=${q}`, e)).json();
+  assert.deepEqual(carded.items.find((i) => i.kind === "anime").detail, { eps: 25, gen: ["Action"], rate: { v: 8.5, n: 4 } });
+  assert.equal(carded.items.find((i) => i.kind === "anime").alt, "AoT");
+  assert.deepEqual(carded.items.find((i) => i.kind === "book").detail, { gen: ["fantasy"] });
+
   assert.equal((await get(`/v1/find?q=${q}&kind=manga`, e)).status, 400);
   assert.deepEqual((await (await get("/v1/find?q=a", e)).json()).items, []);
   assert.equal(routeOf("/v1/find"), "search");

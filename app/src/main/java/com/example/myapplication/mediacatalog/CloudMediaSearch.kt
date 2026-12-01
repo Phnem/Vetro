@@ -6,6 +6,7 @@ import com.example.myapplication.network.AppContentType
 import com.example.myapplication.network.AppLanguage
 import com.example.myapplication.network.ExternalIds
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -13,8 +14,11 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -117,19 +121,32 @@ class CloudMediaSearch(
             s("kind") == "tv" -> AppContentType.SERIES
             else -> contentType
         }
+        val detail = o["detail"] as? JsonObject
+        val status = detail?.string("st")?.lowercase()
+        val total = (detail?.get("eps") as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 }
+        // У выходящего или анонсированного аниме `eps` — план, а не вышедшее: счётчиком коллекции он стать не должен.
+        val notAired = itemType == AppContentType.ANIME && status in NOT_FINISHED
         return ApiSearchResult(
             title = title,
             altTitle = alt,
             posterUrl = poster,
-            episodes = if (itemType == AppContentType.MOVIE) 1 else 0,
-            description = "",
+            episodes = if (itemType == AppContentType.MOVIE) 1 else total?.takeUnless { notAired } ?: 0,
+            description = detail?.let { description(it, language) }.orEmpty(),
             type = when (itemType) {
                 AppContentType.ANIME -> "ANIME"
                 AppContentType.MOVIE -> "Movie"
                 else -> "TV"
             },
-            genres = emptyList(),
-            rating = null,
+            genres = detail?.let { genres(it, itemType == AppContentType.ANIME, language) }.orEmpty(),
+            rating = detail?.let { rating(it) },
+            isOngoing = when (status) {
+                "ongoing", "current" -> true
+                "released" -> false
+                else -> null
+            },
+            totalEpisodes = total.takeUnless { itemType == AppContentType.MOVIE },
+            statusRaw = status,
+            studio = detail?.let { it.strings("stu").firstOrNull() ?: it.strings("prod").firstOrNull() },
             source = source,
             categoryType = itemType.name,
             externalId = externalId,
@@ -144,8 +161,38 @@ class CloudMediaSearch(
         )
     }
 
+    private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+
+    private fun JsonObject.strings(key: String): List<String> =
+        (this[key] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) }
+
+    /** Описание только на языке интерфейса (или без пометки языка). */
+    private fun description(detail: JsonObject, language: AppLanguage): String? {
+        val desc = detail["desc"] as? JsonObject ?: return null
+        val lang = desc.string("l")?.lowercase()
+        return desc.string("t")?.takeIf { lang == null || lang.startsWith(language.name.lowercase()) }
+    }
+
+    /**
+     * В `gen` вперемешку жанры и мелкие метки каталогов, на двух языках. У аниме жанры записаны с заглавной (метки — строчными);
+     * у фильмов и сериалов жанры бывают и строчными. Из подходящих берутся записанные на языке интерфейса, если такие есть.
+     */
+    private fun genres(detail: JsonObject, anime: Boolean, language: AppLanguage): List<String> {
+        val all = detail.strings("gen")
+        val named = all.filter { it.first().isUpperCase() }.ifEmpty { if (anime) emptyList() else all }
+        val own = named.filter { name -> name.any { it in 'Ѐ'..'ӿ' } == (language == AppLanguage.RU) }
+        return own.ifEmpty { named }.map { it.replaceFirstChar(Char::titlecase) }.distinct()
+    }
+
+    /** Оценка каталога 0..10 → шкала [ApiSearchResult.rating]: больше 10 — это десятые доли, иначе целые баллы. */
+    private fun rating(detail: JsonObject): Int? {
+        val value = ((detail["rate"] as? JsonObject)?.get("v") as? JsonPrimitive)?.doubleOrNull?.takeIf { it > 0 } ?: return null
+        return if (value > 1.0) (value * 10).roundToInt() else 1
+    }
+
     companion object {
         private const val TIMEOUT_MS = 2500L
+        private val NOT_FINISHED = setOf("ongoing", "current", "announced", "tba")
 
         /** Списки баз по очереди, лучший из каждой первым: порядок внутри базы сохраняется. */
         internal fun <T> interleave(lists: List<List<T>>): List<T> {
@@ -175,10 +222,25 @@ class CloudMediaSearch(
                 val free = matches.filter { it !in used }
                 used += free
                 val best = free.firstOrNull { existing[it].episodes > 0 } ?: free.firstOrNull()
-                best?.let { existing[it].copy(fromVetroCatalog = true) }
+                best?.let { filledFrom(existing[it], c) }
             }
             return head + existing.filterIndexed { i, _ -> i !in used }
         }
+
+        /** Запись прежнего источника с подписью каталога; чего у неё нет, берётся из каталога. */
+        private fun filledFrom(own: ApiSearchResult, cloud: ApiSearchResult) = own.copy(
+            fromVetroCatalog = true,
+            posterUrl = own.posterUrl ?: cloud.posterUrl,
+            // Ноль серий у выходящего тайтла — «пока неизвестно», планом каталога его не заменить.
+            episodes = if (own.episodes <= 0 && own.isOngoing != true) cloud.episodes else own.episodes,
+            description = own.description.ifBlank { cloud.description },
+            genres = own.genres.ifEmpty { cloud.genres },
+            rating = own.rating?.takeIf { it > 0 } ?: cloud.rating,
+            studio = own.studio ?: cloud.studio,
+            seasonYear = own.seasonYear ?: cloud.seasonYear,
+            isOngoing = own.isOngoing ?: cloud.isOngoing,
+            totalEpisodes = own.totalEpisodes ?: cloud.totalEpisodes,
+        )
 
         /**
          * Все id записи с пометкой базы и типа. Тип входит в ключ: у TMDB фильм 550 и сериал 550 — разные тайтлы. У аниме id TMDB не

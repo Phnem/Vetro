@@ -79,8 +79,40 @@ def load_json(text, default):
         return default
 
 
-def detail_card(det, cover, ext):
+def name_list(value, cap):
+    if not isinstance(value, list):
+        return []
+    return list(dict.fromkeys(v.strip() for v in value if isinstance(v, str) and v.strip()))[:cap]
+
+
+def extra_fields(det, native):
+    """Rating, studios, people, the name in its own script and related titles. enrich_cards.py adds the same keys to the live cards.
+    Ratings of the single sources (ratings_by_source_json) stay home: only the combined one is published."""
     d = {}
+    if native and native.strip():
+        d["nat"] = native.strip()[:300]
+    if not det:
+        return d
+    if det["rating"] and det["rating"] > 0:
+        d["rate"] = {"v": round(det["rating"], 2), "n": det["ratings_count"] or 0}
+    notes = load_json(det["additional_notes_json"], {})
+    notes = notes if isinstance(notes, dict) else {}
+    for key, field, cap in (("stu", "studios", 8), ("prod", "production_companies", 6), ("dirs", "directors", 6), ("cast", "cast", 12)):
+        names = name_list(notes.get(field), cap)
+        if names:
+            d[key] = names
+    for key, field in (("net", "network"), ("attr", "attribution")):
+        v = notes.get(field)
+        if isinstance(v, str) and v.strip():
+            d[key] = v.strip()[:200]
+    rel = [v for v in name_list(load_json(det["franchise_linked_ids_json"], []), 30) if ID_RE.match(v)]
+    if rel:
+        d["rel"] = rel
+    return d
+
+
+def detail_card(det, cover, ext, native=None):
+    d = extra_fields(det, native)
     if det:
         desc = (det["description"] or "").strip()
         if desc:
@@ -175,7 +207,7 @@ def main():
             cover_small.append({"key": f"covers/media/small/{vid}.avif", "file": os.path.abspath(have["small"])})
             cover_large.append({"key": f"covers/media/large/{vid}.avif", "file": os.path.abspath(have["large"])})
         ext = {k: r[col] for k, col in EXT_COLUMNS.items() if r[col] not in (None, "")}
-        card = detail_card(details.get(vid), cover, ext)
+        card = detail_card(details.get(vid), cover, ext, r["native_title"])
         key = numeric_key(mt, vid)
         rows.append((key, vid, mt, r["ru_title"], r["en_title"], r["romaji_title"], r["original_title"], alt, x,
                      r["year"], r["media_subtype"], round(r["popularity_score"] or 0, 2), fl, cv, card))
