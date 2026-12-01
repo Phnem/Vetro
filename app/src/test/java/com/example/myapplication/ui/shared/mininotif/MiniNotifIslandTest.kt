@@ -31,6 +31,16 @@ class MiniNotifIslandTest {
     }
 
     @Test
+    fun `the top stays taken until its holder lets go`() {
+        val stack = Any()
+        MiniNotif.holdTop(stack, true)
+        MiniNotif.holdTop(stack, true)
+        assertEquals(true, MiniNotif.topTaken)
+        MiniNotif.holdTop(stack, false)
+        assertEquals(false, MiniNotif.topTaken)
+    }
+
+    @Test
     fun `without a cutout the seed is centred`() {
         assertEquals(IslandFrame(540f, 60f, 60f), islandSeed(null, 1080f, 60f))
     }

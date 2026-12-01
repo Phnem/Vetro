@@ -27,19 +27,6 @@ object DevPreferencesKeys {
      */
     val FULL_BLEED_CARDS = booleanPreferencesKey("dev_full_bleed_cards")
 
-    /**
-     * «Мини-уведомления»: короткие сообщения (тосты, статус синхронизации) идут плашкой снизу,
-     * которая морфится как Dynamic Island, см. `ui/shared/mininotif`. Отсутствие ключа = ВЫКЛ,
-     * то есть всё остаётся как раньше (системные Toast).
-     */
-    val MINI_NOTIF = booleanPreferencesKey("dev_mini_notif")
-
-    /**
-     * Эксперимент «Динамический остров»: мини-уведомления вылезают из выреза камеры и прячутся в него.
-     * Включает мини-уведомления сам. Отсутствие ключа = ВЫКЛ.
-     */
-    val MINI_NOTIF_ISLAND = booleanPreferencesKey("dev_mini_notif_island")
-
     /** Избранные в горизонтальной ленте над коллекцией. Отсутствие ключа = ВЫКЛ. */
     val EXPERIMENTAL_GRID = booleanPreferencesKey("dev_experimental_grid")
 
@@ -72,6 +59,9 @@ object DevPreferencesKeys {
         booleanPreferencesKey("dev_sheet_style_test"),
         // v3.6.5: переключатель ни на что не влиял после постоянного матового стекла.
         booleanPreferencesKey("dev_adaptive_glass_scroll"),
+        // v3.7.2: мини-уведомления и «динамический остров» стали обычным видом уведомлений.
+        booleanPreferencesKey("dev_mini_notif"),
+        booleanPreferencesKey("dev_mini_notif_island"),
         // Эксперимент «ползунки как чипы» отменён.
         booleanPreferencesKey("dev_slider_band_style"),
         // v3.4.6: тумблер фонового обогащения убран, оно работает всегда; выключенное раньше — стирается.

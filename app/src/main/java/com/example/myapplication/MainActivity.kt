@@ -63,7 +63,6 @@ import com.example.myapplication.ui.debug.FpsOverlay
 import com.example.myapplication.ui.shared.LocalAdaptiveGlassEnabled
 import com.example.myapplication.ui.shared.LocalModernUi
 import com.example.myapplication.ui.shared.LocalFullBleedCards
-import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.ui.shared.mininotif.MiniNotifHost
 import com.example.myapplication.ui.shared.back.LocalExteraBackEnabled
 import com.example.myapplication.ui.shared.back.ProvideExteraBack
@@ -312,12 +311,7 @@ class MainActivity : FragmentActivity() {
                         FpsOverlay(modifier = Modifier.align(Alignment.TopStart))
                     }
 
-                    // mininotif: хост плашек поверх всего приложения; пока dev-флаг выключен, MiniNotif.show
-                    // отдаёт обычный Toast, и хост просто стоит без дела.
-                    androidx.compose.runtime.SideEffect {
-                        MiniNotif.islandMode = settingsState.devMiniNotifIsland
-                        MiniNotif.enabled = settingsState.devMiniNotif
-                    }
+                    // mininotif: хост плашек поверх всего приложения.
                     MiniNotifHost()
                 }
                 }

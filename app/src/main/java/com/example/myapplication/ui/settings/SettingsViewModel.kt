@@ -96,8 +96,6 @@ private fun mergeSettingsUi(
         availabilityThreshold = prefs[com.example.myapplication.data.local.AvailabilityThresholdPrefs.ENABLED] ?: false,
         devFullBleedCards = prefs[DevPreferencesKeys.FULL_BLEED_CARDS] ?: true,
         devExperimentalGrid = prefs[DevPreferencesKeys.EXPERIMENTAL_GRID] ?: true,
-        devMiniNotif = prefs[DevPreferencesKeys.MINI_NOTIF] ?: false,
-        devMiniNotifIsland = prefs[DevPreferencesKeys.MINI_NOTIF_ISLAND] ?: false,
         devLegacySplash = prefs[DevPreferencesKeys.LEGACY_SPLASH] ?: false,
         isExportingLogs = t.isExportingLogs,
         isExportingPdf = t.isExportingPdf,
@@ -266,26 +264,6 @@ class SettingsViewModel(
     fun setDevFullBleedCards(enabled: Boolean) {
         viewModelScope.launch {
             settingsDataStore.edit { it[DevPreferencesKeys.FULL_BLEED_CARDS] = enabled }
-        }
-    }
-
-    /** Остров — вид тех же плашек: его включение включает и их, чтобы переключатели не противоречили. */
-    fun setDevMiniNotifIsland(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsDataStore.edit {
-                it[DevPreferencesKeys.MINI_NOTIF_ISLAND] = enabled
-                if (enabled) it[DevPreferencesKeys.MINI_NOTIF] = true
-            }
-        }
-    }
-
-    /** Выключенные мини-уведомления выключены целиком, остров тоже. */
-    fun setDevMiniNotif(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsDataStore.edit {
-                it[DevPreferencesKeys.MINI_NOTIF] = enabled
-                if (!enabled) it[DevPreferencesKeys.MINI_NOTIF_ISLAND] = false
-            }
         }
     }
 

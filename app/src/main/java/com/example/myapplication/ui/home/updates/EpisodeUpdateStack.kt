@@ -3,7 +3,11 @@ package com.example.myapplication.ui.home.updates
 import com.example.myapplication.ui.shared.theme.BrandOrange
 import androidx.compose.ui.util.lerp
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.geometry.Offset
 import com.kyant.backdrop.backdrops.emptyBackdrop
@@ -292,10 +296,16 @@ fun EpisodeUpdateStack(
 
     if (visible.isEmpty() && departing.isEmpty()) return
 
+    // Пока стопка на экране, мини-уведомления идут снизу и не накрывают её. Страница пейджера,
+    // уехавшая за край, верх не занимает — поэтому смотрим на видимые границы, а не на факт композиции.
+    val topToken = remember { Any() }
+    DisposableEffect(topToken) { onDispose { MiniNotif.holdTop(topToken, false) } }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .onPlaced { stackOrigin = it.boundsInRoot().topLeft }
+            .onGloballyPositioned { MiniNotif.holdTop(topToken, !it.boundsInWindow().isEmpty) }
             // Первое появление: стопка падает из-за верхней кромки. Сдвиг раскладкой — стекло
             // сэмплит бэкдроп по положению узла.
             .offset { IntOffset(0, (-(1f - enter.value) * arrivalPx).roundToInt()) },

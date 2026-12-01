@@ -41,6 +41,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -172,16 +173,16 @@ data class MiniNotifItem(
 object MiniNotif {
 
     /**
-     * Dev-флаг: false — [show] отдаёт системный Toast. Выставляется из MainActivity по настройке.
-     * Состояние Compose, чтобы экраны (например, главная с пилюлей синхронизации) реагировали на смену.
+     * Кто сейчас занимает верх экрана своими уведомлениями (стопка новых серий). Пока там кто-то есть,
+     * плашка идёт не островом из камеры, а снизу — чтобы не накрывать их.
      */
-    var enabled: Boolean by mutableStateOf(false)
+    private val topHolders = mutableStateListOf<Any>()
 
-    /**
-     * Экспериментальный dev-режим «динамический остров»: плашка появляется под строкой состояния.
-     * Читается в момент появления плашки.
-     */
-    var islandMode: Boolean by mutableStateOf(false)
+    internal val topTaken: Boolean get() = topHolders.isNotEmpty()
+
+    internal fun holdTop(token: Any, held: Boolean) {
+        if (!held) topHolders.remove(token) else if (token !in topHolders) topHolders.add(token)
+    }
 
     private val items = Channel<MiniNotifItem>(capacity = 24, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     /** id плашки, которую закрывают; null — ту, что на экране. */
@@ -206,7 +207,7 @@ object MiniNotif {
     /** Раньше этого срока уступать место следующей плашке нельзя: текст должен успеть прочитаться. */
     internal const val MinHoldMillis: Long = 1300L
 
-    private fun canShow(): Boolean = enabled && hosts.get() != 0 && hostVisible
+    private fun canShow(): Boolean = hosts.get() != 0 && hostVisible
 
     private fun fallbackToast(context: Context, text: String, long: Boolean) {
         val app = context.applicationContext
@@ -282,25 +283,9 @@ object MiniNotif {
         )
     }
 
-    /** Пробное уведомление из меню разработчика: пилюля, раскрывающаяся в карточку, — оба вида сразу. */
-    fun showTest(context: Context, ru: Boolean) {
-        showMorph(
-            context = context,
-            text = if (ru) "Тестовое уведомление" else "Test notification",
-            compactText = if (ru) "Проверяем…" else "Testing…",
-            compactKind = MiniNotifKind.Progress,
-            card = MiniNotifCard(
-                title = if (ru) "Тестовое уведомление" else "Test notification",
-                subtitle = if (ru) "Так выглядят уведомления Vetro" else "This is what Vetro notifications look like",
-                tag = if (ru) "Тест" else "Test",
-            ),
-            kind = MiniNotifKind.Success,
-        )
-    }
-
     /**
      * Статус процесса (синхронизация и т.п.): показывается только плашкой и только пока приложение
-     * на экране; при выключенном флаге или в фоне не делает ничего, а не падает в Toast.
+     * на экране; в фоне не делает ничего, а не падает в Toast.
      */
     fun status(text: String, kind: MiniNotifKind, holdMillis: Long = HoldShortMillis, card: MiniNotifCard? = null) {
         if (text.isBlank() || !canShow()) return
@@ -621,7 +606,7 @@ fun MiniNotifHost(
         }
 
         suspend fun present(item: MiniNotifItem, first: Boolean) {
-            if (first) asIsland = MiniNotif.islandMode
+            if (first) asIsland = !MiniNotif.topTaken
             if (asIsland) {
                 presentIsland(item, first)
                 return
@@ -715,6 +700,16 @@ fun MiniNotifHost(
                 }
             }
             collapse()
+        }
+    }
+
+    // Верх заняли, пока остров на экране (стопка серий приехала позже) — плашка переезжает вниз.
+    LaunchedEffect(Unit) {
+        snapshotFlow { MiniNotif.topTaken }.collect { taken ->
+            if (taken && asIsland) {
+                hostLift.snapTo(0f)
+                asIsland = false
+            }
         }
     }
 

@@ -790,8 +790,6 @@ fun SettingsScreen(
                                 onHideShareToggle = { performHaptic(view, Haptic.Light); viewModel.setDevHideShare(it) },
                                 onFpsOverlayToggle = { performHaptic(view, Haptic.Light); viewModel.setDevFpsOverlay(it) },
                                 onFullBleedCardsToggle = { performHaptic(view, Haptic.Light); viewModel.setDevFullBleedCards(it) },
-                                onMiniNotifToggle = { performHaptic(view, Haptic.Light); viewModel.setDevMiniNotif(it) },
-                                onMiniNotifIslandToggle = { performHaptic(view, Haptic.Light); viewModel.setDevMiniNotifIsland(it) },
                                 onExperimentalGridToggle = { performHaptic(view, Haptic.Light); viewModel.setDevExperimentalGrid(it) },
                                 onLegacySplashToggle = { performHaptic(view, Haptic.Light); viewModel.setDevLegacySplash(it) },
                                 onExportLogs = { performHaptic(view, Haptic.Light); viewModel.exportLogs(context) },
@@ -1073,8 +1071,6 @@ private fun DeveloperGroups(
     onHideShareToggle: (Boolean) -> Unit,
     onFpsOverlayToggle: (Boolean) -> Unit,
     onFullBleedCardsToggle: (Boolean) -> Unit,
-    onMiniNotifToggle: (Boolean) -> Unit,
-    onMiniNotifIslandToggle: (Boolean) -> Unit,
     onExperimentalGridToggle: (Boolean) -> Unit,
     onLegacySplashToggle: (Boolean) -> Unit,
     onExportLogs: () -> Unit,
@@ -1128,53 +1124,6 @@ private fun DeveloperGroups(
                             IosSwitch(
                                 checked = uiState.devFullBleedCards,
                                 onCheckedChange = onFullBleedCardsToggle,
-                            )
-                        },
-                    )
-                },
-                {
-                    val ru = strings.languageName == "RU"
-                    val context = LocalContext.current
-                    IosRow(
-                        title = if (ru) "Мини-уведомления" else "Mini notifications",
-                        subtitle = if (ru) {
-                            "Короткие сообщения плашкой снизу, как Dynamic Island, вместо тостов"
-                        } else {
-                            "Short messages as a bottom pill that morphs like Dynamic Island, instead of toasts"
-                        },
-                        // Тап по строке — пробное уведомление; включает и выключает только переключатель.
-                        onClick = { MiniNotif.showTest(context, ru) },
-                        isDark = isDark,
-                        icon = Icons.Filled.NotificationsActive,
-                        iconBackground = devIcon,
-                        help = SettingHelpBinding(SettingHelpIds.DEV_MINI_NOTIF, checked = uiState.devMiniNotif, onToggle = onMiniNotifToggle),
-                        trailing = {
-                            IosSwitch(
-                                checked = uiState.devMiniNotif,
-                                onCheckedChange = onMiniNotifToggle,
-                            )
-                        },
-                    )
-                },
-                {
-                    val ru = strings.languageName == "RU"
-                    val context = LocalContext.current
-                    IosRow(
-                        title = if (ru) "Динамический остров" else "Dynamic Island",
-                        subtitle = if (ru) {
-                            "Эксперимент: уведомления раскрываются под строкой состояния"
-                        } else {
-                            "Experiment: notifications expand below the status bar"
-                        },
-                        onClick = { MiniNotif.showTest(context, ru) },
-                        isDark = isDark,
-                        icon = Icons.Filled.NotificationsActive,
-                        iconBackground = devIcon,
-                        help = SettingHelpBinding(SettingHelpIds.DEV_MINI_NOTIF_ISLAND, checked = uiState.devMiniNotifIsland, onToggle = onMiniNotifIslandToggle),
-                        trailing = {
-                            IosSwitch(
-                                checked = uiState.devMiniNotifIsland,
-                                onCheckedChange = onMiniNotifIslandToggle,
                             )
                         },
                     )

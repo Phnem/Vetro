@@ -125,7 +125,6 @@ import com.example.myapplication.network.AppLanguage
 import com.example.myapplication.sync.ExternalListSyncCoordinator
 import com.example.myapplication.sync.supabase.CollectionImageRestoreCoordinator
 import com.example.myapplication.sync.supabase.SupabaseSyncCoordinator
-import com.example.myapplication.utils.getCloudSyncPillStrings
 import com.example.myapplication.utils.getStrings
 import com.example.myapplication.utils.Haptic
 import com.example.myapplication.utils.performHaptic
@@ -200,7 +199,6 @@ fun HomeScreen(
     val isCloudImageRestoring by collectionImageRestoreCoordinator.isRestoring.collectAsStateWithLifecycle()
     val currentLanguage by viewModel.uiLanguage.collectAsStateWithLifecycle()
     val strings = getStrings(currentLanguage)
-    val cloudSyncPillStrings = getCloudSyncPillStrings(currentLanguage)
     val syncReport by viewModel.syncReport.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val list by viewModel.animeListFlow.collectAsStateWithLifecycle()
@@ -289,15 +287,7 @@ fun HomeScreen(
                 ?.let { releasedEpisodesLabel(update.currentEpisodes, update.newEpisodes, it) }
         }
     }
-    var cloudSyncPillDismissed by remember { mutableStateOf(false) }
-    val showCloudSyncPill =
-        uiState.isListLoaded &&
-            !cloudSyncPillDismissed &&
-            (isSupabaseSyncing || isCloudImageRestoring)
-    val dismissCloudSyncPill = { cloudSyncPillDismissed = true }
-
-    // «Мини-уведомления»: ход синхронизации идёт плашкой снизу вместо верхней пилюли «Sync».
-    val miniNotifOn = com.example.myapplication.ui.shared.mininotif.MiniNotif.enabled
+    // Ход синхронизации идёт мини-уведомлением.
     val syncNotifStrings = remember(currentLanguage) {
         com.example.myapplication.ui.shared.mininotif.SyncMiniNotifStrings(currentLanguage == AppLanguage.RU)
     }
@@ -306,8 +296,8 @@ fun HomeScreen(
     }
     val syncActive = isSupabaseSyncing || isCloudImageRestoring
     var wasSyncActive by remember { mutableStateOf(false) }
-    LaunchedEffect(syncActive, miniNotifOn) {
-        if (miniNotifOn && uiState.isListLoaded) {
+    LaunchedEffect(syncActive) {
+        if (uiState.isListLoaded) {
             if (syncActive) {
                 com.example.myapplication.ui.shared.mininotif.MiniNotif.status(
                     syncNotifStrings.syncing,
@@ -469,11 +459,6 @@ fun HomeScreen(
         backdropRedrawPending.value = true
     }
 
-    LaunchedEffect(isSupabaseSyncing, isCloudImageRestoring) {
-        if (!isSupabaseSyncing && !isCloudImageRestoring) {
-            cloudSyncPillDismissed = false
-        }
-    }
 
     // Правило автоскрытия общее с доком рабочей области — оно живёт в `rememberDockAutoHide`.
     val dockAutoHide = rememberDockAutoHide()
@@ -530,7 +515,6 @@ fun HomeScreen(
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.collect { inProgress ->
             if (inProgress) {
-                cloudSyncPillDismissed = true
                 collapseUpdatesToBell()
             }
             currentOnContentScrollChange(inProgress)
@@ -587,7 +571,6 @@ fun HomeScreen(
 
     val openWorkspaceSort: () -> Unit = {
         performHaptic(view, Haptic.Light)
-        dismissCloudSyncPill()
         showSortOverlay = !showSortOverlay
         if (showSortOverlay) {
             showNotificationsOverlay = false
@@ -597,7 +580,6 @@ fun HomeScreen(
     }
     val openWorkspaceNotifications: () -> Unit = {
         performHaptic(view, Haptic.Light)
-        dismissCloudSyncPill()
         showNotificationsOverlay = !showNotificationsOverlay
         if (showNotificationsOverlay) {
             showSortOverlay = false
@@ -608,13 +590,11 @@ fun HomeScreen(
     val notificationStrings = remember(currentLanguage) { notificationStrings(currentLanguage) }
     val openNotificationCenter: () -> Unit = {
         performHaptic(view, Haptic.Light)
-        dismissCloudSyncPill()
         notificationTray.collapse()
         notificationCenterOpen = !notificationCenterOpen
     }
     val openMediaTypeFilter: () -> Unit = {
         performHaptic(view, Haptic.Light)
-        dismissCloudSyncPill()
         showMediaTypeFilterOverlay = !showMediaTypeFilterOverlay
         if (showMediaTypeFilterOverlay) {
             showSortOverlay = false
@@ -868,7 +848,6 @@ fun HomeScreen(
                         PullToRefreshBox(
                             isRefreshing = isRefreshing,
                             onRefresh = {
-                                dismissCloudSyncPill()
                                 // Жест сработал → индикатор фиксируется в оттянутом положении
                                 // минимум на 2с (см. PullRefreshController).
                                 refreshController.notifyRefreshInvoked()
@@ -911,7 +890,6 @@ fun HomeScreen(
                                             strings = recsStrings,
                                             onClick = {
                                                 performHaptic(view, Haptic.Light)
-                                                dismissCloudSyncPill()
                                                 recommendationsViewModel.onSheetOpened()
                                                 showRecsSheet = true
                                             },
@@ -1143,15 +1121,6 @@ fun HomeScreen(
                             }
                         }
                     }
-                    CloudSyncPill(
-                        visible = showCloudSyncPill && !miniNotifOn,
-                        label = cloudSyncPillStrings.label,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .statusBarsPadding()
-                            .padding(top = 8.dp)
-                            .zIndex(4f),
-                    )
                 }
             }
 
@@ -1179,18 +1148,15 @@ fun HomeScreen(
                             animatedVisibilityScope = animatedVisibilityScope,
                             currentLanguage = currentLanguage,
                             onShowStats = {
-                                dismissCloudSyncPill()
                                 showCSheet = true
                             },
                             onShowNotifs = {},
                             onInspectClick = {
                                 performHaptic(view, Haptic.Light)
-                                dismissCloudSyncPill()
                                 navController.navigateToInspect()
                             },
                             onSearchClick = {
                                 performHaptic(view, Haptic.Light)
-                                dismissCloudSyncPill()
                                 isSearchVisible = !isSearchVisible
                                 if (!isSearchVisible) {
                                     viewModel.updateSearchQuery("")
@@ -1199,7 +1165,6 @@ fun HomeScreen(
                                 }
                             },
                             onSettingsClick = {
-                                dismissCloudSyncPill()
                                 navController.navigateToSettings()
                             },
                             isSearchActive = isSearchVisible,
@@ -1472,7 +1437,6 @@ fun HomeScreen(
                             },
                             onOpenStats = {
                                 performHaptic(view, Haptic.Light)
-                                dismissCloudSyncPill()
                                 showCSheet = true
                             },
                             // В объединённом режиме статистика и синхронизация уехали в меню
@@ -1502,7 +1466,6 @@ fun HomeScreen(
                         },
                         onOpenStats = {
                             performHaptic(view, Haptic.Light)
-                            dismissCloudSyncPill()
                             showCSheet = true
                         },
                         showMiddleAction = !mergedDockMode,

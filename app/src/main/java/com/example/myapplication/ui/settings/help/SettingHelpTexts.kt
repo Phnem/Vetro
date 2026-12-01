@@ -22,8 +22,6 @@ object SettingHelpIds {
     const val DEV_MIRROR_DB = "dev_mirror_db"
     const val DEV_HIDE_SHARE = "dev_hide_share"
     const val DEV_FULL_COVER = "dev_full_cover"
-    const val DEV_MINI_NOTIF = "dev_mini_notif"
-    const val DEV_MINI_NOTIF_ISLAND = "dev_mini_notif_island"
     const val DEV_EXPERIMENTAL_GRID = "dev_experimental_grid"
     const val DEV_LEGACY_SPLASH = "dev_legacy_splash"
     const val DEV_FPS = "dev_fps"
@@ -405,46 +403,6 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
             lead = "The cover fills the whole card and the text sits on top of a dark overlay.",
             points = listOf(
                 HelpPoint("If you turn it off", "The classic card with the poster on the side comes back."),
-            ),
-        )
-    }
-
-    SettingHelpIds.DEV_MINI_NOTIF -> if (ru) {
-        SettingHelpText(
-            title = "Мини-уведомления",
-            lead = "Короткие сообщения и ход синхронизации показываются плашкой снизу, как в Dynamic Island.",
-            points = listOf(
-                HelpPoint("Проверить", "Тап по названию показывает пробное уведомление."),
-                HelpPoint("Если выключить", "Сообщения снова идут системными тостами, как раньше. Остров выключается вместе с ними."),
-            ),
-        )
-    } else {
-        SettingHelpText(
-            title = "Mini notifications",
-            lead = "Short messages and sync progress appear as a bottom pill that morphs like Dynamic Island.",
-            points = listOf(
-                HelpPoint("Try it", "Tap the title to see a test notification."),
-                HelpPoint("If you turn it off", "Messages go back to system toasts as before. The island turns off with them."),
-            ),
-        )
-    }
-
-    SettingHelpIds.DEV_MINI_NOTIF_ISLAND -> if (ru) {
-        SettingHelpText(
-            title = "Динамический остров",
-            lead = "Мини-уведомления раскрываются под строкой состояния, оставляя её значки видимыми, и уходят в камеру.",
-            points = listOf(
-                HelpPoint("Без выреза", "Остров появляется по центру под строкой состояния."),
-                HelpPoint("Если выключить", "Плашки снова показываются там, где и были."),
-            ),
-        )
-    } else {
-        SettingHelpText(
-            title = "Dynamic Island",
-            lead = "Mini notifications expand below the status bar, leave its icons visible, then go into the camera.",
-            points = listOf(
-                HelpPoint("No cutout", "The island appears centred below the status bar."),
-                HelpPoint("If you turn it off", "Notifications go back to where they were."),
             ),
         )
     }
