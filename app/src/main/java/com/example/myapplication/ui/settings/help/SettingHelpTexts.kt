@@ -432,7 +432,7 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
     SettingHelpIds.DEV_MINI_NOTIF_ISLAND -> if (ru) {
         SettingHelpText(
             title = "Динамический остров",
-            lead = "Мини-уведомления раскрываются под строкой состояния и оставляют её значки видимыми.",
+            lead = "Мини-уведомления раскрываются под строкой состояния, оставляя её значки видимыми, и уходят в камеру.",
             points = listOf(
                 HelpPoint("Без выреза", "Остров появляется по центру под строкой состояния."),
                 HelpPoint("Если выключить", "Плашки снова показываются там, где и были."),
@@ -441,7 +441,7 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
     } else {
         SettingHelpText(
             title = "Dynamic Island",
-            lead = "Mini notifications expand below the status bar and leave its icons visible.",
+            lead = "Mini notifications expand below the status bar, leave its icons visible, then go into the camera.",
             points = listOf(
                 HelpPoint("No cutout", "The island appears centred below the status bar."),
                 HelpPoint("If you turn it off", "Notifications go back to where they were."),

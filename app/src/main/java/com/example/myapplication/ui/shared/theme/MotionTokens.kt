@@ -199,6 +199,12 @@ object MotionTokens {
     /** Высота при сжатии: референс делает пружину в 1.3 раза жёстче (300·1.3, то же затухание 22). */
     fun <T> islandHeightShrink(reduced: Boolean = false): SpringSpec<T> = referenceSpring(390f, 22f, reduced)
 
+    /**
+     * Уход острова в камеру: без перелёта. С перелётом ширина на пути от карточки к вырезу проскакивает
+     * ноль, и вместо камеры кружок возникает заново.
+     */
+    fun <T> islandSink(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 420f)
+
     /** Нажатие на плашку (island.js: S(1, 520, 18)). */
     fun <T> islandPress(reduced: Boolean = false): SpringSpec<T> = referenceSpring(520f, 18f, reduced)
 

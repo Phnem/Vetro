@@ -40,20 +40,24 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -97,7 +101,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
@@ -372,6 +376,9 @@ private val CardTagGap = 8.dp
 
 private val IslandGap = 6.dp
 private val IslandSideMargin = 12.dp
+private val IslandGlow = Brush.verticalGradient(
+    listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.06f)),
+)
 
 /** Размер «зародыша»: из него плашка вырастает и в него сжимается (аналог idle-пилюли референса, 126×36). */
 private val SeedWidth = 52.dp
@@ -455,6 +462,9 @@ fun MiniNotifHost(
     val hostLift = remember { Animatable(0f) }
     // Остров движется вдоль строки состояния от камеры к центру окна.
     val islandX = remember { Animatable(0f) }
+    // Только при сворачивании: 0 — на своей высоте под строкой состояния, 1 — в вырезе камеры.
+    val intoCamera = remember { Animatable(0f) }
+    var cameraTop by remember { mutableFloatStateOf(0f) }
     var hostOrigin by remember { mutableStateOf(Offset.Zero) }
     val view = LocalView.current
     val topInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout)
@@ -555,6 +565,7 @@ fun MiniNotifHost(
             )
             if (first) {
                 val seed = seedFrame()
+                intoCamera.snapTo(0f)
                 islandX.snapTo(seed.centerX)
                 width.snapTo(seed.width)
                 height.snapTo(seed.height)
@@ -591,13 +602,21 @@ fun MiniNotifHost(
             if (reduced) {
                 hostAlpha.animateTo(0f, tween(150))
             } else {
-                val seed = seedFrame()
-                val back = listOf(
-                    scope.launch { islandX.animateTo(seed.centerX, MotionTokens.islandWidth()) },
-                    scope.launch { width.animateTo(seed.width, MotionTokens.islandWidth()) },
-                    scope.launch { height.animateTo(seed.height, MotionTokens.islandHeightShrink()) },
-                )
-                withTimeoutOrNull(700) { back.joinAll() }
+                // Уходит в сам вырез: по пути поднимается и принимает его размеры.
+                // Без выреза — в кружок на своей высоте.
+                val hole = cameraHole(view)
+                val end = hole?.let { IslandFrame(it.center.x, it.width, it.height) } ?: seedFrame()
+                scope.launch { islandX.animateTo(end.centerX, MotionTokens.islandSink()) }
+                scope.launch { width.animateTo(end.width, MotionTokens.islandSink()) }
+                scope.launch { height.animateTo(end.height, MotionTokens.islandSink()) }
+                if (hole != null) {
+                    cameraTop = hole.top
+                    scope.launch { intoCamera.animateTo(1f, MotionTokens.islandSink()) }
+                }
+                // Гасим, когда глазу уже нечему двигаться: ждать полной остановки — кружок висит на месте.
+                withTimeoutOrNull(700) {
+                    snapshotFlow { width.value - end.width < 4f && height.value - end.height < 4f }.first { it }
+                }
                 hostAlpha.animateTo(0f, tween(90))
             }
             shown = null
@@ -752,9 +771,11 @@ fun MiniNotifHost(
             Box(
                 modifier = Modifier
                     .offset {
+                        val rest = (topInsets.getTop(this) + IslandGap.roundToPx()).toFloat()
+                        val top = rest + (cameraTop - rest) * intoCamera.value
                         IntOffset(
                             (islandX.value - width.value / 2f - hostOrigin.x).roundToInt(),
-                            (topInsets.getTop(this) + IslandGap.roundToPx() - hostOrigin.y).roundToInt(),
+                            (top - hostOrigin.y).roundToInt(),
                         )
                     }
                     .graphicsLayer {
@@ -768,6 +789,12 @@ fun MiniNotifHost(
                     .then(sized)
                     .clip(IslandShape)
                     .background(Color.Black)
+                    // Подсветка отделяет остров от чёрных экранов; у камеры гаснет, чтобы слиться с ней.
+                    .drawBehind {
+                        // Куб: подсветка держится почти весь путь и пропадает у самого выреза.
+                        val near = intoCamera.value.coerceIn(0f, 1f)
+                        drawRect(IslandGlow, alpha = 1f - near * near * near)
+                    }
                     .then(touch),
                 contentAlignment = Alignment.Center,
             ) { content() }
