@@ -239,6 +239,7 @@ class CloudMediaSearch(
             studio = own.studio ?: cloud.studio,
             seasonYear = own.seasonYear ?: cloud.seasonYear,
             isOngoing = own.isOngoing ?: cloud.isOngoing,
+            statusRaw = own.statusRaw ?: cloud.statusRaw,
             totalEpisodes = own.totalEpisodes ?: cloud.totalEpisodes,
         )
 

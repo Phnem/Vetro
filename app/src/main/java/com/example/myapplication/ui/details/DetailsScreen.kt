@@ -356,6 +356,10 @@ fun DetailsScreen(
                                 isDark = isDark,
                                 seasons = seasons,
                                 fallbackEpisodes = current.episodes,
+                                notYetReleased = com.example.myapplication.ui.home.isNotYetReleased(
+                                    (uiState as? DetailsUiState.Success)?.details?.status,
+                                ),
+                                releaseYear = current.releaseYear,
                                 posterPath = viewModel.getImgPath(current.imageFileName),
                                 viewModel = checkNotNull(episodeMenuViewModel),
                                 selectedEpisodes = selectedEpisodes,

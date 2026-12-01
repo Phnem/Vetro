@@ -83,12 +83,14 @@ fun ApiSearchResultCard(
     addLabel: String = "Add",
     addedLabel: String = "Added",
     mediaTypeLabel: String = "",
+    /** Подпись вместо числа серий у ещё не вышедшего тайтла. */
+    announcedLabel: String = "Announced",
     /** На экранах с локальной тёмной темой (Visual Search) глобальный [isAppInDarkTheme] может быть false — форсируем тёмный вид карточки. */
     forceDarkCardStyle: Boolean = false,
     /** Тап по карточке (не по кнопке «Добавить»); null — карточка сама ничего не открывает. */
     onClick: (() -> Unit)? = null,
 ) {
-    val state = remember(result, isAdded, isLoading, displayGenres, mediaTypeLabel) {
+    val state = remember(result, isAdded, isLoading, displayGenres, mediaTypeLabel, announcedLabel) {
         val r10 = apiRatingTo10(result.rating)
         ApiSearchResultCardState(
             title = result.title,
@@ -97,7 +99,10 @@ fun ApiSearchResultCard(
             // У книги вместо серий и источника — автор, чтец и длительность (собраны в altTitle).
             episodesText = if (result.categoryType == "BOOK") result.altTitle.orEmpty() else buildString {
                 append(
-                    if (result.categoryType == "MOVIE") {
+                    if (isNotYetReleased(result.statusRaw)) {
+                        // «N/A» не говорило, что это анонс: второй сезон выглядел копией первого.
+                        listOfNotNull(announcedLabel, result.seasonYear?.takeIf { it > 0 }?.toString()).joinToString(" ")
+                    } else if (result.categoryType == "MOVIE") {
                         "1 film"
                     } else {
                         searchResultCountText(result.episodes, "eps")
@@ -211,16 +216,14 @@ fun ApiSearchResultCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top
                     ) {
-                        Text(
-                            text = state.title,
+                        SeasonAwareTitle(
+                            title = state.title,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 17.sp,
                                 lineHeight = 22.sp,
                                 fontFamily = SnProFamily
                             ),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier
                                 .weight(1f)

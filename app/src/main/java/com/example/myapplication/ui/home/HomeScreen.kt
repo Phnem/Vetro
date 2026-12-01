@@ -1834,6 +1834,7 @@ private fun LazyListScope.apiSearchResultsSection(
             } else null,
             addLabel = strings.addButton,
             addedLabel = strings.addedButton,
+            announcedLabel = if (currentLanguage == AppLanguage.RU) "Анонс" else "Announced",
             mediaTypeLabel = if (result.categoryType == BOOK_CATEGORY) {
                 if (currentLanguage == AppLanguage.RU) "Аудиокнига" else "Audiobook"
             } else when (

@@ -47,15 +47,17 @@ private fun ApiSearchResult.identityProjection(): SearchIdentityProjection {
     val mediaType = MediaType.fromCategoryType(categoryType)
     val legacyExternalId = externalId?.toIntOrNull()
     val movieOrSeries = mediaType.isMovieOrSeries()
+    // Каталог Vetro отдаёт id сразу всех баз: без них запись, добавленная раньше из другой базы, не узнавалась.
+    val known = externalIds.takeUnless { movieOrSeries }
     return SearchIdentityProjection(
         mediaType = mediaType,
         titleEn = titleEn.takeIf { movieOrSeries },
         titleRu = titleRu.takeIf { movieOrSeries },
-        anilistId = legacyExternalId.takeIf { source.equals("AniList", ignoreCase = true) },
-        malId = malId ?: legacyExternalId.takeIf {
+        anilistId = known?.anilist ?: legacyExternalId.takeIf { source.equals("AniList", ignoreCase = true) },
+        malId = malId ?: known?.mal ?: legacyExternalId.takeIf {
             source.equals("MAL", ignoreCase = true) || source.equals("Jikan", ignoreCase = true)
         },
-        shikimoriId = legacyExternalId.takeIf { source.equals("Shikimori", ignoreCase = true) },
+        shikimoriId = known?.shikimori ?: legacyExternalId.takeIf { source.equals("Shikimori", ignoreCase = true) },
         tmdbId = externalIds.tmdb.takeIf { movieOrSeries },
         kinopoiskId = externalIds.kinopoisk.takeIf { movieOrSeries },
     )

@@ -155,15 +155,19 @@ fun ModernDetailsEpisodesPage(
     onOpenRowMenu: (EpisodeMenuRequest) -> Unit,
     selectedEpisodes: Set<EpisodeKey> = emptySet(),
     onToggleEpisode: (EpisodeKey) -> Unit = {},
+    /** Тайтл анонсирован и ещё не вышел: искать серии негде, об этом страница говорит прямо. */
+    notYetReleased: Boolean = false,
+    releaseYear: Int? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val view = LocalView.current
     val ru = language == AppLanguage.RU
     var qualityAnchor by remember { mutableStateOf<Rect?>(null) }
-    val normalizedSeasons = remember(seasons, fallbackEpisodes, anilistId, malId, animeTitle) {
+    val normalizedSeasons = remember(seasons, fallbackEpisodes, anilistId, malId, animeTitle, notYetReleased) {
+        // У анонса запасной «сезон из одной серии» был бы выдумкой; настоящие сезоны из расклада остаются.
         seasons.takeIf { it.isNotEmpty() }
-            ?: listOf(
+            ?: if (notYetReleased) emptyList() else listOf(
                 SeasonInfo(
                     seasonNumber = 1,
                     episodes = fallbackEpisodes.coerceAtLeast(1),
@@ -176,7 +180,7 @@ fun ModernDetailsEpisodesPage(
     }
 
     LaunchedEffect(normalizedSeasons, fallbackEpisodes) {
-        viewModel.setSeasons(normalizedSeasons, fallbackEpisodes)
+        if (normalizedSeasons.isNotEmpty()) viewModel.setSeasons(normalizedSeasons, fallbackEpisodes)
     }
     LaunchedEffect(viewModel) {
         viewModel.events.collectLatest { event ->
@@ -260,6 +264,12 @@ fun ModernDetailsEpisodesPage(
                     onQualityAnchorChanged = { qualityAnchor = it },
                 )
                 Spacer(Modifier.height(12.dp))
+            }
+            if (notYetReleased) {
+                item(key = "not_released", contentType = "not_released") {
+                    NotReleasedNotice(releaseYear = releaseYear, ru = ru, isDark = isDark)
+                    Spacer(Modifier.height(12.dp))
+                }
             }
             // Раскрытый сезон разложен на ОТДЕЛЬНЫЕ элементы списка, а не лежит одним блоком
             // внутри item. Иначе LazyColumn на каждом кадре раскрытия перемеряет весь сезон
@@ -457,7 +467,8 @@ private fun SeasonMenuHeader(
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(11.dp))
-        FlowRow(
+        // «0 сезонов, 0 эп.» у анонса ничего не сообщает — вместо чипов стоит пояснение ниже.
+        if (seasonCount > 0) FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -1168,6 +1179,34 @@ private fun pluralRuEpisode(value: Int): String {
  * ([com.example.myapplication.ui.details.SeasonChip]): это действие, ведущее к новым сезонам, а не
  * тег. Кнопка живёт в конце списка, потому что «показанных сезонов не хватило» видно именно там.
  */
+@Composable
+private fun NotReleasedNotice(releaseYear: Int?, ru: Boolean, isDark: Boolean) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(SEASON_CARD_RADIUS))
+            .background(IosDesign.groupRowBackground(isDark))
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+    ) {
+        Text(
+            text = if (ru) "Ещё не вышел" else "Not released yet",
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SnProFamily, fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(6.dp))
+        val year = releaseYear?.takeIf { it > 0 }
+        Text(
+            text = if (ru) {
+                "Это анонс" + (year?.let { ", премьера в $it году" } ?: "") + ". Смотреть пока нечего: серии появятся после выхода."
+            } else {
+                "This is an announcement" + (year?.let { ", due in $it" } ?: "") + ". There is nothing to watch until it airs."
+            },
+            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = SnProFamily),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @Composable
 private fun FindMoreSeasonsButton(
     loading: Boolean,
