@@ -13,7 +13,7 @@ Cloudflare Worker для `https://api.vetrostudio.bid`: каталог книг 
 | `GET /v1/books?ids=1,2,3` | до 40 строк без деталей |
 | `GET /covers/{small\|large}/{id9}.avif?v={cv}` | обложки из R2, `immutable` (версия `cv` лежит в индексе) |
 | `GET /v1/media/search?q=&type=&limit=` | аниме, фильмы и сериалы (`src/media.js`, таблицы D1 `media` + `media_fts`): `{items:[{id,t,ru,en,ro,orig,y,st,f,cv}]}`; `type` = `anime`/`movie`/`tv`; FTS5 + поправка на популярность (`pop`) |
-| `GET /v1/media/{id}`, `GET /v1/media?ids=` | карточка (`detail`: `desc`, `gen`, `fr`, `ol`, `seas`, `eps`, `dur`, `st`, `ext`, `cover`) и до 40 строк; id = буква `A`/`M`/`S` + 8 цифр |
+| `GET /v1/media/{id}`, `GET /v1/media?ids=` | карточка (`detail`: `desc`, `gen`, `fr`, `ol`, `seas`, `eps`, `dur`, `st`, `ext`, `cover`, с 2026-12-01 `nat`, `rate{v,n}`, `stu`, `prod`, `dirs`, `cast`, `net`, `attr`, `rel`) и до 40 строк; id = буква `A`/`M`/`S` + 8 цифр. `/v1/find` кладёт эту карточку в каждую запись выдачи. Те же поля в боевую базу без пересборки добавляет `media-dictionary/cloud/enrich_cards.py` |
 | `GET /covers/media/{small\|large}/{id}.avif?v={cv}` | обложки аниме и кино из R2 (`covers/media/...`) |
 
 `/v1/search` и `/v1/books*` ходят в D1: ответы кэшируются на краю (10 минут / сутки) и ограничены лимитером
