@@ -57,8 +57,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
@@ -376,9 +378,6 @@ private val CardTagGap = 8.dp
 
 private val IslandGap = 6.dp
 private val IslandSideMargin = 12.dp
-private val IslandGlow = Brush.verticalGradient(
-    listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.06f)),
-)
 
 /** Размер «зародыша»: из него плашка вырастает и в него сжимается (аналог idle-пилюли референса, 126×36). */
 private val SeedWidth = 52.dp
@@ -427,8 +426,7 @@ fun MiniNotifHost(
     var shown by remember { mutableStateOf<MiniNotifItem?>(null) }
     // Вид текущего показа фиксируется при появлении: переключатель посреди плашки её не ломает.
     var asIsland by remember { mutableStateOf(false) }
-    // Остров всегда чёрный, поэтому текст на нём белый в любой теме.
-    val onSurface = if (asIsland) Color.White else MaterialTheme.colorScheme.onSurface
+    val onSurface = MaterialTheme.colorScheme.onSurface
     val textStyle = MaterialTheme.typography.bodyMedium.copy(
         fontSize = 15.sp,
         lineHeight = 20.sp,
@@ -760,11 +758,15 @@ fun MiniNotifHost(
                 },
         ) {
             MiniNotifContent(
-                item = item, textStyle = textStyle, textMaxWidth = textMaxDp, isDark = isDark || asIsland,
+                item = item, textStyle = textStyle, textMaxWidth = textMaxDp, isDark = isDark,
                 cardStyles = cardStyles, cardWidth = cardWidth,
             )
         }
     }
+
+    // Поверхность и кромка общие у обоих видов.
+    val surface = if (isDark) ObjectDark else ObjectLight
+    val rim = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
 
     if (asIsland) {
         Box(modifier.fillMaxSize().onGloballyPositioned { hostOrigin = it.positionInWindow() }) {
@@ -788,12 +790,19 @@ fun MiniNotifHost(
                     }
                     .then(sized)
                     .clip(IslandShape)
-                    .background(Color.Black)
-                    // Подсветка отделяет остров от чёрных экранов; у камеры гаснет, чтобы слиться с ней.
+                    // Тот же серый, что у нижней плашки; у самой камеры чернеет, чтобы слиться с ней.
                     .drawBehind {
-                        // Куб: подсветка держится почти весь путь и пропадает у самого выреза.
+                        // Куб: серый держится почти весь путь и пропадает у самого выреза.
                         val near = intoCamera.value.coerceIn(0f, 1f)
-                        drawRect(IslandGlow, alpha = 1f - near * near * near)
+                        val black = near * near * near
+                        drawRect(lerp(surface, Color.Black, black))
+                        // Половина обводки срезается клипом: видимая кромка — 1 dp.
+                        drawOutline(
+                            outline = IslandShape.createOutline(size, layoutDirection, this),
+                            color = rim,
+                            alpha = 1f - black,
+                            style = Stroke(2.dp.toPx()),
+                        )
                     }
                     .then(touch),
                 contentAlignment = Alignment.Center,
@@ -810,8 +819,6 @@ fun MiniNotifHost(
             .padding(bottom = bottomClearance, start = SideMargin, end = SideMargin),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        val surface = if (isDark) ObjectDark else ObjectLight
-        val rim = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
         Box(
             modifier = Modifier
                 .graphicsLayer {
