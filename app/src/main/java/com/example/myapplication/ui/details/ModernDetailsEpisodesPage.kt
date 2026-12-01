@@ -158,6 +158,8 @@ fun ModernDetailsEpisodesPage(
     /** Тайтл анонсирован и ещё не вышел: искать серии негде, об этом страница говорит прямо. */
     notYetReleased: Boolean = false,
     releaseYear: Int? = null,
+    /** Не null, когда записи нечем искать серии (см. [UnlinkedTitleNotice]). */
+    onFindTitle: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -264,6 +266,12 @@ fun ModernDetailsEpisodesPage(
                     onQualityAnchorChanged = { qualityAnchor = it },
                 )
                 Spacer(Modifier.height(12.dp))
+            }
+            if (onFindTitle != null) {
+                item(key = "unlinked_title", contentType = "unlinked_title") {
+                    UnlinkedTitleNotice(ru = ru, isDark = isDark, onFindTitle = onFindTitle)
+                    Spacer(Modifier.height(12.dp))
+                }
             }
             if (notYetReleased) {
                 item(key = "not_released", contentType = "not_released") {
@@ -1179,6 +1187,52 @@ private fun pluralRuEpisode(value: Int): String {
  * ([com.example.myapplication.ui.details.SeasonChip]): это действие, ведущее к новым сезонам, а не
  * тег. Кнопка живёт в конце списка, потому что «показанных сезонов не хватило» видно именно там.
  */
+/**
+ * Запись без id баз, чьё название нигде не нашлось: описания и серий не будет, пока тайтл не выбран.
+ * Выбор — тот же, что «⋯ → Источник неверен», но предложен там, где ошибка видна.
+ */
+@Composable
+internal fun UnlinkedTitleNotice(ru: Boolean, isDark: Boolean, onFindTitle: () -> Unit, modifier: Modifier = Modifier) {
+    val view = LocalView.current
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(SEASON_CARD_RADIUS))
+            .background(IosDesign.groupRowBackground(isDark))
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+    ) {
+        Text(
+            text = if (ru) "Тайтл не привязан к базам" else "Not linked to any database",
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SnProFamily, fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (ru) {
+                "По этому названию ничего не нашлось, поэтому нет ни описания, ни серий. Выберите тайтл из списка: отметки о просмотре сохранятся."
+            } else {
+                "Nothing matches this name, so there is no description and no episodes. Pick the title from the list: your watch marks stay."
+            },
+            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = SnProFamily),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = if (ru) "Выбрать тайтл" else "Pick the title",
+            style = MaterialTheme.typography.labelLarge.copy(fontFamily = SnProFamily, fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+                .clickable {
+                    performHaptic(view, Haptic.Light)
+                    onFindTitle()
+                }
+                .padding(horizontal = 20.dp, vertical = 11.dp),
+        )
+    }
+}
+
 @Composable
 private fun NotReleasedNotice(releaseYear: Int?, ru: Boolean, isDark: Boolean) {
     Column(

@@ -223,6 +223,11 @@ fun DetailsScreen(
         AppLanguage.EN -> current.titleEn?.takeIf { it.isNotBlank() } ?: current.title
         AppLanguage.RU -> current.titleRu?.takeIf { it.isNotBlank() } ?: current.title
     }
+    // Аниме без единого id, по названию которого ничего не нашлось: предлагаем выбрать тайтл прямо тут.
+    val unfindable = current.mediaType == MediaType.ANIME &&
+        current.anilistId == null && current.malId == null && current.shikimoriId == null &&
+        (uiState is DetailsUiState.Error || uiState is DetailsUiState.MissingEnglishTitle)
+    val onFindTitle: (() -> Unit)? = if (unfindable) viewModel::openSourcePicker else null
     val episodeAnime = remember(current, displayTitle) {
         current.copy(title = displayTitle)
     }
@@ -333,6 +338,7 @@ fun DetailsScreen(
                                     commentLeaving = false
                                 },
                                 onHeroUnderStatusBar = { heroUnderStatusBar = it },
+                                onFindTitle = onFindTitle,
                             )
 
                             else -> if (isManga) MangaChaptersPage(
@@ -360,6 +366,7 @@ fun DetailsScreen(
                                     (uiState as? DetailsUiState.Success)?.details?.status,
                                 ),
                                 releaseYear = current.releaseYear,
+                                onFindTitle = onFindTitle,
                                 posterPath = viewModel.getImgPath(current.imageFileName),
                                 viewModel = checkNotNull(episodeMenuViewModel),
                                 selectedEpisodes = selectedEpisodes,
@@ -743,6 +750,7 @@ private fun DetailsInfoPage(
     onAskDeleteCardComment: () -> Unit,
     onCardCommentLeft: () -> Unit,
     onHeroUnderStatusBar: (Boolean) -> Unit,
+    onFindTitle: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val details = (uiState as? DetailsUiState.Success)?.details
@@ -1044,6 +1052,9 @@ private fun DetailsInfoPage(
             }
 
             // ——— Описание ———
+            onFindTitle?.let { find ->
+                UnlinkedTitleNotice(ru = ru, isDark = isDark, onFindTitle = find, modifier = Modifier.padding(bottom = 16.dp))
+            }
             when (uiState) {
                 is DetailsUiState.Idle, DetailsUiState.Loading -> {
                     Row(
