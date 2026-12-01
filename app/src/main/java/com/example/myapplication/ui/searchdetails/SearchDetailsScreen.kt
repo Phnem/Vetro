@@ -108,17 +108,20 @@ fun SearchDetailsScreen(
         AppLanguage.RU -> result.titleRu?.takeIf { it.isNotBlank() } ?: result.title
     }
 
-    // Уже лежащий в коллекции тайтл сразу показывается настоящими «Деталями» — без анимации.
-    var showReal by remember { mutableStateOf(viewModel.startedInCollection) }
+    // Уже лежащий в коллекции тайтл (и уже показанный после добавления) — сразу настоящие «Детали», без анимации.
+    var showReal by remember { mutableStateOf(viewModel.startedInCollection || viewModel.revealed) }
     val animeId = (addState as? SearchDetailsViewModel.AddState.Done)?.animeId
 
     LaunchedEffect(addState) {
         when (val s = addState) {
             is SearchDetailsViewModel.AddState.Done -> {
-                if (viewModel.startedInCollection) return@LaunchedEffect
+                if (viewModel.startedInCollection || viewModel.revealed) return@LaunchedEffect
                 // Галочке нужно мгновение, чтобы её увидели, прежде чем экран «потянет» к верху.
                 delay(650)
-                nameDrop.play(onPeak = { showReal = true })
+                nameDrop.play(onPeak = {
+                    viewModel.markRevealed()
+                    showReal = true
+                })
                 MiniNotif.show(
                     appContext,
                     if (ru) "«$title» добавлен в вашу коллекцию" else "“$title” added to your collection",

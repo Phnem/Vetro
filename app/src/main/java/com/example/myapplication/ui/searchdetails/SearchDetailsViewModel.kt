@@ -55,6 +55,17 @@ class SearchDetailsViewModel(
     /** Тайтл уже был в коллекции, когда экран открыли: анимация добавления не нужна. */
     val startedInCollection: Boolean = existing != null
 
+    /**
+     * Переход к «настоящим» Деталям уже сыгран. Живёт в VM, а не в композиции: после плеера в PiP
+     * экран собирается заново, а `addState` всё ещё `Done` — анимация добавления повторялась бы.
+     */
+    var revealed: Boolean = false
+        private set
+
+    fun markRevealed() {
+        revealed = true
+    }
+
     private val _addState = MutableStateFlow<AddState>(
         existing?.let { AddState.Done(it.id) } ?: AddState.Idle,
     )
