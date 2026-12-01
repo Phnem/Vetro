@@ -23,6 +23,7 @@ object SettingHelpIds {
     const val DEV_HIDE_SHARE = "dev_hide_share"
     const val DEV_FULL_COVER = "dev_full_cover"
     const val DEV_MINI_NOTIF = "dev_mini_notif"
+    const val DEV_MINI_NOTIF_ISLAND = "dev_mini_notif_island"
     const val DEV_EXPERIMENTAL_GRID = "dev_experimental_grid"
     const val DEV_LEGACY_SPLASH = "dev_legacy_splash"
     const val DEV_FPS = "dev_fps"
@@ -422,6 +423,26 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
             lead = "Short messages and sync progress appear as a bottom pill that morphs like Dynamic Island.",
             points = listOf(
                 HelpPoint("If you turn it off", "Messages go back to system toasts as before."),
+            ),
+        )
+    }
+
+    SettingHelpIds.DEV_MINI_NOTIF_ISLAND -> if (ru) {
+        SettingHelpText(
+            title = "Динамический остров",
+            lead = "Мини-уведомления вырастают из выреза камеры сверху и после показа прячутся обратно в него.",
+            points = listOf(
+                HelpPoint("Без выреза", "Остров появляется у верхнего края по центру."),
+                HelpPoint("Если выключить", "Плашки снова показываются там, где и были."),
+            ),
+        )
+    } else {
+        SettingHelpText(
+            title = "Dynamic Island",
+            lead = "Mini notifications grow out of the camera cutout and return into it afterwards.",
+            points = listOf(
+                HelpPoint("No cutout", "The island appears at the top edge, centred."),
+                HelpPoint("If you turn it off", "Notifications go back to where they were."),
             ),
         )
     }

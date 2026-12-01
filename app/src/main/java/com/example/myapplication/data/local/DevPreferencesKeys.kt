@@ -34,6 +34,12 @@ object DevPreferencesKeys {
      */
     val MINI_NOTIF = booleanPreferencesKey("dev_mini_notif")
 
+    /**
+     * Эксперимент «Динамический остров»: мини-уведомления вылезают из выреза камеры и прячутся в него.
+     * Включает мини-уведомления сам. Отсутствие ключа = ВЫКЛ.
+     */
+    val MINI_NOTIF_ISLAND = booleanPreferencesKey("dev_mini_notif_island")
+
     /** Избранные в горизонтальной ленте над коллекцией. Отсутствие ключа = ВЫКЛ. */
     val EXPERIMENTAL_GRID = booleanPreferencesKey("dev_experimental_grid")
 

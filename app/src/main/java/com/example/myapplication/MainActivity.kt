@@ -314,7 +314,11 @@ class MainActivity : FragmentActivity() {
 
                     // mininotif: хост плашек поверх всего приложения; пока dev-флаг выключен, MiniNotif.show
                     // отдаёт обычный Toast, и хост просто стоит без дела.
-                    androidx.compose.runtime.SideEffect { MiniNotif.enabled = settingsState.devMiniNotif }
+                    androidx.compose.runtime.SideEffect {
+                        MiniNotif.islandMode = settingsState.devMiniNotifIsland
+                        // Остров — вид тех же плашек: сам включает их, даже если «Мини-уведомления» выключены.
+                        MiniNotif.enabled = settingsState.devMiniNotif || settingsState.devMiniNotifIsland
+                    }
                     MiniNotifHost()
                 }
                 }

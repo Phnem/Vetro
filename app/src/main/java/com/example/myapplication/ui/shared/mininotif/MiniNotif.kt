@@ -16,12 +16,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
@@ -35,6 +38,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,17 +49,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -68,6 +78,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,6 +96,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
@@ -157,6 +169,12 @@ object MiniNotif {
      * Состояние Compose, чтобы экраны (например, главная с пилюлей синхронизации) реагировали на смену.
      */
     var enabled: Boolean by mutableStateOf(false)
+
+    /**
+     * Экспериментальный dev-режим «динамический остров»: плашка не снизу, а из выреза камеры сверху
+     * (см. `MiniNotifIsland.kt`). Читается в момент появления плашки.
+     */
+    var islandMode: Boolean by mutableStateOf(false)
 
     private val items = Channel<MiniNotifItem>(capacity = 24, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     /** id плашки, которую закрывают; null — ту, что на экране. */
@@ -335,6 +353,10 @@ private val CardGap = 12.dp
 private val CardTextGap = 2.dp
 private val CardTagGap = 8.dp
 
+/** Остров: запас над камерой и вокруг неё и поле до краёв экрана. */
+private val IslandGap = 6.dp
+private val IslandSideMargin = 12.dp
+
 /** Размер «зародыша»: из него плашка вырастает и в него сжимается (аналог idle-пилюли референса, 126×36). */
 private val SeedWidth = 52.dp
 private val SeedHeight = 24.dp
@@ -379,7 +401,11 @@ fun MiniNotifHost(
     val measurer = rememberTextMeasurer()
     val uiScope = rememberCoroutineScope()
     val isDark = isAppInDarkTheme()
-    val onSurface = MaterialTheme.colorScheme.onSurface
+    var shown by remember { mutableStateOf<MiniNotifItem?>(null) }
+    // Вид текущего показа фиксируется при появлении: переключатель посреди плашки её не ломает.
+    var asIsland by remember { mutableStateOf(false) }
+    // Остров всегда чёрный (он сливается с камерой), поэтому и текст на нём белый в любой теме.
+    val onSurface = if (asIsland) Color.White else MaterialTheme.colorScheme.onSurface
     val textStyle = MaterialTheme.typography.bodyMedium.copy(
         fontSize = 15.sp,
         lineHeight = 20.sp,
@@ -411,7 +437,13 @@ fun MiniNotifHost(
     val contentScale = remember { Animatable(0.9f) }
     val hostAlpha = remember { Animatable(0f) }
     val hostLift = remember { Animatable(0f) }
-    var shown by remember { mutableStateOf<MiniNotifItem?>(null) }
+    // Положение острова в окне: центр по горизонтали и верх (у нижней плашки их задаёт разметка).
+    val islandX = remember { Animatable(0f) }
+    val islandY = remember { Animatable(0f) }
+    var cameraZone by remember { mutableFloatStateOf(0f) }
+    var hostOrigin by remember { mutableStateOf(Offset.Zero) }
+    val view = LocalView.current
+    val statusTop by rememberUpdatedState(WindowInsets.statusBars.getTop(densityNow))
 
     val textMaxPx by rememberUpdatedState(with(density) {
         ((screenWidthDp.dp - SideMargin * 2) - PadStart - IconSize - IconGap - PadEnd).coerceAtLeast(96.dp).toPx()
@@ -485,7 +517,98 @@ fun MiniNotifHost(
             return max(w, with(density) { MinWidth.toPx() }) to h
         }
 
+        // Новое содержимое проявляется с задержкой .09 с: сначала форма, потом текст.
+        fun revealContent() {
+            scope.launch {
+                delay(90)
+                contentScale.snapTo(if (reduced) 1f else 0.9f)
+                contentAlpha.snapTo(0f)
+                if (!reduced) scope.launch { contentScale.animateTo(1f, tween(600, easing = ContentEase)) }
+                contentAlpha.animateTo(1f, tween(if (reduced) 150 else 350))
+            }
+        }
+
+        // Камера и экран перечитываются на каждом показе: поворот и складной экран меняют вырез.
+        fun seedFrame(hole: Rect?) = islandSeed(
+            hole, view.rootView.width.toFloat(),
+            fallbackTop = statusTop + with(density) { IslandGap.toPx() },
+            fallbackSize = with(density) { SeedHeight.toPx() },
+        )
+
+        suspend fun presentIsland(item: MiniNotifItem, first: Boolean) {
+            val (cw, ch) = sizeOf(item)
+            val hole = cameraHole(view)
+            val target = islandExpanded(
+                hole = hole,
+                contentWidth = cw,
+                contentHeight = ch,
+                screenWidth = view.rootView.width.toFloat(),
+                sideMargin = with(density) { IslandSideMargin.toPx() },
+                gap = with(density) { IslandGap.toPx() },
+                fallbackTop = statusTop + with(density) { IslandGap.toPx() },
+            )
+            if (first) {
+                val seed = seedFrame(hole)
+                islandX.snapTo(seed.centerX)
+                islandY.snapTo(seed.top)
+                width.snapTo(seed.width)
+                height.snapTo(seed.height)
+                contentAlpha.snapTo(0f)
+                contentScale.snapTo(0.9f)
+                hostAlpha.snapTo(if (reduced) 0f else 1f)
+                shown = item
+                if (reduced) scope.launch { hostAlpha.animateTo(1f, tween(150)) }
+            } else {
+                scope.launch { contentAlpha.animateTo(0f, tween(140)) }
+                delay(140)
+                shown = item
+            }
+            cameraZone = target.cameraZone
+            val grow = target.width * target.height > width.targetValue * height.targetValue
+            if (reduced) {
+                islandX.snapTo(target.centerX)
+                islandY.snapTo(target.top)
+                width.snapTo(target.width)
+                height.snapTo(target.height)
+            } else {
+                scope.launch { islandX.animateTo(target.centerX, MotionTokens.islandWidth()) }
+                scope.launch { islandY.animateTo(target.top, MotionTokens.islandWidth()) }
+                scope.launch { width.animateTo(target.width, MotionTokens.islandWidth()) }
+                scope.launch {
+                    height.animateTo(target.height, if (grow) MotionTokens.islandHeight() else MotionTokens.islandHeightShrink())
+                }
+                scope.launch {
+                    press.animateTo(1f, MotionTokens.islandPress(), initialVelocity = if (grow) -1.6f else -1f)
+                }
+            }
+            revealContent()
+        }
+
+        suspend fun collapseIsland() {
+            scope.launch { contentAlpha.animateTo(0f, tween(120)) }
+            if (reduced) {
+                hostAlpha.animateTo(0f, tween(150))
+            } else {
+                val seed = seedFrame(cameraHole(view))
+                val back = listOf(
+                    scope.launch { islandX.animateTo(seed.centerX, MotionTokens.islandWidth()) },
+                    scope.launch { islandY.animateTo(seed.top, MotionTokens.islandWidth()) },
+                    scope.launch { width.animateTo(seed.width, MotionTokens.islandWidth()) },
+                    scope.launch { height.animateTo(seed.height, MotionTokens.islandHeightShrink()) },
+                )
+                withTimeoutOrNull(700) { back.joinAll() }
+                // Камера чёрная и остров чёрный: исчезновение поверх неё не видно.
+                hostAlpha.animateTo(0f, tween(90))
+            }
+            shown = null
+        }
+
         suspend fun present(item: MiniNotifItem, first: Boolean) {
+            if (first) asIsland = MiniNotif.islandMode
+            if (asIsland) {
+                presentIsland(item, first)
+                return
+            }
             val (tw, th) = sizeOf(item)
             if (first) {
                 width.snapTo(seedW)
@@ -516,17 +639,14 @@ fun MiniNotifHost(
                     press.animateTo(1f, MotionTokens.islandPress(), initialVelocity = if (grow) -1.6f else -1f)
                 }
             }
-            // Новое содержимое проявляется с задержкой .09 с: сначала форма, потом текст.
-            scope.launch {
-                delay(90)
-                contentScale.snapTo(if (reduced) 1f else 0.9f)
-                contentAlpha.snapTo(0f)
-                if (!reduced) scope.launch { contentScale.animateTo(1f, tween(600, easing = ContentEase)) }
-                contentAlpha.animateTo(1f, tween(if (reduced) 150 else 350))
-            }
+            revealContent()
         }
 
         suspend fun collapse() {
+            if (asIsland) {
+                collapseIsland()
+                return
+            }
             scope.launch { contentAlpha.animateTo(0f, tween(120)) }
             if (reduced) {
                 hostAlpha.animateTo(0f, tween(150))
@@ -581,81 +701,115 @@ fun MiniNotifHost(
         }
     }
 
-    val item = shown
-    if (item != null) {
+    val item = shown ?: return
+
+    // Размер, нажатие и содержимое общие у обоих видов; различаются место, поверхность и сдвиг под камеру.
+    val sized = Modifier.layout { measurable, _ ->
+        val placeable = measurable.measure(
+            Constraints.fixed(
+                width.value.roundToInt().coerceAtLeast(1),
+                height.value.roundToInt().coerceAtLeast(1),
+            ),
+        )
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+    val touch = Modifier
+        .pointerInput(Unit) {
+            detectTapGestures(
+                onPress = {
+                    if (!reduced) uiScope.launch { press.animateTo(0.96f, MotionTokens.islandPress()) }
+                    tryAwaitRelease()
+                    if (!reduced) uiScope.launch { press.animateTo(1f, MotionTokens.islandPress()) }
+                },
+                onTap = { shown?.let { MiniNotif.dismiss(it.id) } },
+            )
+        }
+        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+    val content: @Composable () -> Unit = {
         Box(
-            modifier = modifier
-                .fillMaxSize()
-                .imePadding()
-                .navigationBarsPadding()
-                .padding(bottom = bottomClearance, start = SideMargin, end = SideMargin),
-            contentAlignment = Alignment.BottomCenter,
+            modifier = Modifier
+                .wrapContentSize(Alignment.Center, unbounded = true)
+                .graphicsLayer {
+                    alpha = contentAlpha.value
+                    scaleX = contentScale.value
+                    scaleY = contentScale.value
+                    if (asIsland) translationY = cameraZone / 2f
+                    // Размытие на входе/выходе, как filter:blur(6px) референса (API 31+).
+                    val blur = (1f - contentAlpha.value) * 6.dp.toPx()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blur > 0.5f) {
+                        renderEffect = BlurEffect(blur, blur, TileMode.Decal)
+                    }
+                },
         ) {
-            val surface = if (isDark) ObjectDark else ObjectLight
-            val rim = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+            MiniNotifContent(
+                item = item, textStyle = textStyle, textMaxWidth = textMaxDp, isDark = isDark || asIsland,
+                cardStyles = cardStyles, cardWidth = cardWidth,
+            )
+        }
+    }
+
+    if (asIsland) {
+        Box(modifier.fillMaxSize().onGloballyPositioned { hostOrigin = it.positionInWindow() }) {
             Box(
                 modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            (islandX.value - width.value / 2f - hostOrigin.x).roundToInt(),
+                            (islandY.value - hostOrigin.y).roundToInt(),
+                        )
+                    }
                     .graphicsLayer {
                         alpha = hostAlpha.value
-                        translationY = hostLift.value
-                        // «Объём»: пока высота быстро движется, ширина немного отдаёт (island.js: give).
+                        // Верх прижат к камере: проседает и «отдаёт» только нижняя часть.
+                        transformOrigin = TransformOrigin(0.5f, 0f)
                         val give = (-height.velocity / 7000f).coerceIn(-0.05f, 0.05f)
                         scaleX = press.value * (1f + give)
                         scaleY = press.value
                     }
-                    .layout { measurable, _ ->
-                        val placeable = measurable.measure(
-                            Constraints.fixed(
-                                width.value.roundToInt().coerceAtLeast(1),
-                                height.value.roundToInt().coerceAtLeast(1),
-                            ),
-                        )
-                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                    }
-                    .shadow(
-                        elevation = 14.dp,
-                        shape = IslandShape,
-                        ambientColor = Color.Black.copy(alpha = 0.25f),
-                        spotColor = Color.Black.copy(alpha = 0.25f),
-                    )
+                    .then(sized)
                     .clip(IslandShape)
-                    .background(surface)
-                    .border(1.dp, rim, IslandShape)
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onPress = {
-                                if (!reduced) uiScope.launch { press.animateTo(0.96f, MotionTokens.islandPress()) }
-                                tryAwaitRelease()
-                                if (!reduced) uiScope.launch { press.animateTo(1f, MotionTokens.islandPress()) }
-                            },
-                            onTap = { shown?.let { MiniNotif.dismiss(it.id) } },
-                        )
-                    }
-                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                // Содержимое по центру плашки и по вертикали, и по горизонтали (раньше липло к верхнему краю).
+                    .background(Color.Black)
+                    .then(touch),
                 contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .wrapContentSize(Alignment.Center, unbounded = true)
-                        .graphicsLayer {
-                            alpha = contentAlpha.value
-                            scaleX = contentScale.value
-                            scaleY = contentScale.value
-                            // Размытие на входе/выходе, как filter:blur(6px) референса (API 31+).
-                            val blur = (1f - contentAlpha.value) * 6.dp.toPx()
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blur > 0.5f) {
-                                renderEffect = BlurEffect(blur, blur, TileMode.Decal)
-                            }
-                        },
-                ) {
-                    MiniNotifContent(
-                        item = item, textStyle = textStyle, textMaxWidth = textMaxDp, isDark = isDark,
-                        cardStyles = cardStyles, cardWidth = cardWidth,
-                    )
-                }
-            }
+            ) { content() }
         }
+        return
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .imePadding()
+            .navigationBarsPadding()
+            .padding(bottom = bottomClearance, start = SideMargin, end = SideMargin),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        val surface = if (isDark) ObjectDark else ObjectLight
+        val rim = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    alpha = hostAlpha.value
+                    translationY = hostLift.value
+                    // «Объём»: пока высота быстро движется, ширина немного отдаёт (island.js: give).
+                    val give = (-height.velocity / 7000f).coerceIn(-0.05f, 0.05f)
+                    scaleX = press.value * (1f + give)
+                    scaleY = press.value
+                }
+                .then(sized)
+                .shadow(
+                    elevation = 14.dp,
+                    shape = IslandShape,
+                    ambientColor = Color.Black.copy(alpha = 0.25f),
+                    spotColor = Color.Black.copy(alpha = 0.25f),
+                )
+                .clip(IslandShape)
+                .background(surface)
+                .border(1.dp, rim, IslandShape)
+                .then(touch),
+            // Содержимое по центру плашки и по вертикали, и по горизонтали (раньше липло к верхнему краю).
+            contentAlignment = Alignment.Center,
+        ) { content() }
     }
 }
 
@@ -744,7 +898,8 @@ private fun MiniNotifCardContent(
 @Composable
 private fun KindBadge(kind: MiniNotifKind, isDark: Boolean, size: Dp = IconSize, glyphSize: Dp = 16.dp) {
     val neutral = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f)
-    val glyphNeutral = MaterialTheme.colorScheme.onSurface
+    // На тёмном (и на чёрном острове в светлой теме) значок белый.
+    val glyphNeutral = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
     val bg: Color
     val glyph: Color
     val icon: Int

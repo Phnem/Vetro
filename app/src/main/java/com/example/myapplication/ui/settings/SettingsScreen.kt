@@ -791,6 +791,7 @@ fun SettingsScreen(
                                 onFpsOverlayToggle = { performHaptic(view, Haptic.Light); viewModel.setDevFpsOverlay(it) },
                                 onFullBleedCardsToggle = { performHaptic(view, Haptic.Light); viewModel.setDevFullBleedCards(it) },
                                 onMiniNotifToggle = { performHaptic(view, Haptic.Light); viewModel.setDevMiniNotif(it) },
+                                onMiniNotifIslandToggle = { performHaptic(view, Haptic.Light); viewModel.setDevMiniNotifIsland(it) },
                                 onExperimentalGridToggle = { performHaptic(view, Haptic.Light); viewModel.setDevExperimentalGrid(it) },
                                 onLegacySplashToggle = { performHaptic(view, Haptic.Light); viewModel.setDevLegacySplash(it) },
                                 onExportLogs = { performHaptic(view, Haptic.Light); viewModel.exportLogs(context) },
@@ -1073,6 +1074,7 @@ private fun DeveloperGroups(
     onFpsOverlayToggle: (Boolean) -> Unit,
     onFullBleedCardsToggle: (Boolean) -> Unit,
     onMiniNotifToggle: (Boolean) -> Unit,
+    onMiniNotifIslandToggle: (Boolean) -> Unit,
     onExperimentalGridToggle: (Boolean) -> Unit,
     onLegacySplashToggle: (Boolean) -> Unit,
     onExportLogs: () -> Unit,
@@ -1147,6 +1149,27 @@ private fun DeveloperGroups(
                             IosSwitch(
                                 checked = uiState.devMiniNotif,
                                 onCheckedChange = onMiniNotifToggle,
+                            )
+                        },
+                    )
+                },
+                {
+                    val ru = strings.languageName == "RU"
+                    IosRow(
+                        title = if (ru) "Динамический остров" else "Dynamic Island",
+                        subtitle = if (ru) {
+                            "Эксперимент: уведомления вылезают из камеры и прячутся обратно"
+                        } else {
+                            "Experiment: notifications come out of the camera and go back into it"
+                        },
+                        isDark = isDark,
+                        icon = Icons.Filled.NotificationsActive,
+                        iconBackground = devIcon,
+                        help = SettingHelpBinding(SettingHelpIds.DEV_MINI_NOTIF_ISLAND, checked = uiState.devMiniNotifIsland, onToggle = onMiniNotifIslandToggle),
+                        trailing = {
+                            IosSwitch(
+                                checked = uiState.devMiniNotifIsland,
+                                onCheckedChange = onMiniNotifIslandToggle,
                             )
                         },
                     )
