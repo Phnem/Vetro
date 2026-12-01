@@ -1,0 +1,10 @@
+New
+• Notifications are animated capsules that come out of the camera and go back into it.
+• Hold a card or episode and slide to an action.
+• Select several episodes to mark or rate them together.
+• A new padlock for the secret folder.
+
+Fixed
+• Watched episodes are not announced again.
+• Saved titles are not offered again in search.
+• Announced seasons are marked, and unlinked titles can be picked by hand.

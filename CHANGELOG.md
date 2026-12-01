@@ -1,5 +1,53 @@
 # Vetro changelog
 
+## v3.7.2-Beta — December 1, 2026
+
+App version: `v3.7.2-Beta`. Android version code: `372`.
+Everything since 3.6.6-Stable, including the 3.6.7 to 3.7.1 Alpha builds.
+
+### New notifications
+
+- Short messages and sync progress now appear as animated capsules instead of system toasts. They come out of the camera line, open below the status bar so its icons stay visible, and go back into the camera.
+- While new episode cards are at the top of the home screen, the capsules appear at the bottom so they do not cover them.
+- System messages are still used when the app is not on screen, for example while the video player is open.
+- The old "Sync" pill at the top of the home screen is gone.
+
+### Collection and episodes
+
+- Hold a card or an episode, slide your finger onto an action and release to run it. You can also tap the buttons after the menu opens.
+- Select several episodes to mark them watched or unwatched, or to rate them together.
+- After you confirm a deletion, the card folds into the trash button and the list closes the gap.
+- Digits roll when ratings, statistics and progress counters change.
+- A dot on an anime cover marks a new episode notification.
+
+### Search and the Vetro catalog
+
+- Titles found in the Vetro catalog are labelled "Vetro" and shown once instead of twice.
+- Their results show the episode count, rating, genres, description and studio, and the catalog fills these in when another database lacks them.
+- A title you have already saved is recognised by any of its ids, so it is not offered again.
+- Announced seasons are marked as announcements in search and in Details instead of "N/A" and a placeholder season.
+- A title that is not linked to any database and cannot be found by name now offers "Pick title" in Details.
+
+### Secret folder
+
+- A padlock replaces the sliding bolt.
+- The fingerprint prompt opens as soon as the folder does. When your finger is read, the lock squeezes, lights up and opens.
+
+### Fixed
+
+- An episode you already finished in the app is not announced again.
+- Opening a title from a notification, or leaving the player through it, marks the notification as read, so the same push does not come back.
+- The new episode push says what came out instead of "marked in your collection".
+- Notification cards show the cover even when it loads late.
+- No "you haven't watched it in a while" reminder when nothing follows the last watched episode.
+- Manga details say "Read" and show reading statuses.
+- Adding a title no longer replays the add animation every time you return from picture-in-picture.
+
+### Downloads
+
+- `app-release.apk` is the universal build (arm64-v8a and armeabi-v7a). The in-app updater takes this one.
+- `vetro-arm64-v8a.apk` is for 64-bit ARM phones and `vetro-armeabi-v7a.apk` for 32-bit ones.
+
 ## v3.6.6-Stable — November 26, 2026
 
 App version: `v3.6.6-Stable`. Android version code: `366`.
