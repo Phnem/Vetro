@@ -241,6 +241,17 @@ class CloudMediaSearch(
             isOngoing = own.isOngoing ?: cloud.isOngoing,
             statusRaw = own.statusRaw ?: cloud.statusRaw,
             totalEpisodes = own.totalEpisodes ?: cloud.totalEpisodes,
+            // Каталог знает id всех баз. Без них склеенная карточка (скажем, от AniList) не узнавала
+            // тайтл, сохранённый с одним shikimoriId, и предлагала добавить его ещё раз.
+            malId = own.malId ?: cloud.malId,
+            externalIds = own.externalIds.copy(
+                anilist = own.externalIds.anilist ?: cloud.externalIds.anilist,
+                mal = own.externalIds.mal ?: cloud.externalIds.mal,
+                shikimori = own.externalIds.shikimori ?: cloud.externalIds.shikimori,
+                tmdb = own.externalIds.tmdb ?: cloud.externalIds.tmdb,
+                imdb = own.externalIds.imdb ?: cloud.externalIds.imdb,
+                tvdb = own.externalIds.tvdb ?: cloud.externalIds.tvdb,
+            ),
         )
 
         /**

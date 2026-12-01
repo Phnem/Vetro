@@ -1,5 +1,8 @@
 package com.example.myapplication.mediacatalog
 
+import com.example.myapplication.data.models.Anime
+import com.example.myapplication.data.models.MediaType
+import com.example.myapplication.domain.search.isInCollection
 import com.example.myapplication.network.ApiSearchResult
 import com.example.myapplication.network.AppContentType
 import com.example.myapplication.network.AppLanguage
@@ -141,6 +144,18 @@ class CloudMediaSearchTest {
         assertEquals(listOf("Rich", "Other"), merged.map { it.title })
         assertEquals(listOf("Vetro", "Shikimori"), merged.map { it.sourceLabel })
         assertEquals("Shikimori", merged[0].source)
+    }
+
+    @Test fun `merged card keeps the catalog ids, so a title saved from another database is recognised`() {
+        val cloud = hit("AniList", "129898", "Каталог").copy(externalIds = ExternalIds(anilist = 129898, mal = 47790, shikimori = 47790))
+        // Выигрывает копия AniList: свой id у неё один.
+        val merged = CloudMediaSearch.mergeCloudFirst(listOf(cloud), listOf(hit("AniList", "129898", "Из AniList"))).single()
+        val saved = Anime(
+            id = "1", title = "Старое название", episodes = 12, rating = 0f, imageFileName = null,
+            orderIndex = 0, dateAdded = 0L, shikimoriId = 47790, mediaType = MediaType.ANIME,
+        )
+        assertEquals("Из AniList", merged.title)
+        assertTrue(merged.isInCollection(listOf(saved)))
     }
 
     @Test fun `two cloud records matching one older result do not repeat it, and anime seasons sharing a TMDB id stay apart`() {
