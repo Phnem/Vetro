@@ -5,22 +5,12 @@ import android.graphics.RectF
 import android.os.Build
 import android.view.View
 import androidx.compose.ui.geometry.Rect
-import kotlin.math.max
-import kotlin.math.min
 
-/**
- * Экспериментальный режим «динамический остров»: плашка mininotif вырастает из выреза камеры и
- * прячется обратно в него. Здесь — где этот вырез и какие размеры у острова; рисует [MiniNotifHost].
- */
-
-/** Положение плашки в координатах окна, px: центр по горизонтали, верх и размеры. */
+/** Геометрия острова в пикселях. Вертикальное положение задаёт [MiniNotifHost] по системным отступам. */
 internal data class IslandFrame(
     val centerX: Float,
-    val top: Float,
     val width: Float,
     val height: Float,
-    /** Высота верхней части, занятой камерой: содержимое центрируется ниже неё. */
-    val cameraZone: Float = 0f,
 )
 
 /**
@@ -57,30 +47,18 @@ internal fun squareHole(box: Rect): Rect {
     return Rect(box.left, top, box.right, top + box.width)
 }
 
-/** Из чего остров вылезает и во что возвращается: сам вырез; без него — точка у верхнего края. */
-internal fun islandSeed(hole: Rect?, screenWidth: Float, fallbackTop: Float, fallbackSize: Float): IslandFrame =
-    if (hole != null) {
-        IslandFrame(hole.center.x, hole.top, hole.width, hole.height)
-    } else {
-        IslandFrame(screenWidth / 2f, fallbackTop, fallbackSize, fallbackSize)
-    }
+/** Остров начинает и заканчивает движение на линии камеры под строкой состояния. */
+internal fun islandSeed(hole: Rect?, screenWidth: Float, size: Float): IslandFrame =
+    IslandFrame(hole?.center?.x ?: screenWidth / 2f, size, size)
 
-/**
- * Раскрытый остров: по центру экрана (дырка в углу — он переезжает к центру), верх чуть выше камеры,
- * содержимое целиком ниже неё — камера его не перекрывает.
- */
+/** Раскрытый остров центрируется на экране и принимает размеры содержимого. */
 internal fun islandExpanded(
-    hole: Rect?,
     contentWidth: Float,
     contentHeight: Float,
     screenWidth: Float,
     sideMargin: Float,
-    gap: Float,
-    fallbackTop: Float,
-): IslandFrame {
-    val top = if (hole != null) max(hole.top - gap, 0f) else fallbackTop
-    val cameraZone = if (hole != null) hole.bottom - top else 0f
-    val widest = screenWidth - sideMargin * 2
-    val width = min(max(contentWidth, (hole?.width ?: 0f) + gap * 2), widest)
-    return IslandFrame(screenWidth / 2f, top, width, contentHeight + cameraZone, cameraZone)
-}
+): IslandFrame = IslandFrame(
+    centerX = screenWidth / 2f,
+    width = contentWidth.coerceAtMost(screenWidth - sideMargin * 2),
+    height = contentHeight,
+)

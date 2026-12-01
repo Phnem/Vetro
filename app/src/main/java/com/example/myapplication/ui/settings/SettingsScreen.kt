@@ -1162,9 +1162,9 @@ private fun DeveloperGroups(
                     IosRow(
                         title = if (ru) "Динамический остров" else "Dynamic Island",
                         subtitle = if (ru) {
-                            "Эксперимент: уведомления вылезают из камеры и прячутся обратно"
+                            "Эксперимент: уведомления раскрываются под строкой состояния"
                         } else {
-                            "Experiment: notifications come out of the camera and go back into it"
+                            "Experiment: notifications expand below the status bar"
                         },
                         onClick = { MiniNotif.showTest(context, ru) },
                         isDark = isDark,

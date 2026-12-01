@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
@@ -38,7 +40,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -171,8 +172,8 @@ object MiniNotif {
     var enabled: Boolean by mutableStateOf(false)
 
     /**
-     * Экспериментальный dev-режим «динамический остров»: плашка не снизу, а из выреза камеры сверху
-     * (см. `MiniNotifIsland.kt`). Читается в момент появления плашки.
+     * Экспериментальный dev-режим «динамический остров»: плашка появляется под строкой состояния.
+     * Читается в момент появления плашки.
      */
     var islandMode: Boolean by mutableStateOf(false)
 
@@ -369,7 +370,6 @@ private val CardGap = 12.dp
 private val CardTextGap = 2.dp
 private val CardTagGap = 8.dp
 
-/** Остров: запас над камерой и вокруг неё и поле до краёв экрана. */
 private val IslandGap = 6.dp
 private val IslandSideMargin = 12.dp
 
@@ -420,7 +420,7 @@ fun MiniNotifHost(
     var shown by remember { mutableStateOf<MiniNotifItem?>(null) }
     // Вид текущего показа фиксируется при появлении: переключатель посреди плашки её не ломает.
     var asIsland by remember { mutableStateOf(false) }
-    // Остров всегда чёрный (он сливается с камерой), поэтому и текст на нём белый в любой теме.
+    // Остров всегда чёрный, поэтому текст на нём белый в любой теме.
     val onSurface = if (asIsland) Color.White else MaterialTheme.colorScheme.onSurface
     val textStyle = MaterialTheme.typography.bodyMedium.copy(
         fontSize = 15.sp,
@@ -453,13 +453,11 @@ fun MiniNotifHost(
     val contentScale = remember { Animatable(0.9f) }
     val hostAlpha = remember { Animatable(0f) }
     val hostLift = remember { Animatable(0f) }
-    // Положение острова в окне: центр по горизонтали и верх (у нижней плашки их задаёт разметка).
+    // Остров движется вдоль строки состояния от камеры к центру окна.
     val islandX = remember { Animatable(0f) }
-    val islandY = remember { Animatable(0f) }
-    var cameraZone by remember { mutableFloatStateOf(0f) }
     var hostOrigin by remember { mutableStateOf(Offset.Zero) }
     val view = LocalView.current
-    val statusTop by rememberUpdatedState(WindowInsets.statusBars.getTop(densityNow))
+    val topInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout)
 
     val textMaxPx by rememberUpdatedState(with(density) {
         ((screenWidthDp.dp - SideMargin * 2) - PadStart - IconSize - IconGap - PadEnd).coerceAtLeast(96.dp).toPx()
@@ -545,28 +543,19 @@ fun MiniNotifHost(
         }
 
         // Камера и экран перечитываются на каждом показе: поворот и складной экран меняют вырез.
-        fun seedFrame(hole: Rect?) = islandSeed(
-            hole, view.rootView.width.toFloat(),
-            fallbackTop = statusTop + with(density) { IslandGap.toPx() },
-            fallbackSize = with(density) { SeedHeight.toPx() },
-        )
+        fun seedFrame() = islandSeed(cameraHole(view), view.rootView.width.toFloat(), seedH)
 
         suspend fun presentIsland(item: MiniNotifItem, first: Boolean) {
             val (cw, ch) = sizeOf(item)
-            val hole = cameraHole(view)
             val target = islandExpanded(
-                hole = hole,
                 contentWidth = cw,
                 contentHeight = ch,
                 screenWidth = view.rootView.width.toFloat(),
                 sideMargin = with(density) { IslandSideMargin.toPx() },
-                gap = with(density) { IslandGap.toPx() },
-                fallbackTop = statusTop + with(density) { IslandGap.toPx() },
             )
             if (first) {
-                val seed = seedFrame(hole)
+                val seed = seedFrame()
                 islandX.snapTo(seed.centerX)
-                islandY.snapTo(seed.top)
                 width.snapTo(seed.width)
                 height.snapTo(seed.height)
                 contentAlpha.snapTo(0f)
@@ -579,16 +568,13 @@ fun MiniNotifHost(
                 delay(140)
                 shown = item
             }
-            cameraZone = target.cameraZone
             val grow = target.width * target.height > width.targetValue * height.targetValue
             if (reduced) {
                 islandX.snapTo(target.centerX)
-                islandY.snapTo(target.top)
                 width.snapTo(target.width)
                 height.snapTo(target.height)
             } else {
                 scope.launch { islandX.animateTo(target.centerX, MotionTokens.islandWidth()) }
-                scope.launch { islandY.animateTo(target.top, MotionTokens.islandWidth()) }
                 scope.launch { width.animateTo(target.width, MotionTokens.islandWidth()) }
                 scope.launch {
                     height.animateTo(target.height, if (grow) MotionTokens.islandHeight() else MotionTokens.islandHeightShrink())
@@ -605,15 +591,13 @@ fun MiniNotifHost(
             if (reduced) {
                 hostAlpha.animateTo(0f, tween(150))
             } else {
-                val seed = seedFrame(cameraHole(view))
+                val seed = seedFrame()
                 val back = listOf(
                     scope.launch { islandX.animateTo(seed.centerX, MotionTokens.islandWidth()) },
-                    scope.launch { islandY.animateTo(seed.top, MotionTokens.islandWidth()) },
                     scope.launch { width.animateTo(seed.width, MotionTokens.islandWidth()) },
                     scope.launch { height.animateTo(seed.height, MotionTokens.islandHeightShrink()) },
                 )
                 withTimeoutOrNull(700) { back.joinAll() }
-                // Камера чёрная и остров чёрный: исчезновение поверх неё не видно.
                 hostAlpha.animateTo(0f, tween(90))
             }
             shown = null
@@ -719,7 +703,7 @@ fun MiniNotifHost(
 
     val item = shown ?: return
 
-    // Размер, нажатие и содержимое общие у обоих видов; различаются место, поверхность и сдвиг под камеру.
+    // Размер, нажатие и содержимое общие у обоих видов.
     val sized = Modifier.layout { measurable, _ ->
         val placeable = measurable.measure(
             Constraints.fixed(
@@ -749,7 +733,6 @@ fun MiniNotifHost(
                     alpha = contentAlpha.value
                     scaleX = contentScale.value
                     scaleY = contentScale.value
-                    if (asIsland) translationY = cameraZone / 2f
                     // Размытие на входе/выходе, как filter:blur(6px) референса (API 31+).
                     val blur = (1f - contentAlpha.value) * 6.dp.toPx()
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blur > 0.5f) {
@@ -771,12 +754,12 @@ fun MiniNotifHost(
                     .offset {
                         IntOffset(
                             (islandX.value - width.value / 2f - hostOrigin.x).roundToInt(),
-                            (islandY.value - hostOrigin.y).roundToInt(),
+                            (topInsets.getTop(this) + IslandGap.roundToPx() - hostOrigin.y).roundToInt(),
                         )
                     }
                     .graphicsLayer {
                         alpha = hostAlpha.value
-                        // Верх прижат к камере: проседает и «отдаёт» только нижняя часть.
+                        // Верх закреплён под строкой состояния, высота меняется вниз.
                         transformOrigin = TransformOrigin(0.5f, 0f)
                         val give = (-height.velocity / 7000f).coerceIn(-0.05f, 0.05f)
                         scaleX = press.value * (1f + give)

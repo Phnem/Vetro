@@ -2,43 +2,37 @@ package com.example.myapplication.ui.shared.mininotif
 
 import androidx.compose.ui.geometry.Rect
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MiniNotifIslandTest {
 
-    private val center = Rect(510f, 30f, 570f, 90f)
-    private val corner = Rect(40f, 30f, 100f, 90f)
-
-    private fun expand(hole: Rect?, width: Float = 600f) =
-        islandExpanded(hole, width, 130f, screenWidth = 1080f, sideMargin = 33f, gap = 22f, fallbackTop = 40f)
+    private fun expand(width: Float = 600f) =
+        islandExpanded(width, 130f, screenWidth = 1080f, sideMargin = 33f)
 
     @Test
-    fun `island starts exactly in the camera hole`() {
-        assertEquals(IslandFrame(70f, 30f, 60f, 60f), islandSeed(corner, 1080f, 40f, 60f))
+    fun `camera position sets the horizontal origin without changing seed size`() {
+        val left = Rect(40f, 30f, 100f, 90f)
+        val right = Rect(980f, 30f, 1040f, 90f)
+        val wideCenter = Rect(390f, 30f, 690f, 90f)
+        assertEquals(IslandFrame(70f, 60f, 60f), islandSeed(left, 1080f, 60f))
+        assertEquals(IslandFrame(1010f, 60f, 60f), islandSeed(right, 1080f, 60f))
+        assertEquals(IslandFrame(540f, 60f, 60f), islandSeed(wideCenter, 1080f, 60f))
     }
 
     @Test
-    fun `content stays below the camera and the island is centred`() {
-        val frame = expand(corner)
-        assertEquals(540f, frame.centerX, 0f)
-        assertEquals(8f, frame.top, 0f)
-        assertTrue(frame.top + frame.cameraZone >= corner.bottom)
-        assertEquals(130f + frame.cameraZone, frame.height, 0f)
+    fun `expanded island is centred and matches its content size`() {
+        assertEquals(IslandFrame(540f, 600f, 130f), expand())
     }
 
     @Test
     fun `width fits the screen`() {
-        assertEquals(1014f, expand(center, width = 4000f).width, 0f)
-        assertEquals(104f, expand(center, width = 10f).width, 0f)
+        assertEquals(1014f, expand(width = 4000f).width, 0f)
+        assertEquals(10f, expand(width = 10f).width, 0f)
     }
 
     @Test
-    fun `without a cutout it comes from the top edge`() {
-        assertEquals(IslandFrame(540f, 40f, 60f, 60f), islandSeed(null, 1080f, 40f, 60f))
-        val frame = expand(null)
-        assertEquals(40f, frame.top, 0f)
-        assertEquals(0f, frame.cameraZone, 0f)
+    fun `without a cutout the seed is centred`() {
+        assertEquals(IslandFrame(540f, 60f, 60f), islandSeed(null, 1080f, 60f))
     }
 
     @Test
