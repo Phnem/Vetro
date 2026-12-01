@@ -1134,6 +1134,7 @@ private fun DeveloperGroups(
                 },
                 {
                     val ru = strings.languageName == "RU"
+                    val context = LocalContext.current
                     IosRow(
                         title = if (ru) "Мини-уведомления" else "Mini notifications",
                         subtitle = if (ru) {
@@ -1141,6 +1142,8 @@ private fun DeveloperGroups(
                         } else {
                             "Short messages as a bottom pill that morphs like Dynamic Island, instead of toasts"
                         },
+                        // Тап по строке — пробное уведомление; включает и выключает только переключатель.
+                        onClick = { MiniNotif.showTest(context, ru) },
                         isDark = isDark,
                         icon = Icons.Filled.NotificationsActive,
                         iconBackground = devIcon,
@@ -1155,6 +1158,7 @@ private fun DeveloperGroups(
                 },
                 {
                     val ru = strings.languageName == "RU"
+                    val context = LocalContext.current
                     IosRow(
                         title = if (ru) "Динамический остров" else "Dynamic Island",
                         subtitle = if (ru) {
@@ -1162,6 +1166,7 @@ private fun DeveloperGroups(
                         } else {
                             "Experiment: notifications come out of the camera and go back into it"
                         },
+                        onClick = { MiniNotif.showTest(context, ru) },
                         isDark = isDark,
                         icon = Icons.Filled.NotificationsActive,
                         iconBackground = devIcon,

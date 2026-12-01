@@ -316,8 +316,7 @@ class MainActivity : FragmentActivity() {
                     // отдаёт обычный Toast, и хост просто стоит без дела.
                     androidx.compose.runtime.SideEffect {
                         MiniNotif.islandMode = settingsState.devMiniNotifIsland
-                        // Остров — вид тех же плашек: сам включает их, даже если «Мини-уведомления» выключены.
-                        MiniNotif.enabled = settingsState.devMiniNotif || settingsState.devMiniNotifIsland
+                        MiniNotif.enabled = settingsState.devMiniNotif
                     }
                     MiniNotifHost()
                 }

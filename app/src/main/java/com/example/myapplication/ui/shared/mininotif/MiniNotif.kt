@@ -275,6 +275,22 @@ object MiniNotif {
         )
     }
 
+    /** Пробное уведомление из меню разработчика: пилюля, раскрывающаяся в карточку, — оба вида сразу. */
+    fun showTest(context: Context, ru: Boolean) {
+        showMorph(
+            context = context,
+            text = if (ru) "Тестовое уведомление" else "Test notification",
+            compactText = if (ru) "Проверяем…" else "Testing…",
+            compactKind = MiniNotifKind.Progress,
+            card = MiniNotifCard(
+                title = if (ru) "Тестовое уведомление" else "Test notification",
+                subtitle = if (ru) "Так выглядят уведомления Vetro" else "This is what Vetro notifications look like",
+                tag = if (ru) "Тест" else "Test",
+            ),
+            kind = MiniNotifKind.Success,
+        )
+    }
+
     /**
      * Статус процесса (синхронизация и т.п.): показывается только плашкой и только пока приложение
      * на экране; при выключенном флаге или в фоне не делает ничего, а не падает в Toast.

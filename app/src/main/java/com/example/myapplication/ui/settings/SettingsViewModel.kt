@@ -269,15 +269,23 @@ class SettingsViewModel(
         }
     }
 
+    /** Остров — вид тех же плашек: его включение включает и их, чтобы переключатели не противоречили. */
     fun setDevMiniNotifIsland(enabled: Boolean) {
         viewModelScope.launch {
-            settingsDataStore.edit { it[DevPreferencesKeys.MINI_NOTIF_ISLAND] = enabled }
+            settingsDataStore.edit {
+                it[DevPreferencesKeys.MINI_NOTIF_ISLAND] = enabled
+                if (enabled) it[DevPreferencesKeys.MINI_NOTIF] = true
+            }
         }
     }
 
+    /** Выключенные мини-уведомления выключены целиком, остров тоже. */
     fun setDevMiniNotif(enabled: Boolean) {
         viewModelScope.launch {
-            settingsDataStore.edit { it[DevPreferencesKeys.MINI_NOTIF] = enabled }
+            settingsDataStore.edit {
+                it[DevPreferencesKeys.MINI_NOTIF] = enabled
+                if (!enabled) it[DevPreferencesKeys.MINI_NOTIF_ISLAND] = false
+            }
         }
     }
 

@@ -414,7 +414,8 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
             title = "Мини-уведомления",
             lead = "Короткие сообщения и ход синхронизации показываются плашкой снизу, как в Dynamic Island.",
             points = listOf(
-                HelpPoint("Если выключить", "Сообщения снова идут системными тостами, как раньше."),
+                HelpPoint("Проверить", "Тап по названию показывает пробное уведомление."),
+                HelpPoint("Если выключить", "Сообщения снова идут системными тостами, как раньше. Остров выключается вместе с ними."),
             ),
         )
     } else {
@@ -422,7 +423,8 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
             title = "Mini notifications",
             lead = "Short messages and sync progress appear as a bottom pill that morphs like Dynamic Island.",
             points = listOf(
-                HelpPoint("If you turn it off", "Messages go back to system toasts as before."),
+                HelpPoint("Try it", "Tap the title to see a test notification."),
+                HelpPoint("If you turn it off", "Messages go back to system toasts as before. The island turns off with them."),
             ),
         )
     }
