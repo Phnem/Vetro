@@ -1,5 +1,17 @@
 # Vetro changelog
 
+## v3.7.3-Beta — December 2, 2026
+
+App version: `v3.7.3-Beta`. Android version code: `373`.
+
+### New
+
+- While an episode looks for a stream, the capsule at the top shows short messages that change every two seconds ("Browsing the catalogs...", "Warming up the player...") with the dots of the ellipsis bouncing in a wave. It folds back into the camera as soon as the stream is found.
+
+### Fixed
+
+- The episode list now scrolls under the status bar. Before, it was cut off along the strip the status bar sits on, which left a hard edge.
+
 ## v3.7.2-Beta — December 1, 2026
 
 App version: `v3.7.2-Beta`. Android version code: `372`.

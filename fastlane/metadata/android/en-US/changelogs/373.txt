@@ -1,0 +1,5 @@
+New
+• While an episode looks for a stream, the camera capsule shows short messages with bouncing dots.
+
+Fixed
+• The episode list scrolls under the status bar instead of being cut off by a hard edge.
