@@ -12,6 +12,7 @@ import com.example.myapplication.media.subtitles.SubtitleMenuAction
 import com.example.myapplication.media.subtitles.SubtitlePage
 import com.example.myapplication.media.subtitles.WhisperUi
 import com.example.myapplication.media.subtitles.subtitleMenu
+import com.example.myapplication.media.subtitles.subtitleParents
 import com.example.myapplication.media.subtitles.whisper.ModelState
 import com.example.myapplication.media.subtitles.whisper.SubtitleCue
 import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
@@ -195,10 +196,25 @@ fun StreamPlayerSurface(
         recommended = WhisperModel.DEFAULT, language = WhisperLanguage.AUTO, progress = null,
         showing = false, durationKnown = false,
     )
-    val subtitleOptions = remember(subtitlePage, textTracks, openSubtitles, whisperUi, ru) {
-        subtitleMenu(subtitlePage, textTracks.embedded, openSubtitles, whisperUi, ru).map { option ->
+    // Дорожка OpenSubtitles включена — это отдельный источник, не «встроенная»: выбран ровно один.
+    val openSubtitlesUi = remember(openSubtitles, textTracks) {
+        openSubtitles.copy(active = textTracks.userAdded.values.any { it.isSelected })
+    }
+    val subtitleOptions = remember(subtitlePage, textTracks, openSubtitlesUi, whisperUi, ru) {
+        subtitleMenu(subtitlePage, textTracks.embedded, openSubtitlesUi, whisperUi, ru).map { option ->
             // Уже подгруженное предложение OpenSubtitles выбирается как дорожка, без повторной загрузки.
             option.externalKey?.toLongOrNull()?.let(textTracks.userAdded::get) ?: option
+        }
+    }
+    val subtitleParentRows = remember(subtitlePage, textTracks, ru) {
+        subtitleParents(subtitlePage, textTracks.embedded.size, ru)
+    }
+    // Субтитры Whisper заменяют дорожки плеера, а не накладываются на них: пока они на экране,
+    // выбранная дорожка выключается (в том числе включённая плеером сама по языку).
+    val whisperShowingNow = whisperUi.showing && remote == null
+    LaunchedEffect(player, tracksSnapshot, whisperShowingNow) {
+        if (whisperShowingNow && tracksSnapshot.groups.any { it.type == C.TRACK_TYPE_TEXT && it.isSelected }) {
+            player.disableTextTracks()
         }
     }
     // Подгруженная дорожка появляется в плеере после пересборки источника — тогда и включаем её.
@@ -346,6 +362,7 @@ fun StreamPlayerSurface(
                 },
                 // Пока кадр идёт на ТВ, меню ведёт субтитры ТВ, а не плеера телефона.
                 subtitleOptions = if (remote != null) remoteSubtitleOptions(remote.subtitleTracks, remote.activeSubtitleId, ru) else subtitleOptions,
+                subtitleParents = if (remote != null) emptyList() else subtitleParentRows,
                 onSelectSubtitle = { option ->
                     if (remote != null) {
                         remote.onSelectSubtitle(remoteSubtitleId(option))
@@ -356,11 +373,8 @@ fun StreamPlayerSurface(
                     when {
                         action is SubtitleMenuAction.Open -> subtitlePage = action.page
                         action == SubtitleMenuAction.None -> Unit
-                        action != null -> {
-                            onSubtitleMenuAction(action)
-                            // Показ реплик Whisper — вместо дорожек плеера, не поверх них.
-                            if (action == SubtitleMenuAction.Show) player.disableTextTracks()
-                        }
+                        // Показ реплик Whisper — вместо дорожек плеера: их выключает эффект выше.
+                        action != null -> onSubtitleMenuAction(action)
                         option.isOff -> {
                             player.disableTextTracks()
                             onHideWhisper()

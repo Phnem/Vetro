@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 
 /**
  * Настоящий плеер на публичном тестовом HLS: меню «Субтитры» — корень и разделы OpenSubtitles и
- * «Создать на устройстве». Скриншоты экрана (с кадром видео) — в files/screens тестового приложения.
+ * «Генерация субтитров». Скриншоты экрана (с кадром видео) — в files/screens тестового приложения.
  */
 @RunWith(AndroidJUnit4::class)
 class SubtitleMenuDeviceTest {
@@ -49,12 +49,13 @@ class SubtitleMenuDeviceTest {
             compose.waitForIdle()
             Thread.sleep(800)
             shot("subtitles_root.png")
-            val whisper = hasText("Создать на устройстве").or(hasText("Create on device"))
+            val whisper = hasText("Генерация субтитров").or(hasText("Generate subtitles"))
             compose.onNode(whisper).performClick()
             compose.waitForIdle()
             Thread.sleep(800)
             shot("subtitles_whisper.png")
-            compose.onNode(hasText("‹ Назад").or(hasText("‹ Back"))).performClick()
+            // Открытый раздел остаётся наверху строкой-родителем: нажатие на неё возвращает в корень.
+            compose.onNode(whisper).performClick()
             compose.waitForIdle()
             compose.onNodeWithText("OpenSubtitles").performClick()
             compose.waitForIdle()

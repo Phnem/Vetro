@@ -347,6 +347,8 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                         else -> whisperModel.name
                     }
                     var whisperLanguage by rememberSaveable { mutableStateOf(WhisperLanguage.AUTO) }
+                    // Язык перевода субтитров (ISO 639-1); null — «Оригинал», на языке видео.
+                    var whisperTranslateTo by rememberSaveable { mutableStateOf<String?>(null) }
                     var whisperShowing by remember(episode) { mutableStateOf(false) }
 
                     // Прогресс пишется под текущую серию и после переключения — тоже (onStop читает
@@ -1167,17 +1169,13 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 progress = whisperProgress,
                                 showing = whisperShowing,
                                 durationKnown = playerDurationMs > 0,
+                                translateTo = whisperTranslateTo,
                             ),
                             whisperCues = whisperProgress?.cues.orEmpty(),
                             onHideWhisper = { whisperShowing = false },
                             onSubtitleMenuAction = { action ->
-                                when (action) {
-                                    is SubtitleMenuAction.DownloadModel -> {
-                                        chosenModel = action.model
-                                        whisperModels.download(action.model)
-                                    }
-                                    SubtitleMenuAction.CancelDownload -> whisperModels.cancel(whisperModel)
-                                    SubtitleMenuAction.Generate -> (speechRouter.onDevice(whisperModel) ?: speechRouter.cloud())?.let { recognizer ->
+                                fun startRecognition() {
+                                    (speechRouter.onDevice(whisperModel) ?: speechRouter.cloud())?.let { recognizer ->
                                         whisperSubtitles.start(
                                             WhisperRequest(
                                                 key = whisperKey,
@@ -1193,8 +1191,30 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                         )
                                         whisperShowing = true
                                     }
+                                }
+                                when (action) {
+                                    is SubtitleMenuAction.DownloadModel -> {
+                                        chosenModel = action.model
+                                        whisperModels.download(action.model)
+                                    }
+                                    SubtitleMenuAction.CancelDownload -> whisperModels.cancel(whisperModel)
+                                    SubtitleMenuAction.Generate -> {
+                                        whisperTranslateTo = null
+                                        startRecognition()
+                                    }
+                                    // VETRO-TAIL[subtitle-translation]: сюда подключается перевод реплик на язык action.code.
+                                    // Пока выбор языка только запоминается (меню отмечает его), а распознанное
+                                    // показывается на языке видео. Ключ кэша whisperKey при подключении должен
+                                    // включать язык перевода, иначе оригинал и перевод перемешаются.
+                                    is SubtitleMenuAction.Translate -> {
+                                        whisperTranslateTo = action.code
+                                        startRecognition()
+                                    }
                                     SubtitleMenuAction.Stop -> whisperSubtitles.stop(whisperKey)
-                                    SubtitleMenuAction.Show -> whisperShowing = true
+                                    SubtitleMenuAction.Show -> {
+                                        whisperTranslateTo = null
+                                        whisperShowing = true
+                                    }
                                     SubtitleMenuAction.CycleLanguage -> {
                                         whisperLanguage = WhisperLanguage.entries[(whisperLanguage.ordinal + 1) % WhisperLanguage.entries.size]
                                     }

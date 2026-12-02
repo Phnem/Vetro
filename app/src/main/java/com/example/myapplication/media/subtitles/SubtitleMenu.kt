@@ -9,14 +9,19 @@ import com.example.myapplication.media.subtitles.whisper.WhisperProgress
 import com.example.myapplication.media.subtitles.whisper.WhisperStatus
 import java.util.Locale
 
-/** Раздел меню «Субтитры». */
-enum class SubtitlePage { ROOT, EMBEDDED, OPENSUBTITLES, WHISPER }
+/** Раздел меню «Субтитры». [WHISPER] — «Генерация субтитров», [TRANSLATE] — список языков перевода. */
+enum class SubtitlePage { ROOT, EMBEDDED, OPENSUBTITLES, WHISPER, TRANSLATE }
+
+/** Откуда сейчас идут субтитры. Активен ровно один источник: выбор одного выключает остальные. */
+enum class SubtitleSource { OFF, EMBEDDED, OPENSUBTITLES, GENERATED }
 
 data class OpenSubtitlesUi(
     /** Учётка с ключом добавлена в «Источниках». */
     val configured: Boolean,
     val offers: List<SubtitleOffer>,
     val searching: Boolean,
+    /** Включена подгруженная с OpenSubtitles дорожка. */
+    val active: Boolean = false,
 )
 
 data class WhisperUi(
@@ -34,6 +39,8 @@ data class WhisperUi(
     val durationKnown: Boolean,
     /** Подключён ключ OpenRouter: без скачанной модели распознаёт облако. */
     val cloudAvailable: Boolean = false,
+    /** Код языка, на который выбран перевод; null — субтитры на языке видео («Оригинал»). */
+    val translateTo: String? = null,
 )
 
 /** Что сделать по пункту меню; кодируется в [SubtitleOption.action]. */
@@ -41,7 +48,10 @@ sealed interface SubtitleMenuAction {
     data class Open(val page: SubtitlePage) : SubtitleMenuAction
     data class DownloadModel(val model: WhisperModel) : SubtitleMenuAction
     data object CancelDownload : SubtitleMenuAction
+    /** «Оригинал»: распознать речь и показать на языке видео. */
     data object Generate : SubtitleMenuAction
+    /** Распознать и перевести на язык [code] (ISO 639-1). */
+    data class Translate(val code: String) : SubtitleMenuAction
     data object Stop : SubtitleMenuAction
     data object Show : SubtitleMenuAction
     data object CycleLanguage : SubtitleMenuAction
@@ -54,6 +64,7 @@ sealed interface SubtitleMenuAction {
             action == null -> null
             action.startsWith("page:") -> Open(SubtitlePage.valueOf(action.removePrefix("page:")))
             action.startsWith("download:") -> DownloadModel(WhisperModel.valueOf(action.removePrefix("download:")))
+            action.startsWith("translate:") -> Translate(action.removePrefix("translate:"))
             action == "cancel" -> CancelDownload
             action == "generate" -> Generate
             action == "stop" -> Stop
@@ -65,9 +76,36 @@ sealed interface SubtitleMenuAction {
     }
 }
 
+/** Единственный активный источник субтитров: показ Whisper перекрывает дорожки плеера. */
+fun activeSubtitleSource(embedded: List<SubtitleOption>, openSubtitles: OpenSubtitlesUi, whisper: WhisperUi): SubtitleSource = when {
+    whisper.showing -> SubtitleSource.GENERATED
+    embedded.any { it.isSelected } -> SubtitleSource.EMBEDDED
+    openSubtitles.active -> SubtitleSource.OPENSUBTITLES
+    else -> SubtitleSource.OFF
+}
+
 /**
- * Меню «Субтитры»: корень — «Выкл», «Встроенные», «OpenSubtitles», «Whisper»; OpenSubtitles и Whisper
- * есть всегда, даже без встроенных дорожек. [embedded] — встроенные дорожки со своим выбором.
+ * «Родители» над списком: открытый раздел уезжает вверх и остаётся строкой, остальное прячется.
+ * Нажатие на родителя поднимает меню на уровень выше. Id родителя совпадает с id этого же пункта
+ * в списке уровнем выше — так шторка двигает ту же строку, а не рисует новую.
+ */
+fun subtitleParents(page: SubtitlePage, embeddedCount: Int, ru: Boolean): List<SubtitleOption> {
+    fun parent(id: String, label: String, backTo: SubtitlePage) =
+        SubtitleOption(id, label, false, keepsMenuOpen = true, action = "page:${backTo.name}")
+    val generation = parent("whisper", generationLabel(ru), SubtitlePage.ROOT)
+    return when (page) {
+        SubtitlePage.ROOT -> emptyList()
+        SubtitlePage.EMBEDDED -> listOf(parent("embedded", embeddedLabel(embeddedCount, ru), SubtitlePage.ROOT))
+        SubtitlePage.OPENSUBTITLES -> listOf(parent("os", "OpenSubtitles", SubtitlePage.ROOT))
+        SubtitlePage.WHISPER -> listOf(generation)
+        SubtitlePage.TRANSLATE -> listOf(generation, parent("w-translate", translationLabel(ru), SubtitlePage.WHISPER))
+    }
+}
+
+/**
+ * Меню «Субтитры»: корень — «Выкл», «Встроенные», «OpenSubtitles», «Генерация субтитров»;
+ * OpenSubtitles и генерация есть всегда, даже без встроенных дорожек. [embedded] — встроенные
+ * дорожки со своим выбором. Возвращает только дочерние пункты страницы; родителей даёт [subtitleParents].
  */
 fun subtitleMenu(
     page: SubtitlePage,
@@ -81,21 +119,19 @@ fun subtitleMenu(
     fun info(id: String, label: String) = SubtitleOption(id, label, false, keepsMenuOpen = true, action = "info")
     fun act(id: String, label: String, action: String, keepOpen: Boolean = true, selected: Boolean = false) =
         SubtitleOption(id, label, selected, keepsMenuOpen = keepOpen, action = action)
-    val back = section("back", if (ru) "‹ Назад" else "‹ Back", SubtitlePage.ROOT)
 
     return when (page) {
         SubtitlePage.ROOT -> buildList {
-            val embeddedOn = embedded.any { it.isSelected }
-            add(SubtitleOption("off", if (ru) "Выкл" else "Off", !embeddedOn && !whisper.showing, isOff = true))
+            val active = activeSubtitleSource(embedded, openSubtitles, whisper)
+            add(SubtitleOption("off", if (ru) "Выкл" else "Off", active == SubtitleSource.OFF, isOff = true))
             if (embedded.isNotEmpty()) {
-                add(section("embedded", (if (ru) "Встроенные" else "Built-in") + " · ${embedded.size}", SubtitlePage.EMBEDDED, embeddedOn))
+                add(section("embedded", embeddedLabel(embedded.size, ru), SubtitlePage.EMBEDDED, active == SubtitleSource.EMBEDDED))
             }
-            add(section("os", "OpenSubtitles", SubtitlePage.OPENSUBTITLES))
-            add(section("whisper", if (ru) "Создать на устройстве" else "Create on device", SubtitlePage.WHISPER, whisper.showing))
+            add(section("os", "OpenSubtitles", SubtitlePage.OPENSUBTITLES, active == SubtitleSource.OPENSUBTITLES))
+            add(section("whisper", generationLabel(ru), SubtitlePage.WHISPER, active == SubtitleSource.GENERATED))
         }
-        SubtitlePage.EMBEDDED -> listOf(back) + embedded
+        SubtitlePage.EMBEDDED -> embedded
         SubtitlePage.OPENSUBTITLES -> buildList {
-            add(back)
             when {
                 !openSubtitles.configured -> add(info("os-key", if (ru) "Добавьте свой ключ в «Источниках»" else "Add your key in Sources"))
                 openSubtitles.searching -> add(info("os-search", if (ru) "Поиск…" else "Searching…"))
@@ -105,27 +141,36 @@ fun subtitleMenu(
                 }
             }
         }
+        SubtitlePage.TRANSLATE -> SubtitleLanguages.all
+            .sortedBy { it.label(ru) }
+            .map { language ->
+                act(
+                    "tr:${language.code}", language.label(ru), "translate:${language.code}", keepOpen = false,
+                    selected = whisper.showing && whisper.translateTo == language.code,
+                )
+            }
         SubtitlePage.WHISPER -> buildList {
-            add(back)
             if (!whisper.engineAvailable && !whisper.cloudAvailable) {
                 add(info("w-engine", if (ru) "Недоступно в этой сборке" else "Not available in this build"))
                 return@buildList
             }
-            // Распознавание: показать, прогресс, запуск, язык. Общее для модели на телефоне и облака.
+            // Распознавание: «Оригинал» / «Перевод», прогресс, язык речи. Общее для модели на телефоне и облака.
             fun recognition() {
                 val progress = whisper.progress
                 val running = progress?.status == WhisperStatus.RUNNING
-                if (progress != null && progress.cues.isNotEmpty()) {
-                    add(act("w-show", if (ru) "Показать субтитры" else "Show subtitles", "show", keepOpen = false, selected = whisper.showing))
+                if (whisper.durationKnown) {
+                    // Идёт или закончено — «Оригинал» только показывает; иначе запускает (и продолжает начатое).
+                    val action = if (running || progress?.status == WhisperStatus.DONE) "show" else "generate"
+                    add(act("w-original", if (ru) "Оригинал" else "Original", action, keepOpen = false, selected = whisper.showing && whisper.translateTo == null))
+                    add(section("w-translate", translationLabel(ru), SubtitlePage.TRANSLATE, whisper.showing && whisper.translateTo != null))
+                } else {
+                    add(info("w-wait", if (ru) "Ждём длительность видео…" else "Waiting for the video length…"))
                 }
                 if (running) {
                     add(info("w-running", (if (ru) "Распознано " else "Recognized ") + percent(progress!!) + "%"))
                     add(act("w-stop", if (ru) "Остановить" else "Stop", "stop"))
-                } else if (progress?.status != WhisperStatus.DONE && whisper.durationKnown) {
-                    val resume = progress != null && progress.coveredMs > 0
-                    add(act("w-generate", if (resume) (if (ru) "Продолжить распознавание" else "Continue") else (if (ru) "Сгенерировать субтитры" else "Generate subtitles"), "generate", keepOpen = false))
                 }
-                add(act("w-language", (if (ru) "Язык: " else "Language: ") + languageLabel(whisper.language, ru), "language"))
+                add(act("w-language", (if (ru) "Язык речи: " else "Speech language: ") + languageLabel(whisper.language, ru), "language"))
             }
             val state = whisper.modelState
             if (whisper.engineAvailable && state is ModelState.Ready) {
@@ -162,6 +207,12 @@ fun subtitleMenu(
         }
     }
 }
+
+private fun embeddedLabel(count: Int, ru: Boolean) = (if (ru) "Встроенные" else "Built-in") + " · $count"
+
+private fun generationLabel(ru: Boolean) = if (ru) "Генерация субтитров" else "Generate subtitles"
+
+private fun translationLabel(ru: Boolean) = if (ru) "Перевод" else "Translation"
 
 private fun percent(p: WhisperProgress): Int = if (p.durationMs > 0) (p.coveredMs * 100 / p.durationMs).toInt().coerceIn(0, 100) else 0
 

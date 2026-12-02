@@ -194,6 +194,8 @@ fun PlayerControlsOverlay(
     onSelectAudio: (AudioTrackOption) -> Unit,
     /** Пусто — кнопки субтитров нет (выбирать не из чего). */
     subtitleOptions: List<SubtitleOption> = emptyList(),
+    /** Родители открытого раздела меню субтитров — строки сверху, на которые «уехал» выбранный пункт. */
+    subtitleParents: List<SubtitleOption> = emptyList(),
     onSelectSubtitle: (SubtitleOption) -> Unit = {},
     /**
      * Положение кадра. Один вход и для кнопки в доке, и для щипка: пользователь потребовал, чтобы
@@ -861,6 +863,7 @@ fun PlayerControlsOverlay(
                 menu = kind,
                 audioTracks = audioTracks,
                 subtitleOptions = subtitleOptions,
+                subtitleParents = subtitleParents,
                 speed = speed,
                 // Как в аудиокнигах: шторка скорости остаётся открытой, пока крутишь линейку.
                 onSelectSpeed = onSelectSpeed,
@@ -1253,9 +1256,8 @@ internal fun seekForwardTarget(position: Long, duration: Long, amountMs: Long): 
     if (duration > 0L) (position + amountMs).coerceAtMost(duration) else position + amountMs
 
 /**
- * Меню аудио/скорости в стиле стопки ресурсов на карточках: столбик плоских пилюль,
- * «вылетающих» из верхнего-правого угла (нота/спидометр) пружиной [MotionTokens.menuPop],
- * поверх затемняющего скрима. Закрытие — обратное «всасывание».
+ * Меню аудио, субтитров и скорости — три шторки одного вида (скрим, плоские строки, пружины
+ * [MotionTokens]); «Назад» и свайп вниз каждая обрабатывает сама.
  */
 @Composable
 private fun OptionMenu(
@@ -1263,105 +1265,17 @@ private fun OptionMenu(
     menu: PlayerMenu,
     audioTracks: List<AudioTrackOption>,
     subtitleOptions: List<SubtitleOption>,
+    subtitleParents: List<SubtitleOption>,
     speed: Float,
     onSelectSpeed: (Float) -> Unit,
     onSelectAudio: (AudioTrackOption) -> Unit,
     onSelectSubtitle: (SubtitleOption) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    if (menu == PlayerMenu.AUDIO) {
-        PlayerAudioSheet(state, audioTracks, playerIsRu(), onSelectAudio, onDismiss)
-        return
-    }
-    if (menu == PlayerMenu.SPEED) {
-        PlayerSpeedSheet(state, speed, playerIsRu(), onSelectSpeed, onDismiss)
-        return
-    }
-    BackHandler(enabled = true) { onDismiss() }
-    val origin = TransformOrigin(1f, 0f) // «вытекает» из верхнего-правого дока
-    val labels = when (menu) {
-        PlayerMenu.AUDIO -> audioTracks.map { it.label }
-        PlayerMenu.SUBTITLES -> subtitleOptions.map { it.label }
-        PlayerMenu.SPEED -> emptyList()
-    }
-    val selectedIndex = when (menu) {
-        PlayerMenu.AUDIO -> audioTracks.indexOfFirst { it.isSelected }.coerceAtLeast(0)
-        PlayerMenu.SUBTITLES -> subtitleOptions.indexOfFirst { it.isSelected }.coerceAtLeast(0)
-        PlayerMenu.SPEED -> 0
-    }
-    /** true — после выбора меню закрывается. */
-    fun commit(index: Int): Boolean {
-        if (menu == PlayerMenu.SUBTITLES) {
-            val option = subtitleOptions.getOrNull(index) ?: return true
-            onSelectSubtitle(option)
-            return !option.keepsMenuOpen
-        }
-        when (menu) {
-            PlayerMenu.AUDIO -> audioTracks.getOrNull(index)?.let(onSelectAudio)
-            PlayerMenu.SUBTITLES, PlayerMenu.SPEED -> Unit
-        }
-        return true
-    }
-
-    Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visibleState = state,
-            modifier = Modifier.fillMaxSize(),
-            enter = fadeIn(MotionTokens.menuPop()),
-            exit = fadeOut(MotionTokens.sheetDismissForced()),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.4f))
-                    // Скрим глушит ВСЁ, что под ним: перетаскивания (раньше они проваливались в
-                    // перемотку и громкость) и удержание (ускорение). Внешний слой — после тапа.
-                    .pointerInput(Unit) { consumeEverything() }
-                    .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
-            )
-        }
-        AnimatedVisibility(
-            visibleState = state,
-            modifier = Modifier.fillMaxSize(),
-            enter = fadeIn(MotionTokens.menuPop()),
-            exit = fadeOut(MotionTokens.sheetDismissForced()),
-        ) {
-            if (labels.size >= ARC_MENU_THRESHOLD) {
-                // Длинный список — барабан-дуга от правого края (см. ArcCapsuleMenu).
-                ArcCapsuleMenu(
-                    labels = labels,
-                    selectedIndex = selectedIndex,
-                    onCommit = { index ->
-                        if (commit(index)) onDismiss()
-                    },
-                    onDismiss = onDismiss,
-                    modifier = Modifier.statusBarsPadding().displayCutoutPadding(),
-                )
-            } else {
-                Box(Modifier.fillMaxSize()) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .statusBarsPadding()
-                            .displayCutoutPadding()
-                            .padding(top = 66.dp, end = 14.dp)
-                            .verticalScroll(rememberScrollState(), flingBehavior = IosScroll.flingBehavior()),
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        when (menu) {
-                            PlayerMenu.AUDIO -> audioTracks.forEach { opt ->
-                                MenuPill(opt.label, opt.isSelected) { onSelectAudio(opt) }
-                            }
-                            PlayerMenu.SUBTITLES -> subtitleOptions.forEach { opt ->
-                                MenuPill(opt.label, opt.isSelected) { onSelectSubtitle(opt) }
-                            }
-                            PlayerMenu.SPEED -> Unit
-                        }
-                    }
-                }
-            }
-        }
+    when (menu) {
+        PlayerMenu.AUDIO -> PlayerAudioSheet(state, audioTracks, playerIsRu(), onSelectAudio, onDismiss)
+        PlayerMenu.SUBTITLES -> PlayerSubtitleSheet(state, subtitleParents, subtitleOptions, playerIsRu(), onSelectSubtitle, onDismiss)
+        PlayerMenu.SPEED -> PlayerSpeedSheet(state, speed, playerIsRu(), onSelectSpeed, onDismiss)
     }
 }
 
@@ -1378,34 +1292,6 @@ internal suspend fun PointerInputScope.consumeEverything() {
             event.changes.forEach { it.consume() }
             if (event.changes.none { it.pressed }) break
         }
-    }
-}
-
-@Composable
-private fun MenuPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .playerOutlineCapsule()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (selected) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(BrandOrangeBright))
-            Spacer(Modifier.width(10.dp))
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontFamily = SnProFamily,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            ),
-            color = if (selected) BrandOrangeBright else Color.White,
-        )
     }
 }
 
