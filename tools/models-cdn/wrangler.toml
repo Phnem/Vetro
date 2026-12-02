@@ -1,0 +1,21 @@
+name = "vetro-models-cdn"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# Только отдача весов (Whisper Q4, языковые пакеты переводчика) из R2; вычисления целиком на телефоне.
+# Домен: зона vetrostudio.bid на этом аккаунте. Если deploy не прицепит его, убрать [[routes]] и добавить руками:
+# Workers & Pages -> vetro-models-cdn -> Settings -> Domains & Routes -> Add -> Custom Domain -> models.vetrostudio.bid.
+# workers.dev оставлен как запасной адрес (ключ верхнего уровня: после [[routes]] он стал бы полем маршрута).
+[[routes]]
+pattern = "models.vetrostudio.bid"
+custom_domain = true
+
+# Создан командой: wrangler r2 bucket create vetro-models
+[[r2_buckets]]
+binding = "MODELS"
+bucket_name = "vetro-models"
+
+# Как у остальных воркеров Vetro: метаданные запросов не пишутся.
+[observability]
+enabled = false

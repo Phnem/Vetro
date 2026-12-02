@@ -19,8 +19,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
- * Модели whisper.cpp (многоязычные, квантованные q5_1) из официального репозитория. Размер и SHA-256 —
- * по данным Hugging Face на 27.09.2026: скачанный файл, не совпавший с хешем, не используется.
+ * Модели whisper.cpp (многоязычные, облегчённые до Q4: small Q4_K, base и tiny Q4_1) из нашего хранилища
+ * на Cloudflare R2 (`tools/models-cdn`, бакет `vetro-models`). R2 только хранит и отдаёт веса, распознавание
+ * целиком на телефоне. Размер и SHA-256 сняты с файлов, залитых 03.12.2026: скачанный файл, не совпавший
+ * с хешем, не используется. Tiny не берёт Q4_K: ширина слоя 384 не кратна 256.
  */
 enum class WhisperModel(
     val fileName: String,
@@ -29,14 +31,20 @@ enum class WhisperModel(
     val titleRu: String,
     val titleEn: String,
 ) {
-    SMALL("ggml-small-q5_1.bin", 190_085_487, "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb", "Обычная", "Standard"),
-    BASE("ggml-base-q5_1.bin", 59_707_625, "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898", "Лёгкая", "Light"),
-    TINY("ggml-tiny-q5_1.bin", 32_152_673, "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7", "Минимальная", "Minimal");
+    SMALL("ggml-small-q4_k.bin", 145_458_015, "72f958dd68ec1b048d10f18ed10a365fc2322d4fd23a98a5bebedb41611d45c0", "Обычная", "Standard"),
+    BASE("ggml-base-q4_1.bin", 50_883_241, "13af88702ae1449effc4f7a47cdf9def3fc22333b86948ddbcb425bbf5c326d7", "Лёгкая", "Light"),
+    TINY("ggml-tiny-q4_1.bin", 27_598_769, "ab31c56174eb98332972ed402ff486dd3b8c30143fc28719356aa7ee7de14470", "Минимальная", "Minimal");
 
-    val url: String get() = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$fileName"
+    val url: String get() = "$MODELS_BASE_URL/whisper/$fileName"
 
     companion object {
         val DEFAULT = SMALL
+
+        /** Хранилище весов (Worker `vetro-models-cdn`, R2 `vetro-models`). Языковые пакеты переводчика лежат там же. */
+        const val MODELS_BASE_URL = "https://models.vetrostudio.bid"
+
+        /** Файлы прежних версий (Q5_1 с Hugging Face): приложение их больше не видит, место освобождаем. */
+        val LEGACY_FILES = listOf("ggml-small-q5_1.bin", "ggml-base-q5_1.bin", "ggml-tiny-q5_1.bin")
     }
 }
 
@@ -139,11 +147,18 @@ class WhisperModelStore(
         ModelState.Ready(target)
     }
 
-    private fun scan(): Map<WhisperModel, ModelState> = WhisperModel.entries.associateWith(::scanOne)
+    private fun scan(): Map<WhisperModel, ModelState> {
+        // Q5_1-файлы прежней версии не подходят ни одной модели: удаляем вместе с хвостами докачки.
+        WhisperModel.LEGACY_FILES.forEach { name ->
+            File(dir, name).delete()
+            File(dir, name + PART).delete()
+        }
+        return WhisperModel.entries.associateWith(::scanOne)
+    }
 
     private fun scanOne(model: WhisperModel): ModelState {
         val file = File(dir, model.fileName)
-        // Готовая модель проверена при загрузке; здесь — только размер, чтобы не хешировать 190 МБ на старте.
+        // Готовая модель проверена при загрузке; здесь — только размер, чтобы не хешировать 145 МБ на старте.
         return if (file.isFile && file.length() == model.sizeBytes) ModelState.Ready(file) else ModelState.Absent
     }
 

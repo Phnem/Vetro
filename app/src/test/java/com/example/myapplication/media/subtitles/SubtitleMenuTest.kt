@@ -81,7 +81,7 @@ class SubtitleMenuTest {
     fun `without a model an OpenRouter key recognizes in the cloud, the model stays an offline option`() {
         val cloud = whisper(recommended = WhisperModel.SMALL).copy(cloudAvailable = true)
         assertEquals(
-            listOf("Через OpenRouter · Whisper Large V3 Turbo", "Оригинал", "Перевод", "Язык речи: определить", "Скачать модель · Обычная · 190 МБ — без сети"),
+            listOf("Через OpenRouter · Whisper Large V3 Turbo", "Оригинал", "Перевод", "Язык речи: определить", "Скачать модель · Обычная · 145 МБ — без сети"),
             labels(subtitleMenu(SubtitlePage.WHISPER, emptyList(), noOs, cloud, true)),
         )
         // Без нативного движка (не arm64) облако всё равно работает, скачивать нечего.
@@ -99,7 +99,7 @@ class SubtitleMenuTest {
     fun `generation walks from download to original or translation`() {
         val absent = subtitleMenu(SubtitlePage.WHISPER, emptyList(), noOs, whisper(recommended = WhisperModel.BASE), true)
         assertEquals(
-            listOf("Скачать модель · Обычная · 190 МБ", "Для этого телефона лучше лёгкая модель", "Скачать модель · Лёгкая · 60 МБ"),
+            listOf("Скачать модель · Обычная · 145 МБ", "Для этого телефона лучше лёгкая модель", "Скачать модель · Лёгкая · 51 МБ"),
             labels(absent),
         )
         assertEquals(SubtitleMenuAction.DownloadModel(WhisperModel.BASE), SubtitleMenuAction.decode(absent[2].action))
