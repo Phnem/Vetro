@@ -8,6 +8,10 @@ import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -110,9 +114,11 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * mininotif — стандарт компактных уведомлений Vetro: короткое сообщение «что произошло» в плашке,
@@ -166,6 +172,8 @@ data class MiniNotifItem(
     /** Вторая стадия: через [morphAfterMillis] эта пилюля перетекает в неё. */
     val morphTo: MiniNotifItem? = null,
     val morphAfterMillis: Long = MiniNotif.MorphAfterMillis,
+    /** Живая плашка загрузки: [text] кончается «...», и эти три точки рисуются волной. */
+    val waveDots: Boolean = false,
 ) {
     internal fun sameMessageAs(other: MiniNotifItem) = text == other.text && kind == other.kind && card == other.card
 }
@@ -291,6 +299,21 @@ object MiniNotif {
         if (text.isBlank() || !canShow()) return
         items.trySend(MiniNotifItem(ids.incrementAndGet(), text, kind, holdMillis, card))
     }
+
+    /**
+     * Живая плашка загрузки: [phrase] без многоточия, точки рисует хост волной. Каждый вызов с новой
+     * фразой перетекает в неё, как следующая плашка в очереди. Держится до [dismiss] с вернувшимся id
+     * (или [LiveHoldMillis], если закрыть забыли). Только пока приложение на экране; иначе 0 и ничего.
+     */
+    fun live(phrase: String): Long {
+        if (phrase.isBlank() || !canShow()) return 0L
+        val id = ids.incrementAndGet()
+        items.trySend(MiniNotifItem(id, "$phrase...", MiniNotifKind.Progress, LiveHoldMillis, waveDots = true))
+        return id
+    }
+
+    /** Предохранитель живой плашки: дольше минуты поиск потока не идёт, остров не должен висеть вечно. */
+    const val LiveHoldMillis: Long = 60_000L
 
     /** Убрать плашку (по тапу делает сам хост и называет её [id]). */
     fun dismiss(id: Long? = null) {
@@ -861,13 +884,58 @@ private fun MiniNotifContent(
     ) {
         KindBadge(kind = item.kind, isDark = isDark)
         Spacer(Modifier.width(IconGap))
-        Text(
-            text = item.text,
-            style = textStyle,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = textMaxWidth),
-        )
+        if (item.waveDots && item.text.endsWith("...")) {
+            // Фраза и три точки по отдельности: точки поднимаются по очереди, как волна.
+            Row(modifier = Modifier.widthIn(max = textMaxWidth), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = item.text.removeSuffix("..."),
+                    style = textStyle,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                WaveDots(style = textStyle)
+            }
+        } else {
+            Text(
+                text = item.text,
+                style = textStyle,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = textMaxWidth),
+            )
+        }
+    }
+}
+
+/**
+ * Три точки многоточия: каждая подпрыгивает на 4 dp, следующая с запозданием, цикл 1,2 с.
+ * Ширина та же, что у «...» обычным текстом, поэтому размер плашки, посчитанный по тексту, не плывёт.
+ * При «Отключить анимации» точки стоят на месте.
+ */
+@Composable
+private fun WaveDots(style: TextStyle) {
+    val reduced = rememberReducedMotion()
+    val phase = rememberInfiniteTransition(label = "waveDots").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing)),
+        label = "waveDotsPhase",
+    )
+    Row {
+        repeat(3) { index ->
+            Text(
+                text = ".",
+                style = style,
+                modifier = Modifier.graphicsLayer {
+                    if (reduced) return@graphicsLayer
+                    val p = ((phase.value - index * 0.14f) % 1f + 1f) % 1f
+                    // Подскок занимает первые 35% цикла, остальное точка лежит.
+                    val bump = if (p < 0.35f) sin(p / 0.35f * PI.toFloat()) else 0f
+                    translationY = -4.dp.toPx() * bump
+                },
+            )
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 package com.example.myapplication.ui.details
 
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
+import com.example.myapplication.ui.shared.mininotif.WittyLoading
 import com.example.myapplication.ui.shared.components.RollingNumberText
 import com.example.myapplication.ui.shared.theme.StatusSuccess
 import com.example.myapplication.ui.shared.theme.IosScroll
@@ -33,7 +34,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -107,6 +110,7 @@ import com.example.myapplication.ui.shared.theme.getRatingColor
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.utils.Haptic
 import com.example.myapplication.utils.performHaptic
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 /**
@@ -228,6 +232,23 @@ fun ModernDetailsEpisodesPage(
         }
     }
 
+    // Пока серия ищет поток, остров показывает фразы по кругу (каждые 2 с) с волной в многоточии;
+    // как только поток найден или поиск сорвался — закрывается.
+    val resolving = state.streaming != null
+    LaunchedEffect(resolving) {
+        if (!resolving) return@LaunchedEffect
+        var shownId = 0L
+        try {
+            var index = 0
+            while (true) {
+                shownId = MiniNotif.live(WittyLoading.phrase(index++, ru))
+                delay(WittyLoading.IntervalMillis)
+            }
+        } finally {
+            if (shownId != 0L) MiniNotif.dismiss(shownId)
+        }
+    }
+
     // Общий с настройками и меню глав градиент — значение живёт в теме, а не копией на экран.
     val episodeBackground = remember(isDark) { IosDesign.screenGradient(isDark) }
     val listState = rememberLazyListState()
@@ -245,9 +266,12 @@ fun ModernDetailsEpisodesPage(
         LazyColumn(
             state = listState,
             flingBehavior = IosScroll.flingBehavior(),
-            modifier = Modifier.fillMaxSize().statusBarsPadding(),
+            // Список идёт под строкой состояния целиком (без statusBarsPadding на самом списке): иначе
+            // карточки обрезаются по её нижней границе и под ней виден «рубленый» стык. Отступ сверху
+            // = строка состояния + место под кнопки «назад» и «⋯».
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                top = 76.dp,
+                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp,
                 bottom = 148.dp,
                 start = 18.dp,
                 end = 18.dp,
