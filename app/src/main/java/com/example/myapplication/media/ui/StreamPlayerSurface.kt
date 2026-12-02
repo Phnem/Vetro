@@ -17,6 +17,7 @@ import com.example.myapplication.media.subtitles.whisper.ModelState
 import com.example.myapplication.media.subtitles.whisper.SubtitleCue
 import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
 import com.example.myapplication.media.subtitles.whisper.WhisperModel
+import android.view.View
 import android.view.ViewGroup
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +44,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.text.CueGroup
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
@@ -152,6 +155,8 @@ fun StreamPlayerSurface(
     // соотношение сторон cropScale пересчитывается сам.
     var fit by remember { mutableStateOf(VideoFit.ORIGINAL) }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    // PlayerView кадра: слой реплик (PlayerCueOverlay) включает у него SubtitleView для картиночных дорожек.
+    val playerViewHolder = remember { arrayOfNulls<PlayerView>(1) }
     var videoAspect by remember(player) { mutableFloatStateOf(16f / 9f) }
     val viewportAspect = viewportSize.width.toFloat() / viewportSize.height.coerceAtLeast(1)
     val cropScale = max(
@@ -304,6 +309,10 @@ fun StreamPlayerSurface(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
                     setBackgroundColor(android.graphics.Color.BLACK)
+                    // Реплики рисует PlayerCueOverlay (скруглённая подложка): у SubtitleView плеера
+                    // подложка только прямоугольная. Он включается лишь для картиночных дорожек.
+                    subtitleView?.visibility = View.GONE
+                    playerViewHolder[0] = this
                 }
             },
             update = { view ->
@@ -316,6 +325,8 @@ fun StreamPlayerSurface(
 
         if (whisperUi.showing) {
             WhisperCueOverlay(cues = whisperCues, position = clock.position, inPip = isInPip)
+        } else if (remote == null) {
+            PlayerCueOverlay(player = player, viewHolder = playerViewHolder, inPip = isInPip)
         }
 
         if (remote != null) {
@@ -482,9 +493,42 @@ private fun BoxScope.WhisperCueOverlay(cues: List<SubtitleCue>, position: () -> 
             cues.lastOrNull { it.startMs <= p && p < it.endMs }?.text?.trim()
         }
     }
-    val current = text ?: return
+    SubtitleBlock(text ?: return, inPip)
+}
+
+/**
+ * Реплики текстовых дорожек плеера (встроенные, OpenSubtitles) с той же скруглённой подложкой, что у
+ * генерации. Картиночные дорожки (PGS, DVB) текстом не нарисовать — для них включается SubtitleView
+ * плеера. Слушатель держит только эта функция: смена реплики перерисовывает лишь её.
+ */
+@Composable
+private fun BoxScope.PlayerCueOverlay(player: ExoPlayer, viewHolder: Array<PlayerView?>, inPip: Boolean) {
+    var cues by remember(player) { mutableStateOf(player.currentCues.cues) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onCues(cueGroup: CueGroup) {
+                cues = cueGroup.cues
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    val hasImages = cues.any { it.bitmap != null }
+    SideEffect { viewHolder[0]?.subtitleView?.visibility = if (hasImages) View.VISIBLE else View.GONE }
+    val text = remember(cues) {
+        cues.filter { it.bitmap == null }
+            .mapNotNull { it.text?.toString()?.trim()?.takeIf(String::isNotEmpty) }
+            .joinToString("\n")
+            .ifEmpty { null }
+    }
+    SubtitleBlock(text ?: return, inPip)
+}
+
+/** Текст субтитров у нижнего края на скруглённой полупрозрачной подложке. */
+@Composable
+private fun BoxScope.SubtitleBlock(text: String, inPip: Boolean) {
     Text(
-        text = current,
+        text = text,
         color = Color.White,
         fontSize = if (inPip) 10.sp else 17.sp,
         textAlign = TextAlign.Center,
