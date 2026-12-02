@@ -491,8 +491,8 @@ private fun BoxScope.WhisperCueOverlay(cues: List<SubtitleCue>, position: () -> 
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .padding(horizontal = 48.dp, vertical = if (inPip) 6.dp else 36.dp)
-            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(if (inPip) 8.dp else 18.dp))
+            .padding(horizontal = if (inPip) 8.dp else 16.dp, vertical = if (inPip) 3.dp else 8.dp),
     )
 }
 
