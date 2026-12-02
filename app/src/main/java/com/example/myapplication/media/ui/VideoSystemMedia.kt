@@ -38,12 +38,17 @@ internal class VideoMediaSession(
     placeholderIcon: Int,
     private val contentIntent: PendingIntent,
 ) {
-    private val wrapper = VideoSessionPlayer(player)
+    private val phoneWrapper = VideoSessionPlayer(player)
+    /** Обёртка телевизора — создаётся, когда начинается показ; одна на всю жизнь сессии. */
+    private var remoteWrapper: VideoSessionPlayer? = null
+    private var remoteSource: Player? = null
+    private var activeWrapper: VideoSessionPlayer = phoneWrapper
+    private var displayMetadata: MediaMetadata? = null
     private val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private var onPrevious: () -> Unit = {}
     private var onNext: () -> Unit = {}
 
-    val session: MediaSession = MediaSession.Builder(context, wrapper)
+    val session: MediaSession = MediaSession.Builder(context, phoneWrapper)
         .setId(id)
         .setSessionActivity(contentIntent)
         .setBitmapLoader(AudiobookArtworkLoader(context, placeholderIcon))
@@ -65,15 +70,38 @@ internal class VideoMediaSession(
     ) {
         this.onPrevious = onPrevious
         this.onNext = onNext
-        wrapper.displayMetadata = MediaMetadata.Builder()
+        val metadata = MediaMetadata.Builder()
             .setTitle(title)
             .setDisplayTitle(title)
             .setArtist(line)
             .setArtworkUri(artwork)
             .setMediaType(MediaMetadata.MEDIA_TYPE_VIDEO)
             .build()
+        displayMetadata = metadata
+        phoneWrapper.displayMetadata = metadata
+        remoteWrapper?.displayMetadata = metadata
         session.setMediaButtonPreferences(buttons(hasPrevious, hasNext))
         notify(title, line)
+    }
+
+    /**
+     * Кем управляет системная карточка: телевизором ([remote]) или, при null, плеером телефона.
+     * Пока идёт показ на ТВ, плеер телефона стоит на паузе — кнопки карточки (пауза, ±10 с) обязаны
+     * вести телевизор, иначе нажатия уходят в пустоту.
+     */
+    fun follow(remote: Player?) {
+        val target = when {
+            remote == null -> phoneWrapper
+            remoteSource === remote && remoteWrapper != null -> remoteWrapper!!
+            else -> VideoSessionPlayer(remote).also {
+                remoteWrapper = it
+                remoteSource = remote
+            }
+        }
+        if (target === activeWrapper) return
+        target.displayMetadata = displayMetadata
+        activeWrapper = target
+        session.setPlayer(target)
     }
 
     fun release() {

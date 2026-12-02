@@ -200,6 +200,8 @@ class RemotePlaybackManager(
 
     suspend fun setVolume(volume: Float) { session?.setVolume(volume) }
 
+    suspend fun selectSubtitle(trackId: Long?) { session?.selectSubtitle(trackId) }
+
     /** Текущая позиция ТВ с экстраполяцией между опросами. */
     fun currentPositionMs(): Long = _playback.value.positionAt(SystemClock.elapsedRealtime())
 

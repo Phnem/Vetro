@@ -20,6 +20,7 @@ import com.example.myapplication.media.remote.RemoteProtocol
 import com.example.myapplication.media.remote.RemoteService
 import com.example.myapplication.media.remote.RemoteSession
 import com.example.myapplication.media.remote.RemoteStatus
+import com.example.myapplication.media.remote.RemoteTrack
 import com.google.android.gms.cast.CastDevice
 import com.google.android.gms.cast.CastMediaControlIntent
 import com.google.android.gms.cast.MediaError
@@ -222,6 +223,8 @@ class GoogleCastAdapter(private val context: Context) : RemotePlaybackAdapter {
 
         private val statusCallback = object : RemoteMediaClient.Callback() {
             override fun onStatusUpdated() = publish()
+            // Дорожки HLS приёмник находит уже после загрузки — о них сообщает именно метаданными.
+            override fun onMetadataUpdated() = publish()
             override fun onMediaError(error: MediaError) {
                 Log.w(TAG, "receiver media error ${error.detailedErrorCode}")
                 val code = error.detailedErrorCode ?: 0
@@ -270,6 +273,7 @@ class GoogleCastAdapter(private val context: Context) : RemotePlaybackAdapter {
                 }
                 else -> _state.value.status
             }
+            val tracks = status?.let { textTracksOf(it) }
             _state.update {
                 it.copy(
                     status = mapped,
@@ -278,9 +282,18 @@ class GoogleCastAdapter(private val context: Context) : RemotePlaybackAdapter {
                     updatedAtElapsedMs = SystemClock.elapsedRealtime(),
                     volume = runCatching { session.volume.toFloat() }.getOrNull(),
                     error = if (mapped == RemoteStatus.ERROR) (it.error ?: RemoteError.StreamFailed) else null,
+                    subtitleTracks = tracks?.map { t -> RemoteTrack(t.id, t.name ?: t.language ?: "#${t.id}", t.language) } ?: it.subtitleTracks,
+                    activeSubtitleId = if (tracks == null) it.activeSubtitleId else {
+                        val active = status.activeTrackIds?.toSet().orEmpty()
+                        tracks.firstOrNull { t -> t.id in active }?.id
+                    },
                 )
             }
         }
+
+        /** Текстовые дорожки: загруженные Vetro и найденные приёмником в потоке. */
+        private fun textTracksOf(status: MediaStatus): List<MediaTrack> =
+            status.mediaInfo?.mediaTracks.orEmpty().filter { it.type == MediaTrack.TYPE_TEXT && it.subtype != MediaTrack.SUBTYPE_CHAPTERS && it.subtype != MediaTrack.SUBTYPE_METADATA }
 
         override suspend fun load(media: PreparedMedia) = withContext(Dispatchers.Main) {
             _state.value = RemotePlaybackState(RemoteStatus.LOADING, updatedAtElapsedMs = SystemClock.elapsedRealtime())
@@ -331,6 +344,16 @@ class GoogleCastAdapter(private val context: Context) : RemotePlaybackAdapter {
         override suspend fun setVolume(volume: Float) = withContext(Dispatchers.Main) {
             runCatching { session.setVolume(volume.toDouble().coerceIn(0.0, 1.0)) }
             _state.update { it.copy(volume = volume) }
+        }
+        override suspend fun selectSubtitle(trackId: Long?) = withContext(Dispatchers.Main) {
+            val c = session.remoteMediaClient ?: return@withContext
+            val status = c.mediaStatus
+            val textIds = status?.let { s -> textTracksOf(s).map { it.id } }.orEmpty().toSet()
+            // Активные дорожки задаются списком целиком: звук и прочее оставляем, меняем только текст.
+            val kept = status?.activeTrackIds?.toList().orEmpty().filter { it !in textIds }
+            val ids = (kept + listOfNotNull(trackId)).toLongArray()
+            runCatching { c.setActiveMediaTracks(ids) }.onFailure { Log.w(TAG, "subtitle switch failed: ${it.javaClass.simpleName}") }
+            _state.update { it.copy(activeSubtitleId = trackId) }
         }
         override suspend fun stop() = withContext(Dispatchers.Main) { client.stop(); Unit }
 

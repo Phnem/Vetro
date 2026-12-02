@@ -61,6 +61,9 @@ class RemoteSessionPlayer(
             .build()
         val builder = State.Builder()
             .setAvailableCommands(commands)
+            // Шаг кнопок «назад/вперёд» системной карточки: у SimpleBasePlayer по умолчанию 5 и 15 с.
+            .setSeekBackIncrementMs(SEEK_STEP_MS)
+            .setSeekForwardIncrementMs(SEEK_STEP_MS)
             .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)
             .setPlaybackState(if (playbackState == Player.STATE_IDLE && s.status != RemoteStatus.ERROR) Player.STATE_BUFFERING else playbackState)
             .setPlaylist(listOf(item))
@@ -90,5 +93,9 @@ class RemoteSessionPlayer(
     override fun handleRelease(): ListenableFuture<*> {
         scope.cancel()
         return Futures.immediateVoidFuture()
+    }
+
+    private companion object {
+        const val SEEK_STEP_MS = 10_000L
     }
 }

@@ -136,6 +136,9 @@ data class PreparedMedia(
 
 enum class RemoteStatus { IDLE, LOADING, BUFFERING, PLAYING, PAUSED, ENDED, ERROR }
 
+/** Текстовая дорожка, которую приёмник умеет показать: свои субтитры Vetro и найденные им в потоке. */
+data class RemoteTrack(val id: Long, val label: String, val language: String?)
+
 /**
  * Состояние удалённого плеера. [positionMs] — как сообщил приёмник в [updatedAtElapsedMs]
  * (SystemClock.elapsedRealtime); между опросами позиция экстраполируется.
@@ -147,6 +150,10 @@ data class RemotePlaybackState(
     val updatedAtElapsedMs: Long = 0L,
     val volume: Float? = null,
     val error: RemoteError? = null,
+    /** Субтитры, о которых сообщил приёмник; пусто — нет или ещё не сообщил. */
+    val subtitleTracks: List<RemoteTrack> = emptyList(),
+    /** Какая из [subtitleTracks] показывается на ТВ сейчас; null — субтитры выключены. */
+    val activeSubtitleId: Long? = null,
 ) {
     fun positionAt(nowElapsedMs: Long): Long {
         val base = positionMs
@@ -189,6 +196,8 @@ interface RemoteSession {
     /** Позиция — по шкале исходного медиа (склеенный поток адаптер пересчитывает сам). */
     suspend fun seek(positionMs: Long)
     suspend fun setVolume(volume: Float)
+    /** Показать субтитры [trackId] из [RemotePlaybackState.subtitleTracks] или выключить (null). */
+    suspend fun selectSubtitle(trackId: Long?) = Unit
     suspend fun stop()
     /** Отключиться; [stopPlayback] — остановить показ на ТВ. */
     suspend fun disconnect(stopPlayback: Boolean)

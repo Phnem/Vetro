@@ -1056,6 +1056,11 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                         }
                     }
 
+                    // Системная карточка (шторка, экран блокировки) ведёт тот плеер, что сейчас играет.
+                    LaunchedEffect(videoSession, remoteActive) {
+                        videoSession?.follow(if (remoteActive) remotePlayer else null)
+                    }
+
                     LaunchedEffect(videoSession, episode, switchingTo, posterUri) {
                         val canSwitch = switchingTo == null
                         videoSession?.update(
@@ -1243,6 +1248,11 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                         RemoteStatus.PAUSED -> if (ruRemote) "Пауза" else "Paused"
                                         RemoteStatus.ENDED -> if (ruRemote) "Серия закончилась" else "Finished"
                                         else -> c.service.protocol.label
+                                    },
+                                    subtitleTracks = remotePlayback.subtitleTracks,
+                                    activeSubtitleId = remotePlayback.activeSubtitleId,
+                                    onSelectSubtitle = { id ->
+                                        scope.launch { runSuspendCatching { remote.selectSubtitle(id) } }
                                     },
                                 )
                             },

@@ -67,7 +67,16 @@ import kotlin.math.max
  * Показ на телевизоре глазами поверхности плеера: чем управлять ([player] — телевизор как Media3
  * Player) и что написать вместо кадра.
  */
-data class RemoteSurface(val player: Player, val deviceName: String, val status: String?)
+data class RemoteSurface(
+    val player: Player,
+    val deviceName: String,
+    val status: String?,
+    /** Субтитры, которые приёмник умеет показать (пусто — меню субтитров скрыто). */
+    val subtitleTracks: List<com.example.myapplication.media.remote.RemoteTrack> = emptyList(),
+    val activeSubtitleId: Long? = null,
+    /** null — выключить субтитры на ТВ. */
+    val onSelectSubtitle: (Long?) -> Unit = {},
+)
 
 /** The custom Exo controls applied to a remote, header-aware player. */
 @Composable
@@ -335,8 +344,14 @@ fun StreamPlayerSurface(
                         player.trackLanguage(option.groupIndex, option.trackIndex)?.let(onAudioLanguageChosen)
                     }
                 },
-                subtitleOptions = subtitleOptions,
+                // Пока кадр идёт на ТВ, меню ведёт субтитры ТВ, а не плеера телефона.
+                subtitleOptions = if (remote != null) remoteSubtitleOptions(remote.subtitleTracks, remote.activeSubtitleId, ru) else subtitleOptions,
                 onSelectSubtitle = { option ->
+                    if (remote != null) {
+                        remote.onSelectSubtitle(remoteSubtitleId(option))
+                        subtitlePage = SubtitlePage.ROOT
+                        return@PlayerControlsOverlay
+                    }
                     val action = SubtitleMenuAction.decode(option.action)
                     when {
                         action is SubtitleMenuAction.Open -> subtitlePage = action.page
