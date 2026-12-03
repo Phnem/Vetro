@@ -58,6 +58,11 @@
     public void onProgress(int);
 }
 
+# ONNX Runtime: libonnxruntime4j_jni.so ищет свои Java-классы и методы по именам (TensorInfo, OnnxTensor и др.).
+# Без правила R8 переименовывает их (TensorInfo -> b.k), и первый же OrtSession.run в релизе падает:
+# JNI DETECTED ERROR java_class == null in call to GetMethodID. Так падал перевод субтитров; в debug не видно.
+-keep class ai.onnxruntime.** { *; }
+
 # libtorrent4j (торрент-источники аудиокниг): SWIG/JNI находит классы и методы по именам.
 -keep class org.libtorrent4j.swig.** { *; }
 -keep class org.libtorrent4j.** { *; }
