@@ -15,6 +15,8 @@ struct ProgressBridge {
 
 void on_progress(struct whisper_context *, struct whisper_state *, int progress, void *user) {
     auto *bridge = static_cast<ProgressBridge *>(user);
+    // Метод не нашёлся (например, вырезан R8): прогресс не нужен для результата — не роняем процесс.
+    if (bridge->method == nullptr) return;
     JNIEnv *env = nullptr;
     if (bridge->vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK || env == nullptr) return;
     env->CallVoidMethod(bridge->sink, bridge->method, progress);
@@ -72,7 +74,10 @@ Java_com_example_myapplication_media_subtitles_whisper_WhisperCppEngine_nativeTr
     JavaVM *vm = nullptr;
     env->GetJavaVM(&vm);
     jclass sink_class = env->GetObjectClass(progress_sink);
-    ProgressBridge bridge{vm, progress_sink, env->GetMethodID(sink_class, "onProgress", "(I)V")};
+    jmethodID progress_method = env->GetMethodID(sink_class, "onProgress", "(I)V");
+    // Неудачный GetMethodID оставляет NoSuchMethodError «в ожидании»: следующий JNI-вызов с ним уронит процесс.
+    if (progress_method == nullptr) env->ExceptionClear();
+    ProgressBridge bridge{vm, progress_sink, progress_method};
     params.progress_callback = on_progress;
     params.progress_callback_user_data = &bridge;
 

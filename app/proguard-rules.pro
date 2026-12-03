@@ -51,6 +51,13 @@
     public static int v(...);
 }
 
+# Whisper: C++ зовёт ProgressSink.onProgress(int) по имени (GetMethodID). R8 не видит нативных вызовов, считает
+# метод неиспользуемым и вырезает; mid == null роняет процесс (JNI DETECTED ERROR in CallVoidMethodV) на первой же
+# минуте распознавания. Только в релизе — в debug метод остаётся.
+-keepclassmembers class com.example.myapplication.media.subtitles.whisper.WhisperCppEngine$ProgressSink {
+    public void onProgress(int);
+}
+
 # libtorrent4j (торрент-источники аудиокниг): SWIG/JNI находит классы и методы по именам.
 -keep class org.libtorrent4j.swig.** { *; }
 -keep class org.libtorrent4j.** { *; }
