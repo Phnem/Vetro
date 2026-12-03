@@ -100,7 +100,12 @@ data class WhisperProgress(
     val detectedLanguage: String?,
     /** Распознавание медленнее самого видео — стоит предложить модель полегче. */
     val slowerThanRealTime: Boolean = false,
-)
+    /** Уже распознанные диапазоны видео, [start, end) в мс: по ним плеер понимает, что на текущем месте субтитры ещё готовятся. */
+    val covered: List<List<Long>> = emptyList(),
+) {
+    /** Место [positionMs] уже распознано (реплики там есть, если была речь). */
+    fun covers(positionMs: Long): Boolean = covered.any { positionMs >= it[0] && positionMs < it[1] }
+}
 
 /**
  * Что распознавать. [key] — серия + озвучка (разные озвучки — разная речь) + язык + модель;
@@ -151,6 +156,7 @@ class WhisperSubtitleManager(
             coveredMs = covered,
             durationMs = durationMs,
             detectedLanguage = c.detectedLanguage,
+            covered = c.covered,
         )
     }
 
@@ -169,12 +175,12 @@ class WhisperSubtitleManager(
     private suspend fun run(r: WhisperRequest) {
         var transcript = cache.load(r.key) ?: CachedTranscript(r.recognizer.id, r.language.code)
         fun emit(status: WhisperStatus, slow: Boolean = false) = progress.update {
-            it + (r.key to WhisperProgress(status, transcript.cues, transcript.covered.sumOf { c -> c[1] - c[0] }, r.durationMs, transcript.detectedLanguage, slow))
+            it + (r.key to WhisperProgress(status, transcript.cues, transcript.covered.sumOf { c -> c[1] - c[0] }, r.durationMs, transcript.detectedLanguage, slow, transcript.covered))
         }
         emit(WhisperStatus.RUNNING)
         var slow = false
         try {
-            for (chunk in chunkPlan(r.durationMs, r.fromMs, CHUNK_MS, transcript.covered.map { it[0] until it[1] })) {
+            for (chunk in progressivePlan(r.durationMs, r.fromMs, transcript.covered.map { it[0] until it[1] })) {
                 if (!scope.isActive) break
                 val started = nowMs()
                 val pcm = extract(r, chunk)
@@ -190,14 +196,16 @@ class WhisperSubtitleManager(
                 val english = result.cues
                     .filter { it.text.isNotBlank() && it.text.trim() !in NOISE }
                     .map { it.copy(startMs = it.startMs + chunk.first, endMs = (it.endMs + chunk.first).coerceAtMost(chunk.last + 1)) }
-                val shifted = if (r.translation != null) translateCues(english, r.translation) else english
+                // Английский уже есть: задача Whisper «translate» отдаёт его сама, второй перевод не нужен.
+                val shifted = if (r.translation != null && r.translation !== PhraseTranslator.Identity) translateCues(english, r.translation) else english
                 transcript = transcript.copy(
                     detectedLanguage = transcript.detectedLanguage ?: result.language,
                     covered = mergeRanges(transcript.covered + listOf(listOf(chunk.first, chunk.last + 1))),
                     cues = (transcript.cues.filterNot { it.startMs in chunk } + shifted).sortedBy { it.startMs },
                 )
                 cache.save(r.key, transcript)
-                slow = slow || (nowMs() - started) > (chunk.last + 1 - chunk.first)
+                // Короткие первые куски стоят дороже своей длины (загрузка модели, окно Whisper в 30 с): на скорость по ним не судим.
+                slow = slow || (chunk.last + 1 - chunk.first >= SLOW_CHECK_MIN_MS && (nowMs() - started) > (chunk.last + 1 - chunk.first))
                 emit(WhisperStatus.RUNNING, slow)
             }
             emit(WhisperStatus.DONE, slow)
@@ -212,18 +220,54 @@ class WhisperSubtitleManager(
     companion object {
         const val CHUNK_MS = 60_000L
 
+        /**
+         * Первые куски от места просмотра: короткие, чтобы субтитры появились почти сразу, и растущие до [CHUNK_MS].
+         * Окно Whisper — 30 с, поэтому рост упирается в него: 8, 12, 20, 30, 45, дальше обычные минутные.
+         */
+        val RAMP_MS = longArrayOf(8_000, 12_000, 20_000, 30_000, 45_000)
+
+        private const val SLOW_CHECK_MIN_MS = 30_000L
+
         /** Служебные метки Whisper вместо речи. */
         private val NOISE = setOf("[BLANK_AUDIO]", "[МУЗЫКА]", "[Музыка]", "[Music]", "[MUSIC]", "(music)")
 
         /**
-         * Куски по [chunkMs]: от куска с [fromMs] до конца, затем с начала до него; уже распознанные
-         * пропускаются. Последний кусок короче, если видео кончается раньше.
+         * Куски для распознавания: от [fromMs] к концу — сначала короткие по [ramp], потом по [chunkMs]; затем начало до
+         * [fromMs] обычными кусками. Уже распознанное ([covered]) пропускается, кусок не залезает на него.
          */
-        fun chunkPlan(durationMs: Long, fromMs: Long, chunkMs: Long, covered: List<LongRange>): List<LongRange> {
+        fun progressivePlan(
+            durationMs: Long,
+            fromMs: Long,
+            covered: List<LongRange>,
+            ramp: LongArray = RAMP_MS,
+            chunkMs: Long = CHUNK_MS,
+        ): List<LongRange> {
             if (durationMs <= 0) return emptyList()
-            val all = (0 until durationMs step chunkMs).map { it until minOf(durationMs, it + chunkMs) }
-            val first = all.indexOfFirst { fromMs.coerceIn(0, durationMs - 1) in it }.coerceAtLeast(0)
-            return (all.drop(first) + all.take(first)).filterNot { chunk -> covered.any { chunk.first >= it.first && chunk.last <= it.last } }
+            val start = fromMs.coerceIn(0, durationMs - 1)
+            val done = mergeRanges(covered.map { listOf(it.first, it.last + 1) })
+            // Свободные участки видео [from, to).
+            val free = mutableListOf<LongRange>()
+            var cursor = 0L
+            for (range in done) {
+                if (range[0] > cursor) free += cursor until minOf(range[0], durationMs)
+                cursor = maxOf(cursor, range[1])
+            }
+            if (cursor < durationMs) free += cursor until durationMs
+            val plan = mutableListOf<LongRange>()
+            var step = 0
+            fun slice(from: Long, to: Long, ramped: Boolean) {
+                var pos = from
+                while (pos < to) {
+                    val size = if (ramped && step < ramp.size) ramp[step] else chunkMs
+                    val end = minOf(to, pos + size)
+                    plan += pos until end
+                    pos = end
+                    if (ramped) step++
+                }
+            }
+            for (gap in free) if (gap.last + 1 > start) slice(maxOf(gap.first, start), gap.last + 1, ramped = true)
+            for (gap in free) if (gap.first < start) slice(gap.first, minOf(gap.last + 1, start), ramped = false)
+            return plan
         }
 
         fun mergeRanges(ranges: List<List<Long>>): List<List<Long>> {

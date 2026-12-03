@@ -9,15 +9,55 @@ import org.junit.Test
 class WhisperSubtitlesTest {
 
     @Test
-    fun `plan starts where the viewer is, then wraps to the beginning, skipping done chunks`() {
-        val plan = WhisperSubtitleManager.chunkPlan(durationMs = 250_000, fromMs = 130_000, chunkMs = 60_000, covered = listOf(0L until 60_000L))
-        assertEquals(listOf(120_000L until 180_000L, 180_000L until 240_000L, 240_000L until 250_000L, 60_000L until 120_000L), plan)
+    fun `plan starts at the viewer with short chunks that grow, then wraps to the beginning`() {
+        val ramp = longArrayOf(10_000, 20_000, 30_000)
+        val plan = WhisperSubtitleManager.progressivePlan(durationMs = 250_000, fromMs = 130_000, covered = emptyList(), ramp = ramp)
+        assertEquals(
+            listOf(
+                130_000L until 140_000L, 140_000L until 160_000L, 160_000L until 190_000L,
+                190_000L until 250_000L,
+                0L until 60_000L, 60_000L until 120_000L, 120_000L until 130_000L,
+            ),
+            plan,
+        )
+    }
+
+    @Test
+    fun `plan skips what is done and never overlaps it`() {
+        val plan = WhisperSubtitleManager.progressivePlan(
+            durationMs = 200_000, fromMs = 20_000, covered = listOf(0L until 30_000L, 50_000L until 80_000L),
+            ramp = longArrayOf(10_000, 20_000),
+        )
+        assertEquals(
+            listOf(30_000L until 40_000L, 40_000L until 50_000L, 80_000L until 140_000L, 140_000L until 200_000L),
+            plan,
+        )
+        for (a in plan) for (b in plan) if (a !== b) assertTrue(a.last < b.first || b.last < a.first)
     }
 
     @Test
     fun `everything covered means nothing to do`() {
-        assertTrue(WhisperSubtitleManager.chunkPlan(120_000, 0, 60_000, listOf(0L until 120_000L)).isEmpty())
-        assertTrue(WhisperSubtitleManager.chunkPlan(0, 0, 60_000, emptyList()).isEmpty())
+        assertTrue(WhisperSubtitleManager.progressivePlan(120_000, 0, listOf(0L until 120_000L)).isEmpty())
+        assertTrue(WhisperSubtitleManager.progressivePlan(0, 0, emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `default ramp opens with a short chunk and ends at the usual minute`() {
+        val plan = WhisperSubtitleManager.progressivePlan(durationMs = 600_000, fromMs = 0, covered = emptyList())
+        val sizes = plan.map { it.last + 1 - it.first }
+        assertEquals(8_000L, sizes.first())
+        assertTrue(sizes.zipWithNext().take(4).all { (a, b) -> b >= a })
+        assertEquals(WhisperSubtitleManager.CHUNK_MS, sizes[WhisperSubtitleManager.RAMP_MS.size])
+        assertEquals(600_000L, sizes.sum())
+    }
+
+    @Test
+    fun `progress knows which places are already recognized`() {
+        val progress = WhisperProgress(WhisperStatus.RUNNING, emptyList(), 8_000, 100_000, null, covered = listOf(listOf(70_000L, 78_000L)))
+        assertTrue(progress.covers(70_000))
+        assertTrue(progress.covers(77_999))
+        assertTrue(!progress.covers(78_000))
+        assertTrue(!progress.covers(10_000))
     }
 
     @Test
@@ -74,16 +114,18 @@ class WhisperSubtitlesTest {
         val done = kotlinx.coroutines.withTimeout(5_000) {
             manager.progress(request.key).first { it?.status == WhisperStatus.DONE }!!
         }
-        assertEquals(listOf(2_000L, 62_000L, 122_000L), done.cues.map { it.startMs })
+        // Куски от 70-й секунды: 8, 12, 20, 30, 45 с (до конца), затем начало 0–60 и 60–70.
+        assertEquals(listOf(2_000L, 62_000L, 72_000L, 80_000L, 92_000L, 112_000L, 142_000L), done.cues.map { it.startMs })
         assertEquals(150_000L, done.coveredMs)
-        assertEquals(3, engine.calls)
+        assertEquals(listOf(listOf(0L, 150_000L)), done.covered)
+        assertEquals(7, engine.calls)
         // Язык определён на первом куске — дальше распознаётся с ним.
-        assertEquals(listOf(null, "ru", "ru"), engine.languages)
+        assertEquals(listOf<String?>(null) + List(6) { "ru" }, engine.languages)
         // Повторное открытие: всё из кэша, движок не зовётся.
         assertEquals(WhisperStatus.DONE, manager.cached(request.key, 150_000)?.status)
         manager.start(request)
         kotlinx.coroutines.withTimeout(5_000) { manager.progress(request.key).first { it?.status == WhisperStatus.DONE } }
-        assertEquals(3, engine.calls)
+        assertEquals(7, engine.calls)
         scope.cancel()
     }
 
@@ -101,7 +143,8 @@ class WhisperSubtitlesTest {
     private fun translationRequest(engine: Recognizer, translation: com.example.myapplication.media.subtitles.translation.PhraseTranslator?) =
         WhisperRequest(
             key = "anime:1:to-de", mediaItem = androidx.media3.common.MediaItem.EMPTY,
-            sourceFactory = FakeFactory, durationMs = 60_000, fromMs = 0,
+            // 8 секунд — ровно первый короткий кусок: движок отдаёт реплики один раз.
+            sourceFactory = FakeFactory, durationMs = 8_000, fromMs = 0,
             language = WhisperLanguage.AUTO, recognizer = engine, translation = translation,
         )
 
@@ -130,6 +173,19 @@ class WhisperSubtitlesTest {
         manager.start(request)
         val failed = kotlinx.coroutines.withTimeout(5_000) { manager.progress(request.key).first { it?.status == WhisperStatus.FAILED }!! }
         assertTrue(failed.cues.isEmpty())
+        scope.cancel()
+    }
+
+    @Test
+    fun `english needs no translator, Whisper's own cues stay as they are`() = kotlinx.coroutines.runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("whisper").toFile()
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob())
+        val manager = WhisperSubtitleManager({ _, _ -> FloatArray(1) }, WhisperSubtitleCache(dir), scope, 4)
+        val request = translationRequest(EnglishEngine(), com.example.myapplication.media.subtitles.translation.PhraseTranslator.Identity)
+        manager.start(request)
+        val done = kotlinx.coroutines.withTimeout(5_000) { manager.progress(request.key).first { it?.status == WhisperStatus.DONE }!! }
+        assertEquals(listOf("I told you", "not to come here."), done.cues.map { it.text })
+        assertEquals(listOf(1_000L, 2_100L), done.cues.map { it.startMs })
         scope.cancel()
     }
 

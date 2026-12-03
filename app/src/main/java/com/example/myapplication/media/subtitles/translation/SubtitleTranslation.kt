@@ -14,6 +14,11 @@ import kotlinx.coroutines.withContext
 /** Переводит одну цельную фразу с английского на выбранный язык. Всё считается на устройстве. */
 fun interface PhraseTranslator {
     suspend fun translate(text: String): String
+
+    companion object {
+        /** Целевой язык — английский: его уже дала задача Whisper «translate», переводить нечего. */
+        val Identity = PhraseTranslator { it }
+    }
 }
 
 /**
@@ -44,6 +49,8 @@ class SubtitleTranslationService(
 
     /** Пакет языка скачан и готов — переводчик; иначе null. */
     fun translatorFor(language: String): PhraseTranslator? {
+        // Английский — родной язык задачи Whisper «translate»: пакет не нужен, перевод готов сразу.
+        if (language == ENGLISH) return PhraseTranslator.Identity
         val ref = packs.refOf(language) ?: return null
         val dir = packs.readyDir(ref.pack) ?: return null
         return PhraseTranslator { text -> tidy(language, translate(ref, dir, text)) }
@@ -51,6 +58,7 @@ class SubtitleTranslationService(
 
     /** Версия пакета языка для ключа кэша субтитров: новый пакет — новый перевод. */
     fun versionOf(language: String): String? {
+        if (language == ENGLISH) return "whisper"
         val ref = packs.refOf(language) ?: return null
         return packs.manifest.value?.packs?.get(ref.pack)?.sha256?.take(VERSION_CHARS)
     }
@@ -79,6 +87,9 @@ class SubtitleTranslationService(
     companion object {
         const val IDLE_MS = 60_000L
         private const val VERSION_CHARS = 8
+
+        /** Язык, который Whisper выдаёт сам: без языкового пакета. */
+        const val ENGLISH = "en"
 
         /** Японская модель Opus-MT отдаёт слова через пробел («わたし は あなた が»): между знаками письма пробел лишний. */
         private const val JA = "\\u3040-\\u30FF\\u4E00-\\u9FFF\\u3001\\u3002\\uFF01\\uFF1F"
