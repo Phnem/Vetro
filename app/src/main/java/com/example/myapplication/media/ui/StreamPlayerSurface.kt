@@ -17,6 +17,8 @@ import com.example.myapplication.media.subtitles.whisper.ModelState
 import com.example.myapplication.media.subtitles.whisper.SubtitleCue
 import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
 import com.example.myapplication.media.subtitles.whisper.WhisperModel
+import com.example.myapplication.media.subtitles.whisper.WhisperProgress
+import com.example.myapplication.media.subtitles.whisper.WhisperStatus
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.animation.core.animateFloatAsState
@@ -324,7 +326,7 @@ fun StreamPlayerSurface(
         )
 
         if (whisperUi.showing) {
-            WhisperCueOverlay(cues = whisperCues, position = clock.position, inPip = isInPip)
+            WhisperCueOverlay(cues = whisperCues, progress = whisperUi.progress, position = clock.position, ru = ru, inPip = isInPip)
         } else if (remote == null) {
             PlayerCueOverlay(player = player, viewHolder = playerViewHolder, inPip = isInPip)
         }
@@ -486,14 +488,36 @@ private fun ExoPlayer.disableTextTracks() {
  * Вид — как у субтитров плеера: белый текст на полупрозрачной подложке у нижнего края.
  */
 @Composable
-private fun BoxScope.WhisperCueOverlay(cues: List<SubtitleCue>, position: () -> Long, inPip: Boolean) {
+private fun BoxScope.WhisperCueOverlay(
+    cues: List<SubtitleCue>,
+    progress: WhisperProgress?,
+    position: () -> Long,
+    ru: Boolean,
+    inPip: Boolean,
+) {
     val text by remember(cues) {
         derivedStateOf {
             val p = position()
             cues.lastOrNull { it.startMs <= p && p < it.endMs }?.text?.trim()
         }
     }
-    SubtitleBlock(text ?: return, inPip)
+    // Пока на текущем месте ничего не распознано — плашка «Генерируем…», чтобы было видно, что субтитры включены.
+    val notice by remember(progress) {
+        derivedStateOf {
+            when {
+                progress == null -> null
+                progress.status == WhisperStatus.RUNNING && !progress.covers(position()) -> WhisperNotice.GENERATING
+                progress.status == WhisperStatus.FAILED && !progress.covers(position()) -> WhisperNotice.FAILED
+                else -> null
+            }
+        }
+    }
+    val shown = text
+    if (shown != null) {
+        SubtitleBlock(shown, inPip)
+    } else {
+        notice?.let { WhisperNoticePill(it, ru, inPip) }
+    }
 }
 
 /**

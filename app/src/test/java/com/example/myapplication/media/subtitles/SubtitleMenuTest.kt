@@ -165,6 +165,17 @@ class SubtitleMenuTest {
     }
 
     @Test
+    fun `english is a plain choice without a pack and carries the single selection mark`() {
+        val packs = mapOf("en" to PackStatus.Ready, "de" to PackStatus.Missing)
+        val ui = whisper(ready).copy(packs = packs, showing = true, translateTo = "en")
+        val page = subtitleMenu(SubtitlePage.TRANSLATE, emptyList(), noOs, ui, true)
+        val english = page.single { it.id == "tr:en" }
+        assertNull("у английского нет значка загрузки", english.pack)
+        assertEquals(SubtitleMenuAction.Translate("en"), SubtitleMenuAction.decode(english.action))
+        assertEquals("выбран ровно один язык", listOf("Английский"), page.filter { it.isSelected }.map { it.label })
+    }
+
+    @Test
     fun `language plates show the pack state and only a ready pack starts translation`() {
         val packs = mapOf(
             "es" to PackStatus.Ready,

@@ -15,6 +15,14 @@ data class PlaybackChoice(
     val audioLanguage: String? = null,
     val subtitleLanguage: String? = null,
     val subtitlesOff: Boolean? = null,
+    /**
+     * Субтитры, сгенерированные на устройстве: [WHISPER_ORIGINAL] — на языке речи, [WHISPER_TRANSLATE_PREFIX] + код —
+     * перевод, [WHISPER_OFF] — пользователь их выключил. null — Whisper не выбирался. Только у самого тайтла:
+     * «как обычно у таких» для сгенерированных субтитров не бывает.
+     */
+    val whisperMode: String? = null,
+    /** Язык речи для Whisper ([com.example.myapplication.media.subtitles.whisper.WhisperLanguage].name). */
+    val whisperSpeech: String? = null,
 ) {
     /** Поля этого выбора, а где их нет — из [fallback]. */
     fun orElse(fallback: PlaybackChoice?): PlaybackChoice = if (fallback == null) this else PlaybackChoice(
@@ -22,7 +30,25 @@ data class PlaybackChoice(
         audioLanguage = audioLanguage ?: fallback.audioLanguage,
         subtitleLanguage = subtitleLanguage ?: fallback.subtitleLanguage,
         subtitlesOff = subtitlesOff ?: fallback.subtitlesOff,
+        whisperMode = whisperMode,
+        whisperSpeech = whisperSpeech,
     )
+
+    /** Код языка перевода из [whisperMode]; null — оригинал, выключено или не выбиралось. */
+    val whisperTranslateTo: String?
+        get() = whisperMode?.takeIf { it.startsWith(WHISPER_TRANSLATE_PREFIX) }?.removePrefix(WHISPER_TRANSLATE_PREFIX)
+
+    /** Сгенерированные субтитры стоит включить сами на следующей серии. */
+    val whisperWanted: Boolean
+        get() = whisperMode == WHISPER_ORIGINAL || whisperTranslateTo != null
+
+    companion object {
+        const val WHISPER_ORIGINAL = "original"
+        const val WHISPER_OFF = "off"
+        const val WHISPER_TRANSLATE_PREFIX = "to:"
+
+        fun whisperTranslate(code: String) = WHISPER_TRANSLATE_PREFIX + code
+    }
 }
 
 /**
@@ -58,8 +84,24 @@ class ContentPlaybackPreferences(context: Context) {
     /** [language] null и [off] true — субтитры выключены; язык — включены на этом языке. */
     suspend fun rememberSubtitles(animeId: String, contentType: String, language: String?, off: Boolean) =
         update(animeId, contentType) {
-            if (off) it.copy(subtitlesOff = true) else it.copy(subtitlesOff = false, subtitleLanguage = language ?: it.subtitleLanguage)
+            // Дорожка выбрана вручную — сгенерированные субтитры тайтла больше не включаются сами (иначе два слоя сразу).
+            val whisper = if (!off && it.whisperMode != null) PlaybackChoice.WHISPER_OFF else it.whisperMode
+            if (off) it.copy(subtitlesOff = true) else it.copy(subtitlesOff = false, subtitleLanguage = language ?: it.subtitleLanguage, whisperMode = whisper)
         }
+
+    /**
+     * Сгенерированные субтитры тайтла: [mode] — одно из [PlaybackChoice.WHISPER_ORIGINAL], [PlaybackChoice.WHISPER_OFF]
+     * или [PlaybackChoice.whisperTranslate]; [speech] — язык речи. Пишется только в сам тайтл: на другие тайтлы того же
+     * типа выбор не переносится. Следующая серия включает те же субтитры сама.
+     */
+    suspend fun rememberWhisper(animeId: String, mode: String, speech: String? = null) {
+        store.ensureLoaded()
+        store.update { map ->
+            val title = titleKey(animeId)
+            val own = map[title] ?: PlaybackChoice()
+            map + (title to own.copy(whisperMode = mode, whisperSpeech = speech ?: own.whisperSpeech))
+        }
+    }
 
     private suspend fun update(animeId: String, contentType: String, change: (PlaybackChoice) -> PlaybackChoice) {
         store.ensureLoaded()

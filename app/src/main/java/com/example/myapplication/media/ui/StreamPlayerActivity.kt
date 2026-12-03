@@ -29,6 +29,9 @@ import com.example.myapplication.media.subtitles.whisper.SpeechRouter
 import com.example.myapplication.media.subtitles.whisper.WhisperDeviceProfile
 import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
 import com.example.myapplication.media.subtitles.whisper.WhisperModel
+import com.example.myapplication.media.prefs.PlaybackChoice
+import com.example.myapplication.media.subtitles.PackStatus
+import com.example.myapplication.media.subtitles.whisper.WhisperStatus
 import com.example.myapplication.media.subtitles.translation.SubtitleTranslationService
 import com.example.myapplication.media.subtitles.translation.TranslationPackStore
 import com.example.myapplication.media.subtitles.translation.packStatuses
@@ -344,7 +347,10 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     val packManifest by translationPacks.manifest.collectAsState()
                     val packStates by translationPacks.states.collectAsState()
                     LaunchedEffect(Unit) { translationPacks.refreshManifest() }
-                    val translationPackStatus = remember(packManifest, packStates) { packStatuses(packManifest, packStates) }
+                    // Английский — родной язык задачи Whisper «translate»: готов без пакета, всегда.
+                    val translationPackStatus = remember(packManifest, packStates) {
+                        packStatuses(packManifest, packStates) + (SubtitleTranslationService.ENGLISH to PackStatus.Ready)
+                    }
                     var chosenModel by remember { mutableStateOf<WhisperModel?>(null) }
                     val whisperModel = chosenModel
                         ?: whisperModels.anyReady(recommendedModel)?.first
@@ -591,9 +597,9 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     }
                     // Ключ кэша Whisper: серия + озвучка (разные озвучки — разная речь) + язык + модель.
                     // Перевод — отдельная запись кэша: язык и версия пакета в ключе, чтобы оригинал и перевод не смешались.
-                    fun whisperKeyFor(translateTo: String?): String =
+                    fun whisperKeyFor(translateTo: String?, speech: WhisperLanguage = whisperLanguage): String =
                         "whisper|$animeId|s$season|e$episode|" +
-                            "${current.sourceName ?: current.url.substringBefore('?')}|${whisperLanguage.name}|$whisperRoute" +
+                            "${current.sourceName ?: current.url.substringBefore('?')}|${speech.name}|$whisperRoute" +
                             (translateTo?.let { "|to-$it-${subtitleTranslation.versionOf(it)}" } ?: "")
                     val whisperKey = whisperKeyFor(whisperTranslateTo)
                     val cachedWhisper = remember(whisperKey, playerDurationMs) {
@@ -601,6 +607,63 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     }
                     val liveWhisper by remember(whisperKey) { whisperSubtitles.progress(whisperKey) }.collectAsState(initial = null)
                     val whisperProgress = liveWhisper ?: cachedWhisper
+
+                    /**
+                     * Запускает генерацию субтитров ([translateTo] — перевод на этот язык, null — оригинал) и показывает их.
+                     * Единый выбор: прежний вид (оригинал или другой язык) перестаёт догенерироваться. Выбор тайтла
+                     * запоминается — следующая серия включит те же субтитры сама. false — запуск невозможен
+                     * (нет пакета языка или распознавателя).
+                     */
+                    fun startRecognition(translateTo: String? = null, speech: WhisperLanguage = whisperLanguage): Boolean {
+                        // Перевод — только на устройстве: облачный распознаватель задачи translate не знает.
+                        val translator = translateTo?.let { subtitleTranslation.translatorFor(it) ?: return false }
+                        val recognizer = (if (translateTo != null) speechRouter.onDevice(whisperModel) else speechRouter.onDevice(whisperModel) ?: speechRouter.cloud())
+                            ?: return false
+                        val newKey = whisperKeyFor(translateTo, speech)
+                        if (newKey != whisperKey) whisperSubtitles.stop(whisperKey)
+                        whisperSubtitles.start(
+                            WhisperRequest(
+                                key = newKey,
+                                mediaItem = StreamingPlaybackSessionFactory.buildMediaItem(current),
+                                sourceFactory = StreamingPlaybackSessionFactory.mediaSourceFactory(
+                                    this@StreamPlayerActivity, okHttpClient, current,
+                                ),
+                                durationMs = playerDurationMs,
+                                fromMs = player.currentPosition.coerceAtLeast(0L),
+                                language = speech,
+                                recognizer = recognizer,
+                                translation = translator,
+                            ),
+                        )
+                        whisperLanguage = speech
+                        whisperTranslateTo = translateTo
+                        whisperShowing = true
+                        val mode = translateTo?.let(PlaybackChoice::whisperTranslate) ?: PlaybackChoice.WHISPER_ORIGINAL
+                        scope.launch { runSuspendCatching { playbackPrefs.rememberWhisper(animeId, mode, speech.name) } }
+                        return true
+                    }
+
+                    // Серия того же тайтла: сгенерированные субтитры, которые пользователь смотрел раньше, включаются сами —
+                    // с тем же языком речи и тем же переводом. Только если всё уже на телефоне: ничего не качаем без спроса.
+                    val whisperDeviceReady = speechRouter.onDeviceAvailable && modelStates[whisperModel] is ModelState.Ready
+                    var whisperAutoTried by remember(season, episode) { mutableStateOf(false) }
+                    LaunchedEffect(animeId, season, episode, whisperKey, playerDurationMs > 0, whisperDeviceReady) {
+                        if (playerDurationMs <= 0 || !whisperDeviceReady) return@LaunchedEffect
+                        if (whisperShowing) {
+                            // Субтитры на экране, а для этой озвучки серии ещё ничего не запущено: продолжаем тот же вид.
+                            if (liveWhisper == null && cachedWhisper?.status != WhisperStatus.DONE) startRecognition(whisperTranslateTo)
+                            return@LaunchedEffect
+                        }
+                        if (whisperAutoTried) return@LaunchedEffect
+                        whisperAutoTried = true
+                        val choice = runSuspendCatching { playbackPrefs.choiceFor(animeId, contentType) }.getOrNull()
+                            ?: return@LaunchedEffect
+                        if (!choice.whisperWanted) return@LaunchedEffect
+                        // Плеер уже встал на место просмотра (возобновление с позиции), и только потом берём «ближайшие» куски.
+                        delay(700)
+                        val speech = choice.whisperSpeech?.let { runCatching { WhisperLanguage.valueOf(it) }.getOrNull() } ?: whisperLanguage
+                        startRecognition(choice.whisperTranslateTo, speech)
+                    }
                     val recoveryPolicy = remember { StreamRecoveryPolicy() }
                     val bufferingWatchdog = remember(player, current.url) {
                         ContinuousBufferingWatchdog(WATCHDOG_BUFFERING_MS)
@@ -1187,55 +1250,35 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 packs = translationPackStatus,
                             ),
                             whisperCues = whisperProgress?.cues.orEmpty(),
-                            onHideWhisper = { whisperShowing = false },
-                            onSubtitleMenuAction = { action ->
-                                fun startRecognition(translateTo: String? = null) {
-                                    // Перевод — только на устройстве: облачный распознаватель задачи translate не знает.
-                                    val translator = translateTo?.let { subtitleTranslation.translatorFor(it) ?: return }
-                                    val recognizer = if (translateTo != null) speechRouter.onDevice(whisperModel) else speechRouter.onDevice(whisperModel) ?: speechRouter.cloud()
-                                    recognizer?.let {
-                                        whisperSubtitles.start(
-                                            WhisperRequest(
-                                                key = whisperKeyFor(translateTo),
-                                                mediaItem = StreamingPlaybackSessionFactory.buildMediaItem(current),
-                                                sourceFactory = StreamingPlaybackSessionFactory.mediaSourceFactory(
-                                                    this@StreamPlayerActivity, okHttpClient, current,
-                                                ),
-                                                durationMs = playerDurationMs,
-                                                fromMs = player.currentPosition.coerceAtLeast(0L),
-                                                language = whisperLanguage,
-                                                recognizer = it,
-                                                translation = translator,
-                                            ),
-                                        )
-                                        whisperShowing = true
-                                    }
+                            onHideWhisper = {
+                                // Выключили сгенерированные субтитры (или выбрали другие): следующая серия сама их не включит.
+                                if (whisperShowing) {
+                                    scope.launch { runSuspendCatching { playbackPrefs.rememberWhisper(animeId, PlaybackChoice.WHISPER_OFF) } }
                                 }
+                                whisperShowing = false
+                            },
+                            onSubtitleMenuAction = { action ->
                                 when (action) {
                                     is SubtitleMenuAction.DownloadModel -> {
                                         chosenModel = action.model
                                         whisperModels.download(action.model)
                                     }
                                     SubtitleMenuAction.CancelDownload -> whisperModels.cancel(whisperModel)
-                                    SubtitleMenuAction.Generate -> {
-                                        whisperTranslateTo = null
-                                        startRecognition()
-                                    }
+                                    SubtitleMenuAction.Generate -> startRecognition()
                                     // VETRO-TAIL[subtitle-translation]: Whisper (задача translate) → английский → Marian
-                                    // из пакета языка action.code → реплики на языке пользователя. Пакет не скачан —
-                                    // ничего не запускается (меню даёт перевод только для готовых пакетов).
-                                    is SubtitleMenuAction.Translate -> {
-                                        whisperTranslateTo = action.code
-                                        startRecognition(action.code)
-                                    }
+                                    // из пакета языка action.code → реплики на языке пользователя. Английский идёт без пакета.
+                                    // Пакет не скачан — ничего не запускается (меню даёт перевод только для готовых пакетов).
+                                    is SubtitleMenuAction.Translate -> startRecognition(action.code)
                                     is SubtitleMenuAction.DownloadPack ->
                                         translationPacks.refOf(action.code)?.let { translationPacks.download(it.pack) }
                                     is SubtitleMenuAction.CancelPack ->
                                         translationPacks.refOf(action.code)?.let { translationPacks.cancel(it.pack) }
                                     SubtitleMenuAction.Stop -> whisperSubtitles.stop(whisperKey)
                                     SubtitleMenuAction.Show -> {
+                                        if (whisperTranslateTo != null) whisperSubtitles.stop(whisperKey)
                                         whisperTranslateTo = null
                                         whisperShowing = true
+                                        scope.launch { runSuspendCatching { playbackPrefs.rememberWhisper(animeId, PlaybackChoice.WHISPER_ORIGINAL, whisperLanguage.name) } }
                                     }
                                     SubtitleMenuAction.CycleLanguage -> {
                                         whisperLanguage = WhisperLanguage.entries[(whisperLanguage.ordinal + 1) % WhisperLanguage.entries.size]

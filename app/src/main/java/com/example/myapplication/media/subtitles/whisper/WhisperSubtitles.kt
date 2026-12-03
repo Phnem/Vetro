@@ -169,7 +169,8 @@ class WhisperSubtitleManager(
     @Synchronized
     fun stop(key: String) {
         jobs.remove(key)?.cancel()
-        progress.update { all -> all[key]?.let { all + (key to it.copy(status = WhisperStatus.STOPPED)) } ?: all }
+        // Законченное (DONE, FAILED) остановкой не становится: меню по статусу решает, показывать или запускать.
+        progress.update { all -> all[key]?.takeIf { it.status == WhisperStatus.RUNNING }?.let { all + (key to it.copy(status = WhisperStatus.STOPPED)) } ?: all }
     }
 
     private suspend fun run(r: WhisperRequest) {

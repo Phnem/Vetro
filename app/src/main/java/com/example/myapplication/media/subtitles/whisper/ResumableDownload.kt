@@ -18,7 +18,8 @@ import okhttp3.Request
 internal object ResumableDownload {
     enum class Outcome { DONE, NO_SPACE, NETWORK }
 
-    private const val REPORT_STEP = 2L * 1024 * 1024
+    /** Не чаще пяти обновлений прогресса в секунду: кольцо в меню плавно дотягивается до каждого. */
+    private const val REPORT_INTERVAL_NS = 200_000_000L
 
     /** Запас свободного места поверх самого файла: система не должна остаться без места. */
     const val SPACE_MARGIN = 200L * 1024 * 1024
@@ -54,19 +55,23 @@ internal object ResumableDownload {
                 out.seek(out.length())
                 var written = out.length()
                 val buffer = ByteArray(256 * 1024)
-                var lastReport = 0L
+                var lastReportAt = System.nanoTime()
                 body.byteStream().use { input ->
                     while (currentCoroutineContext().isActive) {
                         val n = input.read(buffer)
                         if (n < 0) break
                         out.write(buffer, 0, n)
                         written += n
-                        if (written - lastReport > REPORT_STEP) {
-                            lastReport = written
+                        // По времени, а не по объёму: на быстрой сети шаг в 2 МБ давал десятки обновлений в секунду (каждое
+                        // пересобирало меню языков и дёргало кольцо), на медленной — молчание по две секунды.
+                        val now = System.nanoTime()
+                        if (now - lastReportAt >= REPORT_INTERVAL_NS) {
+                            lastReportAt = now
                             onProgress(written)
                         }
                     }
                 }
+                onProgress(written)
             }
         }
         currentCoroutineContext().ensureActive()

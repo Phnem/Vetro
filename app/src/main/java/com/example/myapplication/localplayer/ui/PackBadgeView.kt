@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.MotionTokens
 
+/** Чуть дольше интервала между обновлениями прогресса (200 мс): новая цель подхватывается на ходу, без остановок. */
+private const val PROGRESS_GLIDE_MS = 260
+
 /**
  * Значок языкового пакета на плашке языка. Пока пакет не скачан — кольцо со стрелкой вниз; при старте загрузки
  * стрелка сжимается в квадрат «стоп», а по кольцу бежит оранжевая дуга с настоящей долей скачанного.
@@ -32,7 +35,11 @@ import com.example.myapplication.ui.shared.theme.MotionTokens
 internal fun PackBadgeView(badge: PackBadge, modifier: Modifier = Modifier) {
     val loading = badge.kind == PackBadgeKind.LOADING
     val morph by animateFloatAsState(if (loading) 1f else 0f, MotionTokens.springSnappy(), label = "pack-morph")
-    val progress by animateFloatAsState(badge.progress.coerceIn(0f, 1f), MotionTokens.springSurface(), label = "pack-progress")
+    // Прогресс приходит пять раз в секунду: линейно доезжаем до каждого значения за чуть больший срок, чем интервал между
+    // ними, — дуга растёт непрерывно, а не рывками. Пружина на каждое обновление перезапускалась и давала «30 кадров».
+    val progress by animateFloatAsState(
+        badge.progress.coerceIn(0f, 1f), tween(PROGRESS_GLIDE_MS, easing = LinearEasing), label = "pack-progress",
+    )
     val spin by rememberInfiniteTransition(label = "pack-spin").animateFloat(
         initialValue = 0f,
         targetValue = 360f,

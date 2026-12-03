@@ -3,6 +3,8 @@ package com.example.myapplication.localplayer.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,11 +32,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -186,10 +196,37 @@ private fun SubtitleRow(
             }
         } else if (option.isSelected) {
             Spacer(Modifier.width(10.dp))
-            Box(Modifier.size(8.dp).clip(CircleShape).background(BrandOrangeBright))
+            SelectionCheck()
         } else if (isSection) {
             Spacer(Modifier.width(10.dp))
             Text("›", color = Color.White.copy(alpha = 0.5f), fontFamily = SnProFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        }
+    }
+}
+
+/**
+ * Галочка выбранной строки: оранжевая, прорисовывается при появлении. Выбранной бывает ровно одна строка уровня
+ * (единый выбор), поэтому галочка на языке перевода заменяет прежнюю, а не копится рядом с ней.
+ */
+@Composable
+private fun SelectionCheck() {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val draw by animateFloatAsState(if (shown) 1f else 0f, MotionTokens.springSnappy(), label = "selection-check")
+    Canvas(Modifier.size(20.dp)) {
+        val a = Offset(size.width * 0.20f, size.height * 0.54f)
+        val b = Offset(size.width * 0.42f, size.height * 0.74f)
+        val c = Offset(size.width * 0.80f, size.height * 0.30f)
+        val stroke = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val color = BrandOrangeBright
+        // Короткое плечо рисуется на первой половине прогресса, длинное — на второй.
+        val p = draw.coerceIn(0f, 1f)
+        val first = (p * 2f).coerceIn(0f, 1f)
+        val second = (p * 2f - 1f).coerceIn(0f, 1f)
+        val mid = Offset(a.x + (b.x - a.x) * first, a.y + (b.y - a.y) * first)
+        drawLine(color, a, mid, stroke.width, StrokeCap.Round)
+        if (second > 0f) {
+            drawLine(color, b, Offset(b.x + (c.x - b.x) * second, b.y + (c.y - b.y) * second), stroke.width, StrokeCap.Round)
         }
     }
 }
