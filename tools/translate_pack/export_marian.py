@@ -49,7 +49,12 @@ class Decoder(torch.nn.Module):
 
 
 def pieces(proc):
-    return [[proc.id_to_piece(i), proc.get_score(i)] for i in range(proc.get_piece_size())]
+    """Обычные куски SentencePiece с оценками; служебные (<unk>, <s>, </s>) в разбиение не входят."""
+    return [
+        [proc.id_to_piece(i), proc.get_score(i)]
+        for i in range(proc.get_piece_size())
+        if not (proc.is_control(i) or proc.is_unknown(i) or proc.is_byte(i))
+    ]
 
 
 def main():
