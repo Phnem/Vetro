@@ -28,6 +28,8 @@ data class SettingsUiState(
     val devExperimentalGrid: Boolean = true,
     /** Старая заставка («переливание») вместо новой анимации логотипа, см. `DevPreferencesKeys.LEGACY_SPLASH`. */
     val devLegacySplash: Boolean = false,
+    /** Альфа-канал обновлений, см. `DevPreferencesKeys.ALPHA_UPDATES`. */
+    val devAlphaUpdates: Boolean = false,
     val isExportingLogs: Boolean = false,
     val isExportingPdf: Boolean = false,
     val isImportingDb: Boolean = false,

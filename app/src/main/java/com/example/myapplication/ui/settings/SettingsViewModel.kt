@@ -97,6 +97,7 @@ private fun mergeSettingsUi(
         devFullBleedCards = prefs[DevPreferencesKeys.FULL_BLEED_CARDS] ?: true,
         devExperimentalGrid = prefs[DevPreferencesKeys.EXPERIMENTAL_GRID] ?: true,
         devLegacySplash = prefs[DevPreferencesKeys.LEGACY_SPLASH] ?: false,
+        devAlphaUpdates = prefs[DevPreferencesKeys.ALPHA_UPDATES] ?: false,
         isExportingLogs = t.isExportingLogs,
         isExportingPdf = t.isExportingPdf,
         isImportingDb = t.isImportingDb,
@@ -270,6 +271,12 @@ class SettingsViewModel(
     fun setDevExperimentalGrid(enabled: Boolean) {
         viewModelScope.launch {
             settingsDataStore.edit { it[DevPreferencesKeys.EXPERIMENTAL_GRID] = enabled }
+        }
+    }
+
+    fun setDevAlphaUpdates(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsDataStore.edit { it[DevPreferencesKeys.ALPHA_UPDATES] = enabled }
         }
     }
 

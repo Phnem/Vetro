@@ -792,6 +792,7 @@ fun SettingsScreen(
                                 onFullBleedCardsToggle = { performHaptic(view, Haptic.Light); viewModel.setDevFullBleedCards(it) },
                                 onExperimentalGridToggle = { performHaptic(view, Haptic.Light); viewModel.setDevExperimentalGrid(it) },
                                 onLegacySplashToggle = { performHaptic(view, Haptic.Light); viewModel.setDevLegacySplash(it) },
+                                onAlphaUpdatesToggle = { performHaptic(view, Haptic.Light); viewModel.setDevAlphaUpdates(it) },
                                 onExportLogs = { performHaptic(view, Haptic.Light); viewModel.exportLogs(context) },
                                 onExportPdf = { performHaptic(view, Haptic.Light); viewModel.exportCollectionPdf(context) },
                                 onImportDb = { performHaptic(view, Haptic.Light); importDbPicker.launch("*/*") },
@@ -1073,6 +1074,7 @@ private fun DeveloperGroups(
     onFullBleedCardsToggle: (Boolean) -> Unit,
     onExperimentalGridToggle: (Boolean) -> Unit,
     onLegacySplashToggle: (Boolean) -> Unit,
+    onAlphaUpdatesToggle: (Boolean) -> Unit,
     onExportLogs: () -> Unit,
     onExportPdf: () -> Unit,
     onImportDb: () -> Unit,
@@ -1167,6 +1169,27 @@ private fun DeveloperGroups(
                             IosSwitch(
                                 checked = uiState.devLegacySplash,
                                 onCheckedChange = onLegacySplashToggle,
+                            )
+                        },
+                    )
+                },
+                {
+                    val ru = strings.languageName == "RU"
+                    IosRow(
+                        title = if (ru) "Альфа-канал обновлений" else "Alpha update channel",
+                        subtitle = if (ru) {
+                            "Альфа-сборки приходят обновлениями, как обычные версии"
+                        } else {
+                            "Alpha builds arrive as updates, like regular versions"
+                        },
+                        isDark = isDark,
+                        icon = Icons.Filled.Code,
+                        iconBackground = devIcon,
+                        help = SettingHelpBinding(SettingHelpIds.DEV_ALPHA_UPDATES, checked = uiState.devAlphaUpdates, onToggle = onAlphaUpdatesToggle),
+                        trailing = {
+                            IosSwitch(
+                                checked = uiState.devAlphaUpdates,
+                                onCheckedChange = onAlphaUpdatesToggle,
                             )
                         },
                     )

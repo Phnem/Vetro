@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.example.myapplication.data.local.AppLanguagePrefs
+import com.example.myapplication.data.local.DevPreferencesKeys
 import com.example.myapplication.data.models.AppUpdatePersistedKind
 import com.example.myapplication.data.models.AppUpdateSnapshot
 import com.example.myapplication.data.repository.AppUpdateRepository
@@ -23,7 +24,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -89,7 +92,20 @@ class AppUpdateManager(
     private var backgroundRefresh: Job? = null
 
     init {
-        if (policy.isAuto) scope.launch { applySnapshot(repository.appUpdateSnapshot.first()) }
+        if (policy.isAuto) {
+            scope.launch { applySnapshot(repository.appUpdateSnapshot.first()) }
+            // Переключили альфа-канал в настройках разработчика: сразу перепроверяем, не ждём срока.
+            scope.launch {
+                settingsDataStore.data
+                    .map { it[DevPreferencesKeys.ALPHA_UPDATES] == true }
+                    .distinctUntilChanged()
+                    .drop(1)
+                    .collect {
+                        check(force = false)
+                        autoDownloadIfAllowed()
+                    }
+            }
+        }
     }
 
     // ---- проверка ----
@@ -282,14 +298,15 @@ class AppUpdateManager(
 
     // ---- вспомогательное ----
 
-    private fun applySnapshot(snap: AppUpdateSnapshot) {
+    private suspend fun applySnapshot(snap: AppUpdateSnapshot) {
         val current = _state.value
         if (current is UpdateState.Downloading || current is UpdateState.Installing) return
+        val allowAlpha = settingsDataStore.data.first()[DevPreferencesKeys.ALPHA_UPDATES] == true
         _state.value = when (snap.persistedKind) {
             AppUpdatePersistedKind.UPDATE_AVAILABLE -> {
                 val release = snap.toRelease()
                 // Снимок мог быть сделан до обновления самого приложения: тогда «новое» - это уже мы.
-                if (release == null || !AppReleaseVersionComparer.isRemoteSemanticallyNewer(localVersion, release.tag)) {
+                if (release == null || !AppReleaseVersionComparer.isRemoteSemanticallyNewer(localVersion, release.tag, allowAlpha)) {
                     downloader.cleanExcept(null)
                     UpdateState.UpToDate(snap.lastSuccessfulCheckEpochMs)
                 } else {

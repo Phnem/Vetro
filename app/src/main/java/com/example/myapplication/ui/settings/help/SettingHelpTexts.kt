@@ -24,6 +24,7 @@ object SettingHelpIds {
     const val DEV_FULL_COVER = "dev_full_cover"
     const val DEV_EXPERIMENTAL_GRID = "dev_experimental_grid"
     const val DEV_LEGACY_SPLASH = "dev_legacy_splash"
+    const val DEV_ALPHA_UPDATES = "dev_alpha_updates"
     const val DEV_FPS = "dev_fps"
     const val DEV_EXPORT_LOGS = "dev_export_logs"
     const val DEV_EXPORT_PDF = "dev_export_pdf"
@@ -439,6 +440,26 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
             lead = "Shows the earlier wave instead of the logo animation.",
             points = listOf(
                 HelpPoint("When it applies", "On the next launch of the app."),
+            ),
+        )
+    }
+
+    SettingHelpIds.DEV_ALPHA_UPDATES -> if (ru) {
+        SettingHelpText(
+            title = "Альфа-канал обновлений",
+            lead = "Сборки с пометкой Alpha приходят обновлениями так же, как обычные версии.",
+            points = listOf(
+                HelpPoint("Зачем", "Чтобы раньше других проверять новое. Альфа может быть нестабильной."),
+                HelpPoint("Если выключить", "Альфы снова игнорируются; обновление приходит только с обычными версиями."),
+            ),
+        )
+    } else {
+        SettingHelpText(
+            title = "Alpha update channel",
+            lead = "Builds tagged Alpha arrive as updates, just like regular versions.",
+            points = listOf(
+                HelpPoint("Why", "To try new things before everyone else. An alpha may be unstable."),
+                HelpPoint("If you turn it off", "Alphas are ignored again; updates come only with regular versions."),
             ),
         )
     }

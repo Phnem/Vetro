@@ -43,6 +43,12 @@ object DevPreferencesKeys {
      */
     val SPLASH_SEEN_VERSION = intPreferencesKey("splash_seen_version_code")
 
+    /**
+     * Альфа-канал обновлений: теги `-Alpha` приходят апдейтами как остальные версии. Отсутствие ключа = ВЫКЛ
+     * (альфы игнорируются, см. `AppReleaseVersionComparer`).
+     */
+    val ALPHA_UPDATES = booleanPreferencesKey("dev_alpha_updates")
+
     /** Ключи удалённых настроек — стираются из файла настроек при старте. */
     val RETIRED_UI_FLAGS = listOf(
         booleanPreferencesKey("dev_collection_labs"),

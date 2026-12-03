@@ -2,6 +2,7 @@ package com.example.myapplication.data.repository
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -27,6 +28,9 @@ private val KEY_CHANGELOG_MD = stringPreferencesKey("app_update_changelog_markdo
 private val KEY_LAST_CHECK_MS = longPreferencesKey("app_update_last_success_check_ms")
 private val KEY_STARTUP_DISMISSED_TAG = stringPreferencesKey("app_update_startup_sheet_dismissed_tag")
 
+/** С каким значением альфа-канала сделана прошлая проверка: при смене канала кэш проверки по времени не действует. */
+private val KEY_CHECKED_ALPHA = booleanPreferencesKey("app_update_checked_alpha")
+
 private const val AUTO_CHECK_THROTTLE_MS = 4L * 60L * 60L * 1000L
 
 class AppUpdateRepository(
@@ -51,7 +55,10 @@ class AppUpdateRepository(
         val now = System.currentTimeMillis()
         val prefs = settingsDataStore.data.first()
         val last = prefs[KEY_LAST_CHECK_MS] ?: 0L
-        if (!force && last > 0L && (now - last) < maxAgeMs) {
+        val allowAlpha = prefs[DevPreferencesKeys.ALPHA_UPDATES] ?: false
+        // Канал сменили после прошлой проверки: её итог посчитан по другим правилам, кэш по времени не годится.
+        val channelChanged = (prefs[KEY_CHECKED_ALPHA] ?: false) != allowAlpha
+        if (!force && !channelChanged && last > 0L && (now - last) < maxAgeMs) {
             return@withContext true
         }
 
@@ -64,9 +71,10 @@ class AppUpdateRepository(
         ).fold(
             onSuccess = { release ->
                 settingsDataStore.edit { ed ->
+                    ed[KEY_CHECKED_ALPHA] = allowAlpha
                     if (release != null) {
                         val newer =
-                            AppReleaseVersionComparer.isRemoteSemanticallyNewer(localVer, release.tagName)
+                            AppReleaseVersionComparer.isRemoteSemanticallyNewer(localVer, release.tagName, allowAlpha)
                         ed[KEY_KIND] = if (newer) {
                             AppUpdatePersistedKind.UPDATE_AVAILABLE.name
                         } else {

@@ -56,6 +56,14 @@ class AppReleaseVersionComparerTest {
     }
 
     @Test
+    fun alpha_remote_counts_as_newer_when_alpha_channel_is_on() {
+        assertTrue(AppReleaseVersionComparer.isRemoteSemanticallyNewer("v3.3.8-Beta", "v3.3.9-Alpha", allowAlpha = true))
+        assertTrue(AppReleaseVersionComparer.isRemoteSemanticallyNewer("v3.3.8-Beta", "v4.0.0-alpha.2", allowAlpha = true))
+        assertFalse(AppReleaseVersionComparer.isRemoteSemanticallyNewer("v3.3.9-Beta", "v3.3.9-Alpha", allowAlpha = true))
+        assertFalse(AppReleaseVersionComparer.isRemoteSemanticallyNewer("v3.4.0-Beta", "v3.3.9-Alpha", allowAlpha = true))
+    }
+
+    @Test
     fun uppercase_v_prefix_parses_like_lowercase() {
         assertFalse(AppReleaseVersionComparer.isRemoteSemanticallyNewer("V3.3.4-Beta", "v3.3.4-Beta"))
         assertFalse(AppReleaseVersionComparer.isRemoteSemanticallyNewer("V3.3.4-Beta", "v3.3.3-Alpha"))

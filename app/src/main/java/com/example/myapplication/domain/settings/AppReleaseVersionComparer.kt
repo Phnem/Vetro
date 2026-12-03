@@ -8,10 +8,11 @@ package com.example.myapplication.domain.settings
  */
 object AppReleaseVersionComparer {
 
-    fun isRemoteSemanticallyNewer(localRaw: String, remoteRaw: String): Boolean = runCatching {
+    /** [allowAlpha] — включён альфа-канал (dev-переключатель): тег с Alpha тогда сравнивается по числам, как все. */
+    fun isRemoteSemanticallyNewer(localRaw: String, remoteRaw: String, allowAlpha: Boolean = false): Boolean = runCatching {
         val local = ParsedVersion.parse(localRaw) ?: return@runCatching false
         val remote = ParsedVersion.parse(remoteRaw) ?: return@runCatching false
-        if (remote.isAlpha) return@runCatching false
+        if (remote.isAlpha && !allowAlpha) return@runCatching false
         compare(remote.core, local.core) > 0
     }.getOrElse { false }
 
