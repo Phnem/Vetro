@@ -37,8 +37,11 @@
 ## Этапы
 
 1. [готово] `SentenceMerger` + тесты.
-2. Манифест моделей и загрузчик пакетов (общий с `WhisperModelStore`: докачка, SHA-256, состояние).
-3. Плашки языков: иконка загрузки → круг прогресса (настоящий процент, загрузка наша).
-4. Сборка пакетов: инвентарь Opus-MT en→xx, конвертация, int8, замер качества и скорости на Xiaomi 13.
-5. Рантайм: токенайзер + декодер на ORT, подключение к хвосту, кэш.
-6. R2: бакет, Worker, выгрузка Whisper Q4 и пакетов; переключение `WhisperModels.kt`.
+2. [готово] Манифест моделей и загрузчик пакетов (`TranslationPacks.kt`, `ResumableDownload`).
+3. [готово] Плашки языков: иконка загрузки → круг прогресса (`PackBadgeView`).
+4. [en-de готово] Сборка пакетов: экспорт Marian→ONNX int8 (`tools/translate_pack`), `build_pack.py` собирает
+   `.pack` и манифест. Остальные языки — по `INVENTORY.md`; замер качества и скорости на Xiaomi 13 впереди.
+5. [готово] Рантайм: токенайзер + декодер на ORT; Whisper translate (JNI `translate`), `SubtitleTranslationService`,
+   `translateCues`, ключ кэша с языком и версией пакета. Beam-поиск — хвост `translator-beam`.
+6. [готово] R2: бакет `vetro-models`, Worker `models.vetrostudio.bid`, Whisper Q4, пакет `en-de` и `manifest.json`
+   (только `de`). На телефоне не проверено.
