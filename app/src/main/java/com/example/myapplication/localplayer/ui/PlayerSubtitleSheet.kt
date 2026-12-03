@@ -125,6 +125,7 @@ internal fun PlayerSubtitleSheet(
                     SubtitleRow(
                         option = option,
                         isParent = isParent,
+                        ru = ru,
                         onSelect = onSelect,
                         modifier = Modifier.animateItem(
                             fadeInSpec = MotionTokens.tweenStandard(),
@@ -142,6 +143,7 @@ internal fun PlayerSubtitleSheet(
 private fun SubtitleRow(
     option: SubtitleOption,
     isParent: Boolean,
+    ru: Boolean,
     onSelect: (SubtitleOption) -> Unit,
     modifier: Modifier,
 ) {
@@ -156,10 +158,12 @@ private fun SubtitleRow(
     val isSection = !isParent && option.action?.startsWith("page:") == true
     val tint = if (isParent || option.isSelected) 0.34f else 0.22f
     val base = modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = tint))
-    val interactive = if (isParent || isSection) {
-        base.clickable(role = Role.Button) { onSelect(option) }
-    } else {
-        base.selectable(selected = option.isSelected, role = Role.RadioButton) { onSelect(option) }
+    val pack = option.pack
+    val soon = pack?.kind == PackBadgeKind.SOON
+    val interactive = when {
+        soon -> base
+        isParent || isSection || pack != null -> base.clickable(role = Role.Button) { onSelect(option) }
+        else -> base.selectable(selected = option.isSelected, role = Role.RadioButton) { onSelect(option) }
     }
     Row(interactive.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         if (isParent) {
@@ -167,11 +171,20 @@ private fun SubtitleRow(
             Spacer(Modifier.width(12.dp))
         }
         Text(
-            option.label, color = Color.White, fontFamily = SnProFamily,
+            option.label, color = Color.White.copy(alpha = if (soon) 0.4f else 1f), fontFamily = SnProFamily,
             fontWeight = if (isParent) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp,
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
-        if (option.isSelected) {
+        if (pack != null) {
+            Spacer(Modifier.width(10.dp))
+            if (soon) {
+                Text(
+                    if (ru) "скоро" else "soon", color = Color.White.copy(alpha = 0.4f), fontFamily = SnProFamily, fontSize = 12.sp,
+                )
+            } else {
+                PackBadgeView(pack)
+            }
+        } else if (option.isSelected) {
             Spacer(Modifier.width(10.dp))
             Box(Modifier.size(8.dp).clip(CircleShape).background(BrandOrangeBright))
         } else if (isSection) {

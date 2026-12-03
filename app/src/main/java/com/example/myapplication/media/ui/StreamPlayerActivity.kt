@@ -29,6 +29,8 @@ import com.example.myapplication.media.subtitles.whisper.SpeechRouter
 import com.example.myapplication.media.subtitles.whisper.WhisperDeviceProfile
 import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
 import com.example.myapplication.media.subtitles.whisper.WhisperModel
+import com.example.myapplication.media.subtitles.translation.TranslationPackStore
+import com.example.myapplication.media.subtitles.translation.packStatuses
 import com.example.myapplication.media.subtitles.whisper.WhisperModelStore
 import com.example.myapplication.media.subtitles.whisper.WhisperRequest
 import com.example.myapplication.media.subtitles.whisper.WhisperSubtitleManager
@@ -170,6 +172,7 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
     private val titleTrackingRecorder: com.example.myapplication.media.progress.TitleTrackingRecorder by inject()
     private val externalSubtitles: ExternalSubtitleService by inject()
     private val whisperModels: WhisperModelStore by inject()
+    private val translationPacks: TranslationPackStore by inject()
     private val whisperSubtitles: WhisperSubtitleManager by inject()
     private val speechRouter: SpeechRouter by inject()
     private val enrichmentCoordinator: CollectionEnrichmentCoordinator by inject()
@@ -335,6 +338,11 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     // Whisper: модель по силам устройства, язык — вручную или «определить».
                     val recommendedModel = remember { recommendedWhisperModel() }
                     val modelStates by whisperModels.states.collectAsState()
+                    // Языковые пакеты переводчика: свежий манифест из хранилища при открытии плеера (без сети — копия с диска).
+                    val packManifest by translationPacks.manifest.collectAsState()
+                    val packStates by translationPacks.states.collectAsState()
+                    LaunchedEffect(Unit) { translationPacks.refreshManifest() }
+                    val translationPackStatus = remember(packManifest, packStates) { packStatuses(packManifest, packStates) }
                     var chosenModel by remember { mutableStateOf<WhisperModel?>(null) }
                     val whisperModel = chosenModel
                         ?: whisperModels.anyReady(recommendedModel)?.first
@@ -1170,6 +1178,7 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 showing = whisperShowing,
                                 durationKnown = playerDurationMs > 0,
                                 translateTo = whisperTranslateTo,
+                                packs = translationPackStatus,
                             ),
                             whisperCues = whisperProgress?.cues.orEmpty(),
                             onHideWhisper = { whisperShowing = false },
@@ -1210,6 +1219,10 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                         whisperTranslateTo = action.code
                                         startRecognition()
                                     }
+                                    is SubtitleMenuAction.DownloadPack ->
+                                        translationPacks.refOf(action.code)?.let { translationPacks.download(it.pack) }
+                                    is SubtitleMenuAction.CancelPack ->
+                                        translationPacks.refOf(action.code)?.let { translationPacks.cancel(it.pack) }
                                     SubtitleMenuAction.Stop -> whisperSubtitles.stop(whisperKey)
                                     SubtitleMenuAction.Show -> {
                                         whisperTranslateTo = null

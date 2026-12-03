@@ -1,5 +1,7 @@
 package com.example.myapplication.media.subtitles
 
+import com.example.myapplication.localplayer.ui.PackBadge
+import com.example.myapplication.localplayer.ui.PackBadgeKind
 import com.example.myapplication.localplayer.ui.SubtitleOption
 import com.example.myapplication.media.subtitles.whisper.ModelFailure
 import com.example.myapplication.media.subtitles.whisper.ModelState
@@ -41,7 +43,19 @@ data class WhisperUi(
     val cloudAvailable: Boolean = false,
     /** Код языка, на который выбран перевод; null — субтитры на языке видео («Оригинал»). */
     val translateTo: String? = null,
+    /**
+     * Языковые пакеты переводчика по кодам языков. Языка нет в карте — пакета ещё нет в хранилище («скоро»).
+     * null — пакеты не учитываются, любой язык переводится сразу.
+     */
+    val packs: Map<String, PackStatus>? = null,
 )
+
+/** Где языковой пакет переводчика: скачан, не скачан или скачивается ([Loading.progress] от 0 до 1). */
+sealed interface PackStatus {
+    data object Ready : PackStatus
+    data object Missing : PackStatus
+    data class Loading(val progress: Float) : PackStatus
+}
 
 /** Что сделать по пункту меню; кодируется в [SubtitleOption.action]. */
 sealed interface SubtitleMenuAction {
@@ -52,6 +66,9 @@ sealed interface SubtitleMenuAction {
     data object Generate : SubtitleMenuAction
     /** Распознать и перевести на язык [code] (ISO 639-1). */
     data class Translate(val code: String) : SubtitleMenuAction
+    /** Скачать языковой пакет переводчика для языка [code]. */
+    data class DownloadPack(val code: String) : SubtitleMenuAction
+    data class CancelPack(val code: String) : SubtitleMenuAction
     data object Stop : SubtitleMenuAction
     data object Show : SubtitleMenuAction
     data object CycleLanguage : SubtitleMenuAction
@@ -65,6 +82,8 @@ sealed interface SubtitleMenuAction {
             action.startsWith("page:") -> Open(SubtitlePage.valueOf(action.removePrefix("page:")))
             action.startsWith("download:") -> DownloadModel(WhisperModel.valueOf(action.removePrefix("download:")))
             action.startsWith("translate:") -> Translate(action.removePrefix("translate:"))
+            action.startsWith("pack:") -> DownloadPack(action.removePrefix("pack:"))
+            action.startsWith("packcancel:") -> CancelPack(action.removePrefix("packcancel:"))
             action == "cancel" -> CancelDownload
             action == "generate" -> Generate
             action == "stop" -> Stop
@@ -141,14 +160,34 @@ fun subtitleMenu(
                 }
             }
         }
-        SubtitlePage.TRANSLATE -> SubtitleLanguages.all
-            .sortedBy { it.label(ru) }
-            .map { language ->
-                act(
-                    "tr:${language.code}", language.label(ru), "translate:${language.code}", keepOpen = false,
-                    selected = whisper.showing && whisper.translateTo == language.code,
-                )
-            }
+        SubtitlePage.TRANSLATE -> {
+            val packs = whisper.packs
+            // Языки, для которых пакет уже есть в хранилище, идут первыми; «скоро» — в конце, у каждой группы по алфавиту.
+            SubtitleLanguages.all
+                .sortedWith(compareBy({ packs != null && it.code !in packs }, { it.label(ru) }))
+                .map { language ->
+                    val id = "tr:${language.code}"
+                    val label = language.label(ru)
+                    val status = packs?.get(language.code)
+                    when {
+                        packs == null || status == PackStatus.Ready -> act(
+                            id, label, "translate:${language.code}", keepOpen = false,
+                            selected = whisper.showing && whisper.translateTo == language.code,
+                        )
+                        status == null -> SubtitleOption(
+                            id, label, false, keepsMenuOpen = true, action = "soon", pack = PackBadge(PackBadgeKind.SOON),
+                        )
+                        status is PackStatus.Loading -> SubtitleOption(
+                            id, label, false, keepsMenuOpen = true, action = "packcancel:${language.code}",
+                            pack = PackBadge(PackBadgeKind.LOADING, status.progress),
+                        )
+                        else -> SubtitleOption(
+                            id, label, false, keepsMenuOpen = true, action = "pack:${language.code}",
+                            pack = PackBadge(PackBadgeKind.DOWNLOAD),
+                        )
+                    }
+                }
+        }
         SubtitlePage.WHISPER -> buildList {
             if (!whisper.engineAvailable && !whisper.cloudAvailable) {
                 add(info("w-engine", if (ru) "Недоступно в этой сборке" else "Not available in this build"))

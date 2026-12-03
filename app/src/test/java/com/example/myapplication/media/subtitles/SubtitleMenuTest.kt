@@ -1,5 +1,7 @@
 package com.example.myapplication.media.subtitles
 
+import com.example.myapplication.localplayer.ui.PackBadge
+import com.example.myapplication.localplayer.ui.PackBadgeKind
 import com.example.myapplication.localplayer.ui.SubtitleOption
 import com.example.myapplication.media.subtitles.whisper.ModelState
 import com.example.myapplication.media.subtitles.whisper.SubtitleCue
@@ -10,6 +12,7 @@ import com.example.myapplication.media.subtitles.whisper.WhisperStatus
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -159,6 +162,37 @@ class SubtitleMenuTest {
         assertEquals(all.size, all.map { it.nameRu }.toSet().size)
         assertTrue(all.all { it.code.length == 2 && it.code == it.code.lowercase() })
         assertEquals("Русский", SubtitleLanguages.byCode("ru")?.nameRu)
+    }
+
+    @Test
+    fun `language plates show the pack state and only a ready pack starts translation`() {
+        val packs = mapOf(
+            "es" to PackStatus.Ready,
+            "de" to PackStatus.Missing,
+            "fr" to PackStatus.Loading(0.4f),
+        )
+        val page = subtitleMenu(SubtitlePage.TRANSLATE, emptyList(), noOs, whisper(ready).copy(packs = packs), true)
+        fun plate(code: String) = page.single { it.id == "tr:$code" }
+
+        assertEquals(SubtitleMenuAction.Translate("es"), SubtitleMenuAction.decode(plate("es").action))
+        assertNull("у готового пакета значка нет", plate("es").pack)
+        assertFalse("выбор готового языка закрывает меню", plate("es").keepsMenuOpen)
+
+        assertEquals(PackBadgeKind.DOWNLOAD, plate("de").pack?.kind)
+        assertEquals(SubtitleMenuAction.DownloadPack("de"), SubtitleMenuAction.decode(plate("de").action))
+        assertTrue("загрузка не закрывает меню", plate("de").keepsMenuOpen)
+
+        assertEquals(PackBadge(PackBadgeKind.LOADING, 0.4f), plate("fr").pack)
+        assertEquals(SubtitleMenuAction.CancelPack("fr"), SubtitleMenuAction.decode(plate("fr").action))
+
+        assertEquals(PackBadgeKind.SOON, plate("ja").pack?.kind)
+        assertEquals(SubtitleMenuAction.None, SubtitleMenuAction.decode(plate("ja").action))
+        assertTrue(plate("ja").keepsMenuOpen)
+        // Языки с пакетом в хранилище идут первыми, «скоро» — в конце.
+        val firstSoon = page.indexOfFirst { it.pack?.kind == PackBadgeKind.SOON }
+        assertTrue(page.take(firstSoon).none { it.pack?.kind == PackBadgeKind.SOON })
+        assertTrue(page.drop(firstSoon).all { it.pack?.kind == PackBadgeKind.SOON })
+        assertEquals(SubtitleLanguages.all.size, page.size)
     }
 
     @Test

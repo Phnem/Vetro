@@ -69,7 +69,23 @@ data class SubtitleOption(
     val keepsMenuOpen: Boolean = false,
     /** Действие для вызывающего (раздел меню, Whisper); null — обычная дорожка. */
     val action: String? = null,
+    /** Значок языкового пакета на плашке языка перевода; null — пакет не нужен или уже скачан. */
+    val pack: PackBadge? = null,
 )
+
+enum class PackBadgeKind {
+    /** Пакета ещё нет в хранилище: плашка приглушена, нажатие ничего не делает. */
+    SOON,
+
+    /** Пакет не скачан: значок загрузки, нажатие начинает её. */
+    DOWNLOAD,
+
+    /** Идёт загрузка: значок превратился в кольцо, нажатие отменяет. */
+    LOADING,
+}
+
+/** Значок на плашке языка. [progress] — доля скачанного от 0 до 1, только для [PackBadgeKind.LOADING]. */
+data class PackBadge(val kind: PackBadgeKind, val progress: Float = 0f)
 
 /** Режим кадра: как есть (letterbox, обычно 16:9) или с обрезкой краёв (заполнить экран). */
 enum class VideoFit { ORIGINAL, CROP }

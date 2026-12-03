@@ -126,6 +126,23 @@ class TranslationPackStoreTest {
         assertNull(store.readyDir("en-de"))
     }
 
+    @Test fun `menu statuses follow the pack state and skip languages missing from the manifest`() {
+        val manifest = ModelManifest(
+            packs = mapOf("en-de" to PackRef("a", 1, "x"), "en-sla" to PackRef("b", 1, "y"), "en-fr" to PackRef("c", 1, "z")),
+            languages = mapOf("de" to LanguageRef("en-de"), "pl" to LanguageRef("en-sla", ">>pol<<"), "fr" to LanguageRef("en-fr")),
+        )
+        val statuses = packStatuses(
+            manifest,
+            mapOf("en-de" to ModelState.Ready(File("d")), "en-sla" to ModelState.Downloading(25, 100), "en-fr" to ModelState.Verifying),
+        )
+        assertEquals(com.example.myapplication.media.subtitles.PackStatus.Ready, statuses["de"])
+        assertEquals(com.example.myapplication.media.subtitles.PackStatus.Loading(0.25f), statuses["pl"])
+        assertEquals(com.example.myapplication.media.subtitles.PackStatus.Loading(1f), statuses["fr"])
+        assertNull(statuses["ja"])
+        assertEquals(com.example.myapplication.media.subtitles.PackStatus.Missing, packStatuses(manifest, emptyMap())["de"])
+        assertTrue(packStatuses(null, emptyMap()).isEmpty())
+    }
+
     @Test fun `an archive that climbs out of its folder is refused`() {
         val evil = tmp.newFile("evil.zip").apply { writeBytes(zip("../escaped.txt" to "x")) }
         val target = tmp.newFolder("target")

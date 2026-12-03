@@ -1,5 +1,6 @@
 package com.example.myapplication.media.subtitles.translation
 
+import com.example.myapplication.media.subtitles.PackStatus
 import com.example.myapplication.media.subtitles.whisper.ModelFailure
 import com.example.myapplication.media.subtitles.whisper.ModelState
 import com.example.myapplication.media.subtitles.whisper.ResumableDownload
@@ -40,6 +41,20 @@ data class PackRef(val url: String, val bytes: Long, val sha256: String)
 /** Язык перевода: в каком пакете лежит модель и какой токен целевого языка подставлять перед фразой (пусто — не нужен). */
 @Serializable
 data class LanguageRef(val pack: String, val token: String = "")
+
+/**
+ * Состояние пакета каждого языка из манифеста для меню субтитров. Языка нет в манифесте — его нет и в карте («скоро»);
+ * идущая проверка файла показывается как полное кольцо.
+ */
+fun packStatuses(manifest: ModelManifest?, states: Map<String, ModelState>): Map<String, PackStatus> =
+    manifest?.languages.orEmpty().mapValues { (_, ref) ->
+        when (val state = states[ref.pack]) {
+            is ModelState.Ready -> PackStatus.Ready
+            is ModelState.Downloading -> PackStatus.Loading(if (state.total > 0) state.bytes.toFloat() / state.total else 0f)
+            ModelState.Verifying -> PackStatus.Loading(1f)
+            else -> PackStatus.Missing
+        }
+    }
 
 /**
  * Языковые пакеты переводчика на устройстве (`filesDir/translate/<id>/`): манифест из хранилища с копией на диске,
