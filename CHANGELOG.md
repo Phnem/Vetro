@@ -1,5 +1,20 @@
 # Vetro changelog
 
+## v3.7.4-Alpha — December 3, 2026
+
+App version: `v3.7.4-Alpha`. Android version code: `374`.
+Includes the changes of 3.7.3, which was never released as a build of its own.
+
+### New
+
+- Subtitle translation on the phone. Pick a language in the subtitle menu and the app downloads a small translation pack once, then translates the speech of any episode without a network: Whisper turns the audio into English sentences and an on-device translator renders them in your language. 55 languages are available; Korean, Tamil and Georgian are still marked "soon".
+- Each language plate shows the state of its pack: a download icon that turns into a progress ring while it loads, and "soon" for languages that have no pack yet. Packs are shared between related languages, so the second one is ready instantly.
+- Developer settings: "Alpha update channel". When it is on, Alpha builds arrive as updates like any other version, and the app checks again the moment you flip the switch. Off by default.
+
+### Changed
+
+- Packs come from our own storage and nothing about your video or subtitles leaves the phone: recognition and translation both run locally.
+
 ## v3.7.3-Beta — December 2, 2026
 
 App version: `v3.7.3-Beta`. Android version code: `373`.
