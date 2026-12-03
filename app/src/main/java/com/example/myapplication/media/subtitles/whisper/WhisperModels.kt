@@ -2,8 +2,6 @@ package com.example.myapplication.media.subtitles.whisper
 
 import com.example.myapplication.utils.runSuspendCatching
 import java.io.File
-import java.io.RandomAccessFile
-import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,11 +10,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import okhttp3.Request
 
 /**
  * Модели whisper.cpp (многоязычные, облегчённые до Q4: small Q4_K, base и tiny Q4_1) из нашего хранилища
@@ -105,40 +101,19 @@ class WhisperModelStore(
     }
 
     private suspend fun fetch(model: WhisperModel): ModelState = withContext(Dispatchers.IO) {
-        dir.mkdirs()
         val part = File(dir, model.fileName + PART)
-        val have = part.length()
-        // Место: вся оставшаяся часть модели и запас на систему.
-        if (freeBytes(dir) < model.sizeBytes - have + SPACE_MARGIN) return@withContext ModelState.Failed(ModelFailure.NO_SPACE)
-        set(model, ModelState.Downloading(have, model.sizeBytes))
-        val request = Request.Builder().url(model.url).apply { if (have > 0) header("Range", "bytes=$have-") }.build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@withContext ModelState.Failed(ModelFailure.NETWORK)
-            // Сервер мог проигнорировать Range — тогда пишем с нуля.
-            val append = have > 0 && response.code == 206
-            val body = response.body ?: return@withContext ModelState.Failed(ModelFailure.NETWORK)
-            RandomAccessFile(part, "rw").use { out ->
-                if (!append) out.setLength(0)
-                out.seek(out.length())
-                var written = out.length()
-                val buffer = ByteArray(256 * 1024)
-                var lastReport = 0L
-                body.byteStream().use { input ->
-                    while (isActive) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        out.write(buffer, 0, n)
-                        written += n
-                        if (written - lastReport > REPORT_STEP) {
-                            lastReport = written
-                            set(model, ModelState.Downloading(written, model.sizeBytes))
-                        }
-                    }
-                }
+        // Место: вся оставшаяся часть модели и запас на систему (внутри загрузчика).
+        when (
+            ResumableDownload.run(client, model.url, part, model.sizeBytes, freeBytes) { written ->
+                set(model, ModelState.Downloading(written, model.sizeBytes))
             }
+        ) {
+            ResumableDownload.Outcome.NO_SPACE -> return@withContext ModelState.Failed(ModelFailure.NO_SPACE)
+            ResumableDownload.Outcome.NETWORK -> return@withContext ModelState.Failed(ModelFailure.NETWORK)
+            ResumableDownload.Outcome.DONE -> Unit
         }
         set(model, ModelState.Verifying)
-        if (part.length() != model.sizeBytes || sha256(part) != model.sha256) {
+        if (part.length() != model.sizeBytes || ResumableDownload.sha256(part) != model.sha256) {
             part.delete()
             return@withContext ModelState.Failed(ModelFailure.CORRUPTED)
         }
@@ -164,23 +139,8 @@ class WhisperModelStore(
 
     private fun set(model: WhisperModel, state: ModelState) = _states.update { it + (model to state) }
 
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().buffered(1 shl 20).use { input ->
-            val buffer = ByteArray(1 shl 20)
-            while (true) {
-                val n = input.read(buffer)
-                if (n < 0) break
-                digest.update(buffer, 0, n)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
     private companion object {
         const val PART = ".part"
-        const val SPACE_MARGIN = 200L * 1024 * 1024
-        const val REPORT_STEP = 2L * 1024 * 1024
     }
 }
 
