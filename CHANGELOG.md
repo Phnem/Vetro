@@ -10,7 +10,7 @@ App version: `v3.7.6-Alpha`. Android version code: `376`.
 
 ### New
 
-- Subtitles show up almost at once. Speech recognition now starts with a short stretch right where you are watching (8 seconds), then 12, 20, 30 and 45, and settles into the usual minute-long batches once it is ahead of playback. The beginning of the episode is filled in afterwards.
+- Subtitles show up almost at once. Speech recognition now starts with a short stretch right where you are watching (8 seconds), then 12, 20, 30 and 45, and settles into the usual minute-long batches once it is ahead of playback. The beginning of the episode is filled in afterwards. Every next batch is taken from the place you are watching at that moment and is at least one and a half times as long as the previous one took, so the recognition catches up with playback instead of trailing behind it.
 - A "Generating subtitles…" pill with a spinning ring appears the moment you turn generation on, and stays on screen while the current place is not recognized yet, so it is clear the subtitles are on. If recognition fails, the pill says so instead of staying silent.
 - The app remembers how you watch each title. The next episode of the same title starts the same generated subtitles on its own: the same speech language and the same translation. Turning the subtitles off, or picking another subtitle track, stops it. It only happens when the speech model (and the language pack, for a translation) is already on the phone; nothing is downloaded behind your back.
 - English is in the translation list. Whisper writes English natively, so it needs no language pack and works right away.
