@@ -36,7 +36,11 @@ internal object ResumableDownload {
         onProgress: (Long) -> Unit,
     ): Outcome = withContext(Dispatchers.IO) {
         part.parentFile?.mkdirs()
+        // Хвост длиннее файла — мусор от чужой версии: начинаем заново.
+        if (part.length() > expectedBytes) part.delete()
         val have = part.length()
+        // Файл докачан, но процесс убили до проверки: сервер на Range за концом ответил бы 416 — сразу к проверке хеша.
+        if (have == expectedBytes && have > 0) return@withContext Outcome.DONE
         if (freeBytes(part.parentFile ?: part) < expectedBytes - have + SPACE_MARGIN) return@withContext Outcome.NO_SPACE
         onProgress(have)
         val request = Request.Builder().url(url).apply { if (have > 0) header("Range", "bytes=$have-") }.build()

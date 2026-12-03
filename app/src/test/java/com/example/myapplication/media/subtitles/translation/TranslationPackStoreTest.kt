@@ -150,7 +150,7 @@ class TranslationPackStoreTest {
         assertFalse(File(target.parentFile, "escaped.txt").exists())
     }
 
-    @Test fun `a new manifest hash makes an old copy Absent so it is downloaded again`() = runBlocking {
+    @Test fun `a new manifest hash does not throw away a downloaded pack`() = runBlocking {
         val v1 = zip("meta.json" to "{\"v\":1}")
         publish(v1)
         val dir = tmp.newFolder()
@@ -158,6 +158,19 @@ class TranslationPackStoreTest {
         store.refreshManifest(); store.download("en-de"); awaitTerminal(store, "en-de")
         val v2 = zip("meta.json" to "{\"v\":2}")
         publish(v2)
+        store.refreshManifest()
+        assertTrue(store.stateOf("de") is ModelState.Ready)
+        // И после перезапуска приложения с тем же новым манифестом на диске.
+        val again = TranslationPackStore(dir, client, scope, "https://offline.test", freeBytes = { Long.MAX_VALUE })
+        assertTrue(again.stateOf("de") is ModelState.Ready)
+    }
+
+    @Test fun `an unpacked folder without the finished mark is not ready`() = runBlocking {
+        publish(zip("meta.json" to "{}"))
+        val dir = tmp.newFolder()
+        File(dir, "en-de").mkdirs()
+        File(dir, "en-de/encoder.onnx").writeText("half")
+        val store = store(dir)
         store.refreshManifest()
         assertEquals(ModelState.Absent, store.stateOf("de"))
     }

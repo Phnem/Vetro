@@ -171,12 +171,13 @@ class TranslationPackStore(
         return ids.associateWith { scanOne(it, manifest) }
     }
 
-    /** Готов, если распакован и хеш архива в метке совпадает с манифестом (без манифеста годится любая готовая копия). */
-    private fun scanOne(packId: String, manifest: ModelManifest?): ModelState {
+    /**
+     * Готов, если распакован целиком (метка с хешем записана последней). Смена хеша в манифесте пакет не сбрасывает:
+     * скачанное работает и не перекачивается. Несовместимое обновление выпускается под новым id пакета.
+     */
+    private fun scanOne(packId: String, @Suppress("UNUSED_PARAMETER") manifest: ModelManifest?): ModelState {
         val folder = File(dir, packId)
-        val mark = File(folder, SHA).takeIf { it.isFile }?.readText()
-        val expected = manifest?.packs?.get(packId)?.sha256
-        return if (mark != null && (expected == null || expected == mark)) ModelState.Ready(folder) else ModelState.Absent
+        return if (File(folder, SHA).isFile) ModelState.Ready(folder) else ModelState.Absent
     }
 
     private fun set(packId: String, state: ModelState) = _states.update { it + (packId to state) }

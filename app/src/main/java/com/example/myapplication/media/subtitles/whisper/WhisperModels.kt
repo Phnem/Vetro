@@ -26,10 +26,12 @@ enum class WhisperModel(
     val sha256: String,
     val titleRu: String,
     val titleEn: String,
+    /** Файл той же модели из прежней версии (Q5_1): рабочий, поэтому пользователю его не пересылаем заново. */
+    val legacyFileName: String,
 ) {
-    SMALL("ggml-small-q4_k.bin", 145_458_015, "72f958dd68ec1b048d10f18ed10a365fc2322d4fd23a98a5bebedb41611d45c0", "Обычная", "Standard"),
-    BASE("ggml-base-q4_1.bin", 50_883_241, "13af88702ae1449effc4f7a47cdf9def3fc22333b86948ddbcb425bbf5c326d7", "Лёгкая", "Light"),
-    TINY("ggml-tiny-q4_1.bin", 27_598_769, "ab31c56174eb98332972ed402ff486dd3b8c30143fc28719356aa7ee7de14470", "Минимальная", "Minimal");
+    SMALL("ggml-small-q4_k.bin", 145_458_015, "72f958dd68ec1b048d10f18ed10a365fc2322d4fd23a98a5bebedb41611d45c0", "Обычная", "Standard", "ggml-small-q5_1.bin"),
+    BASE("ggml-base-q4_1.bin", 50_883_241, "13af88702ae1449effc4f7a47cdf9def3fc22333b86948ddbcb425bbf5c326d7", "Лёгкая", "Light", "ggml-base-q5_1.bin"),
+    TINY("ggml-tiny-q4_1.bin", 27_598_769, "ab31c56174eb98332972ed402ff486dd3b8c30143fc28719356aa7ee7de14470", "Минимальная", "Minimal", "ggml-tiny-q5_1.bin");
 
     val url: String get() = "$MODELS_BASE_URL/whisper/$fileName"
 
@@ -39,8 +41,8 @@ enum class WhisperModel(
         /** Хранилище весов (Worker `vetro-models-cdn`, R2 `vetro-models`). Языковые пакеты переводчика лежат там же. */
         const val MODELS_BASE_URL = "https://models.vetrostudio.bid"
 
-        /** Файлы прежних версий (Q5_1 с Hugging Face): приложение их больше не видит, место освобождаем. */
-        val LEGACY_FILES = listOf("ggml-small-q5_1.bin", "ggml-base-q5_1.bin", "ggml-tiny-q5_1.bin")
+        /** Файлы прежних версий (Q5_1 с Hugging Face): годятся как скачанная модель, удаляются только вместе с ней. */
+        val LEGACY_FILES: List<String> get() = entries.map { it.legacyFileName }
     }
 }
 
@@ -97,6 +99,7 @@ class WhisperModelStore(
         cancel(model)
         File(dir, model.fileName).delete()
         File(dir, model.fileName + PART).delete()
+        File(dir, model.legacyFileName).delete()
         set(model, ModelState.Absent)
     }
 
@@ -119,22 +122,27 @@ class WhisperModelStore(
         }
         val target = File(dir, model.fileName)
         if (!part.renameTo(target)) return@withContext ModelState.Failed(ModelFailure.CORRUPTED)
+        // Новая модель на месте — старый файл (если был) больше не нужен.
+        File(dir, model.legacyFileName).delete()
         ModelState.Ready(target)
     }
 
     private fun scan(): Map<WhisperModel, ModelState> {
-        // Q5_1-файлы прежней версии не подходят ни одной модели: удаляем вместе с хвостами докачки.
-        WhisperModel.LEGACY_FILES.forEach { name ->
-            File(dir, name).delete()
-            File(dir, name + PART).delete()
-        }
+        // Хвосты докачки Q5_1 прежней версии не продолжить; сами готовые Q5_1-файлы остаются рабочими моделями.
+        WhisperModel.LEGACY_FILES.forEach { name -> File(dir, name + PART).delete() }
         return WhisperModel.entries.associateWith(::scanOne)
     }
 
+    /**
+     * Скачанное остаётся скачанным: файл не удаляется и не перекачивается из-за смены версии приложения или
+     * сервера. Готовая модель проверена при загрузке; здесь — только размер, чтобы не хешировать 145 МБ на старте.
+     */
     private fun scanOne(model: WhisperModel): ModelState {
         val file = File(dir, model.fileName)
-        // Готовая модель проверена при загрузке; здесь — только размер, чтобы не хешировать 145 МБ на старте.
-        return if (file.isFile && file.length() == model.sizeBytes) ModelState.Ready(file) else ModelState.Absent
+        if (file.isFile && file.length() == model.sizeBytes) return ModelState.Ready(file)
+        // Q5_1 из прежней версии: докачивался и переименовывался только целиком, поэтому непустой файл — готовый.
+        val legacy = File(dir, model.legacyFileName)
+        return if (legacy.isFile && legacy.length() > 0) ModelState.Ready(legacy) else ModelState.Absent
     }
 
     private fun set(model: WhisperModel, state: ModelState) = _states.update { it + (model to state) }

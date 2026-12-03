@@ -1,5 +1,14 @@
 # Vetro changelog
 
+## v3.7.5-Alpha — December 3, 2026
+
+App version: `v3.7.5-Alpha`. Android version code: `375`.
+
+### Fixed
+
+- Downloaded speech and translation models no longer ask to be downloaded again. A model you have once is kept for good: a new version of the app, a re-published language pack on our server or an older model file from a previous release no longer throws it away.
+- A model download that finished but was interrupted before the file check (the app was closed or killed at that moment) now completes on the next try instead of failing for good.
+
 ## v3.7.4-Alpha — December 3, 2026
 
 App version: `v3.7.4-Alpha`. Android version code: `374`.
