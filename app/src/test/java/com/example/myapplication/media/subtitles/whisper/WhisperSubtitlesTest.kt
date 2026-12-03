@@ -52,6 +52,21 @@ class WhisperSubtitlesTest {
     }
 
     @Test
+    fun `next chunk follows the playhead and outgrows the cost of the previous one`() {
+        val m = WhisperSubtitleManager
+        // Первый кусок: цены ещё нет, короткий.
+        assertEquals(100_000L until 108_000L, m.nextChunk(600_000, 100_000, emptyList(), 0, 0))
+        // Прошлый кусок стоил 30 с, а видео ушло на 130 с: берём от 130 с и не короче 45 с (1,5 цены).
+        assertEquals(130_000L until 175_000L, m.nextChunk(600_000, 130_000, listOf(100_000L until 108_000L), 1, 30_000))
+        // Дешёвые куски на рост не влияют: идёт обычная лесенка.
+        assertEquals(108_000L until 120_000L, m.nextChunk(600_000, 100_000, listOf(100_000L until 108_000L), 1, 2_000))
+        // Рост ограничен 90 с.
+        assertEquals(0L until 90_000L, m.nextChunk(600_000, 0, emptyList(), 2, 120_000))
+        // Всё распознано — куска нет.
+        assertEquals(null, m.nextChunk(60_000, 0, listOf(0L until 60_000L), 0, 0))
+    }
+
+    @Test
     fun `progress knows which places are already recognized`() {
         val progress = WhisperProgress(WhisperStatus.RUNNING, emptyList(), 8_000, 100_000, null, covered = listOf(listOf(70_000L, 78_000L)))
         assertTrue(progress.covers(70_000))

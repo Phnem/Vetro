@@ -126,6 +126,8 @@ data class WhisperRequest(
      * устройстве, предложениями целиком). null — обычные субтитры на языке речи.
      */
     val translation: PhraseTranslator? = null,
+    /** Где сейчас просмотр (мс): следующий кусок берётся оттуда, а не с места запуска. null — всегда с [fromMs]. */
+    val playhead: (suspend () -> Long)? = null,
 )
 
 /**
@@ -181,8 +183,13 @@ class WhisperSubtitleManager(
         emit(WhisperStatus.RUNNING)
         var slow = false
         try {
-            for (chunk in progressivePlan(r.durationMs, r.fromMs, transcript.covered.map { it[0] until it[1] })) {
-                if (!scope.isActive) break
+            var step = 0
+            var lastCostMs = 0L
+            while (scope.isActive) {
+                // Каждый кусок берётся от текущего места просмотра: пока считался прошлый, видео ушло вперёд.
+                val head = r.playhead?.invoke() ?: r.fromMs
+                val chunk = nextChunk(r.durationMs, head, transcript.covered.map { it[0] until it[1] }, step, lastCostMs) ?: break
+                if (chunk.first >= head) step++
                 val started = nowMs()
                 val pcm = extract(r, chunk)
                 val language = r.language.code ?: transcript.detectedLanguage
@@ -206,7 +213,8 @@ class WhisperSubtitleManager(
                 )
                 cache.save(r.key, transcript)
                 // Короткие первые куски стоят дороже своей длины (загрузка модели, окно Whisper в 30 с): на скорость по ним не судим.
-                slow = slow || (chunk.last + 1 - chunk.first >= SLOW_CHECK_MIN_MS && (nowMs() - started) > (chunk.last + 1 - chunk.first))
+                lastCostMs = nowMs() - started
+                slow = slow || (chunk.last + 1 - chunk.first >= SLOW_CHECK_MIN_MS && lastCostMs > (chunk.last + 1 - chunk.first))
                 emit(WhisperStatus.RUNNING, slow)
             }
             emit(WhisperStatus.DONE, slow)
@@ -231,6 +239,20 @@ class WhisperSubtitleManager(
 
         /** Служебные метки Whisper вместо речи. */
         private val NOISE = setOf("[BLANK_AUDIO]", "[МУЗЫКА]", "[Музыка]", "[Music]", "[MUSIC]", "(music)")
+
+        /** Верхняя граница роста куска от цены прошлого — чтобы один вызов не держал движок слишком долго. */
+        private const val MAX_ADAPTIVE_MS = 90_000L
+
+        /**
+         * Следующий кусок от текущего места [headMs]. Кусок стоит почти фиксированное время (окно Whisper в 30 с),
+         * а видео за это время уходит вперёд, поэтому длина не меньше 1,5 цены прошлого куска ([lastCostMs]):
+         * иначе мелкие куски никогда не догонят просмотр. null — всё распознано.
+         */
+        fun nextChunk(durationMs: Long, headMs: Long, covered: List<LongRange>, step: Int, lastCostMs: Long): LongRange? {
+            val minLen = (lastCostMs * 3 / 2).coerceIn(0L, MAX_ADAPTIVE_MS)
+            val ramp = RAMP_MS.drop(step).map { maxOf(it, minLen) }.toLongArray()
+            return progressivePlan(durationMs, headMs, covered, ramp, maxOf(CHUNK_MS, minLen)).firstOrNull()
+        }
 
         /**
          * Куски для распознавания: от [fromMs] к концу — сначала короткие по [ramp], потом по [chunkMs]; затем начало до

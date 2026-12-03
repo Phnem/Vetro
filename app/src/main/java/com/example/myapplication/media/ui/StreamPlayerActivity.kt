@@ -633,6 +633,7 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 language = speech,
                                 recognizer = recognizer,
                                 translation = translator,
+                                playhead = { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { player.currentPosition.coerceAtLeast(0L) } },
                             ),
                         )
                         whisperLanguage = speech
