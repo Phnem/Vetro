@@ -4,6 +4,8 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.source.MediaSource
+import com.example.myapplication.media.subtitles.translation.PhraseTranslator
+import com.example.myapplication.media.subtitles.translation.translateCues
 import com.example.myapplication.network.AppJson
 import java.io.File
 import java.security.MessageDigest
@@ -44,6 +46,12 @@ interface SpeechEngine {
      */
     suspend fun transcribeWords(model: File, pcm: FloatArray, language: String?, threads: Int): Transcription =
         transcribe(model, pcm, language, threads) {}
+
+    /**
+     * Задача Whisper «translate»: речь на любом языке выходит английским текстом. Из него переводчик
+     * субтитров делает целевой язык. Движок без такой задачи отдаёт null.
+     */
+    suspend fun transcribeToEnglish(model: File, pcm: FloatArray, language: String?, threads: Int, onProgress: (Int) -> Unit): Transcription? = null
 }
 
 /** Готовые субтитры на диске: повторное открытие серии не распознаёт заново. */
@@ -108,6 +116,11 @@ data class WhisperRequest(
     val fromMs: Long,
     val language: WhisperLanguage,
     val recognizer: Recognizer,
+    /**
+     * Перевод субтитров: Whisper выдаёт английский, [translation] делает из него целевой язык (на
+     * устройстве, предложениями целиком). null — обычные субтитры на языке речи.
+     */
+    val translation: PhraseTranslator? = null,
 )
 
 /**
@@ -167,11 +180,17 @@ class WhisperSubtitleManager(
                 val pcm = extract(r, chunk)
                 val language = r.language.code ?: transcript.detectedLanguage
                 val result = withContext(Dispatchers.Default) {
-                    r.recognizer.transcribe(pcm, language, threads)
+                    if (r.translation != null) {
+                        // Нет задачи «translate» (облако, чужой движок) — честный сбой, а не молча исходный язык.
+                        r.recognizer.transcribeToEnglish(pcm, language, threads) ?: error("recognizer cannot translate")
+                    } else {
+                        r.recognizer.transcribe(pcm, language, threads)
+                    }
                 }
-                val shifted = result.cues
+                val english = result.cues
                     .filter { it.text.isNotBlank() && it.text.trim() !in NOISE }
                     .map { it.copy(startMs = it.startMs + chunk.first, endMs = (it.endMs + chunk.first).coerceAtMost(chunk.last + 1)) }
+                val shifted = if (r.translation != null) translateCues(english, r.translation) else english
                 transcript = transcript.copy(
                     detectedLanguage = transcript.detectedLanguage ?: result.language,
                     covered = mergeRanges(transcript.covered + listOf(listOf(chunk.first, chunk.last + 1))),

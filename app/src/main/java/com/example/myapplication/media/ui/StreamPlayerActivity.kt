@@ -29,6 +29,7 @@ import com.example.myapplication.media.subtitles.whisper.SpeechRouter
 import com.example.myapplication.media.subtitles.whisper.WhisperDeviceProfile
 import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
 import com.example.myapplication.media.subtitles.whisper.WhisperModel
+import com.example.myapplication.media.subtitles.translation.SubtitleTranslationService
 import com.example.myapplication.media.subtitles.translation.TranslationPackStore
 import com.example.myapplication.media.subtitles.translation.packStatuses
 import com.example.myapplication.media.subtitles.whisper.WhisperModelStore
@@ -173,6 +174,7 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
     private val externalSubtitles: ExternalSubtitleService by inject()
     private val whisperModels: WhisperModelStore by inject()
     private val translationPacks: TranslationPackStore by inject()
+    private val subtitleTranslation: SubtitleTranslationService by inject()
     private val whisperSubtitles: WhisperSubtitleManager by inject()
     private val speechRouter: SpeechRouter by inject()
     private val enrichmentCoordinator: CollectionEnrichmentCoordinator by inject()
@@ -588,8 +590,12 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                         onDispose { player.removeListener(listener) }
                     }
                     // Ключ кэша Whisper: серия + озвучка (разные озвучки — разная речь) + язык + модель.
-                    val whisperKey = "whisper|$animeId|s$season|e$episode|" +
-                        "${current.sourceName ?: current.url.substringBefore('?')}|${whisperLanguage.name}|$whisperRoute"
+                    // Перевод — отдельная запись кэша: язык и версия пакета в ключе, чтобы оригинал и перевод не смешались.
+                    fun whisperKeyFor(translateTo: String?): String =
+                        "whisper|$animeId|s$season|e$episode|" +
+                            "${current.sourceName ?: current.url.substringBefore('?')}|${whisperLanguage.name}|$whisperRoute" +
+                            (translateTo?.let { "|to-$it-${subtitleTranslation.versionOf(it)}" } ?: "")
+                    val whisperKey = whisperKeyFor(whisperTranslateTo)
                     val cachedWhisper = remember(whisperKey, playerDurationMs) {
                         playerDurationMs.takeIf { it > 0 }?.let { whisperSubtitles.cached(whisperKey, it) }
                     }
@@ -1183,11 +1189,14 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                             whisperCues = whisperProgress?.cues.orEmpty(),
                             onHideWhisper = { whisperShowing = false },
                             onSubtitleMenuAction = { action ->
-                                fun startRecognition() {
-                                    (speechRouter.onDevice(whisperModel) ?: speechRouter.cloud())?.let { recognizer ->
+                                fun startRecognition(translateTo: String? = null) {
+                                    // Перевод — только на устройстве: облачный распознаватель задачи translate не знает.
+                                    val translator = translateTo?.let { subtitleTranslation.translatorFor(it) ?: return }
+                                    val recognizer = if (translateTo != null) speechRouter.onDevice(whisperModel) else speechRouter.onDevice(whisperModel) ?: speechRouter.cloud()
+                                    recognizer?.let {
                                         whisperSubtitles.start(
                                             WhisperRequest(
-                                                key = whisperKey,
+                                                key = whisperKeyFor(translateTo),
                                                 mediaItem = StreamingPlaybackSessionFactory.buildMediaItem(current),
                                                 sourceFactory = StreamingPlaybackSessionFactory.mediaSourceFactory(
                                                     this@StreamPlayerActivity, okHttpClient, current,
@@ -1195,7 +1204,8 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                                 durationMs = playerDurationMs,
                                                 fromMs = player.currentPosition.coerceAtLeast(0L),
                                                 language = whisperLanguage,
-                                                recognizer = recognizer,
+                                                recognizer = it,
+                                                translation = translator,
                                             ),
                                         )
                                         whisperShowing = true
@@ -1211,13 +1221,12 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                         whisperTranslateTo = null
                                         startRecognition()
                                     }
-                                    // VETRO-TAIL[subtitle-translation]: сюда подключается перевод реплик на язык action.code.
-                                    // Пока выбор языка только запоминается (меню отмечает его), а распознанное
-                                    // показывается на языке видео. Ключ кэша whisperKey при подключении должен
-                                    // включать язык перевода, иначе оригинал и перевод перемешаются.
+                                    // VETRO-TAIL[subtitle-translation]: Whisper (задача translate) → английский → Marian
+                                    // из пакета языка action.code → реплики на языке пользователя. Пакет не скачан —
+                                    // ничего не запускается (меню даёт перевод только для готовых пакетов).
                                     is SubtitleMenuAction.Translate -> {
                                         whisperTranslateTo = action.code
-                                        startRecognition()
+                                        startRecognition(action.code)
                                     }
                                     is SubtitleMenuAction.DownloadPack ->
                                         translationPacks.refOf(action.code)?.let { translationPacks.download(it.pack) }

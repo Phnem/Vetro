@@ -87,6 +87,52 @@ class WhisperSubtitlesTest {
         scope.cancel()
     }
 
+    /** Английский от Whisper: фраза разорвана на две реплики, как это делает распознавание по паузам. */
+    private class EnglishEngine(private val canTranslate: Boolean = true) : Recognizer {
+        override val id = "SMALL"
+        override val cloud = false
+        override suspend fun transcribeWords(pcm: FloatArray, language: String?, threads: Int) = transcribe(pcm, language, threads) {}
+        override suspend fun transcribe(pcm: FloatArray, language: String?, threads: Int, onProgress: (Int) -> Unit) =
+            Transcription("ja", listOf(SubtitleCue(1_000, 2_000, "I told you"), SubtitleCue(2_100, 4_000, "not to come here.")))
+        override suspend fun transcribeToEnglish(pcm: FloatArray, language: String?, threads: Int) =
+            if (canTranslate) transcribe(pcm, language, threads) {} else null
+    }
+
+    private fun translationRequest(engine: Recognizer, translation: com.example.myapplication.media.subtitles.translation.PhraseTranslator?) =
+        WhisperRequest(
+            key = "anime:1:to-de", mediaItem = androidx.media3.common.MediaItem.EMPTY,
+            sourceFactory = FakeFactory, durationMs = 60_000, fromMs = 0,
+            language = WhisperLanguage.AUTO, recognizer = engine, translation = translation,
+        )
+
+    @Test
+    fun `translation gets whole sentences and lands back on the original cue windows`() = kotlinx.coroutines.runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("whisper").toFile()
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob())
+        val manager = WhisperSubtitleManager({ _, _ -> FloatArray(1) }, WhisperSubtitleCache(dir), scope, 4)
+        val seen = mutableListOf<String>()
+        val request = translationRequest(EnglishEngine()) { text -> seen += text; "Ich habe dir gesagt, du sollst nicht herkommen." }
+        manager.start(request)
+        val done = kotlinx.coroutines.withTimeout(5_000) { manager.progress(request.key).first { it?.status == WhisperStatus.DONE }!! }
+        // Переводчик увидел одно целое предложение, а не две реплики по отдельности.
+        assertEquals(listOf("I told you not to come here."), seen)
+        assertEquals(listOf(1_000L, 2_100L), done.cues.map { it.startMs })
+        assertEquals("Ich habe dir gesagt, du sollst nicht herkommen.", done.cues.joinToString(" ") { it.text })
+        scope.cancel()
+    }
+
+    @Test
+    fun `translation without an on-device translate task fails instead of showing the wrong language`() = kotlinx.coroutines.runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("whisper").toFile()
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob())
+        val manager = WhisperSubtitleManager({ _, _ -> FloatArray(1) }, WhisperSubtitleCache(dir), scope, 4)
+        val request = translationRequest(EnglishEngine(canTranslate = false)) { it }
+        manager.start(request)
+        val failed = kotlinx.coroutines.withTimeout(5_000) { manager.progress(request.key).first { it?.status == WhisperStatus.FAILED }!! }
+        assertTrue(failed.cues.isEmpty())
+        scope.cancel()
+    }
+
     private object FakeFactory : androidx.media3.exoplayer.source.MediaSource.Factory {
         override fun setDrmSessionManagerProvider(p: androidx.media3.exoplayer.drm.DrmSessionManagerProvider) = this
         override fun setLoadErrorHandlingPolicy(p: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy) = this

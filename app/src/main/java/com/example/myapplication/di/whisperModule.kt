@@ -1,6 +1,7 @@
 package com.example.myapplication.di
 
 import com.example.myapplication.AppScope
+import com.example.myapplication.media.subtitles.translation.SubtitleTranslationService
 import com.example.myapplication.media.subtitles.translation.TranslationPackStore
 import com.example.myapplication.media.subtitles.whisper.AudioExtractor
 import com.example.myapplication.media.subtitles.whisper.OpenRouterWhisper
@@ -25,6 +26,9 @@ val whisperModule = module {
     single { WhisperModelStore(File(androidContext().filesDir, "whisper"), get<OkHttpClient>(), get<AppScope>()) }
     // Языковые пакеты переводчика субтитров: скачиваются из нашего хранилища, считаются на телефоне.
     single { TranslationPackStore(File(androidContext().filesDir, "translate"), get<OkHttpClient>(), get<AppScope>()) }
+    single {
+        SubtitleTranslationService(get(), get<AppScope>(), threads = WhisperDeviceProfile.threads(Runtime.getRuntime().availableProcessors()))
+    }
     single<SpeechEngine> { WhisperCppEngine() }
     single { OpenRouterWhisper(get(AI_HTTP_CLIENT), get()) }
     single { SpeechRouter(get(), get(), get()) }

@@ -44,11 +44,19 @@ interface Recognizer {
 
     /** Пословно, для выравнивания с текстом книги; не умеет — отдаёт фразы. */
     suspend fun transcribeWords(pcm: FloatArray, language: String?, threads: Int): Transcription
+
+    /**
+     * Речь → английский текст (задача Whisper «translate») для переводчика субтитров. Облако такого
+     * не делает: перевод только на устройстве, поэтому по умолчанию null.
+     */
+    suspend fun transcribeToEnglish(pcm: FloatArray, language: String?, threads: Int): Transcription? = null
 }
 
 internal class OnDeviceRecognizer(private val engine: SpeechEngine, model: WhisperModel, private val file: File) : Recognizer {
     override val id = model.name
     override val cloud = false
+    override suspend fun transcribeToEnglish(pcm: FloatArray, language: String?, threads: Int) =
+        engine.transcribeToEnglish(file, pcm, language, threads) {}
     override suspend fun transcribe(pcm: FloatArray, language: String?, threads: Int, onProgress: (Int) -> Unit) =
         engine.transcribe(file, pcm, language, threads, onProgress)
     override suspend fun transcribeWords(pcm: FloatArray, language: String?, threads: Int) =

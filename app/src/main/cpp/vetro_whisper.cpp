@@ -41,7 +41,7 @@ Java_com_example_myapplication_media_subtitles_whisper_WhisperCppEngine_nativeFr
 
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_example_myapplication_media_subtitles_whisper_WhisperCppEngine_nativeTranscribe(
-        JNIEnv *env, jclass, jlong context, jfloatArray pcm, jstring language, jint threads, jboolean words, jobject progress_sink) {
+        JNIEnv *env, jclass, jlong context, jfloatArray pcm, jstring language, jint threads, jboolean words, jboolean translate, jobject progress_sink) {
     auto *ctx = reinterpret_cast<whisper_context *>(context);
     const jsize count = env->GetArrayLength(pcm);
     std::vector<float> samples(static_cast<size_t>(count));
@@ -55,7 +55,8 @@ Java_com_example_myapplication_media_subtitles_whisper_WhisperCppEngine_nativeTr
     params.n_threads = threads;
     params.language = lang_code == "auto" ? "auto" : lang_code.c_str();
     params.detect_language = false;
-    params.translate = false;
+    // Задача translate: речь на любом языке выходит английским текстом (переводчику субтитров нужен только английский).
+    params.translate = translate == JNI_TRUE;
     params.print_progress = false;
     params.print_realtime = false;
     params.print_timestamps = false;
