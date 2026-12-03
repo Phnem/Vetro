@@ -46,7 +46,7 @@ class SubtitleTranslationService(
     fun translatorFor(language: String): PhraseTranslator? {
         val ref = packs.refOf(language) ?: return null
         val dir = packs.readyDir(ref.pack) ?: return null
-        return PhraseTranslator { text -> translate(ref, dir, text) }
+        return PhraseTranslator { text -> tidy(language, translate(ref, dir, text)) }
     }
 
     /** Версия пакета языка для ключа кэша субтитров: новый пакет — новый перевод. */
@@ -79,5 +79,13 @@ class SubtitleTranslationService(
     companion object {
         const val IDLE_MS = 60_000L
         private const val VERSION_CHARS = 8
+
+        /** Японская модель Opus-MT отдаёт слова через пробел («わたし は あなた が»): между знаками письма пробел лишний. */
+        private const val JA = "\\u3040-\\u30FF\\u4E00-\\u9FFF\\u3001\\u3002\\uFF01\\uFF1F"
+        private val JAPANESE_GAP = Regex("(?<=[$JA])\\s+(?=[$JA])")
+
+        /** Правки вывода модели по языку; для остальных языков текст не трогаем. */
+        fun tidy(language: String, text: String): String =
+            if (language == "ja") JAPANESE_GAP.replace(text, "").trim() else text.trim()
     }
 }

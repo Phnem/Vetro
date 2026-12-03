@@ -117,7 +117,8 @@ def main():
             "eos": cfg.eos_token_id,
             "unk": tok.unk_token_id,
             "decoder_start": cfg.decoder_start_token_id,
-            "max_length": cfg.max_length,
+            # У bible-моделей max_length в конфиге пуст (None): телефону нужно число, декодер всё равно режет по длине фразы.
+            "max_length": cfg.max_length or 512,
             "bytes": final,
         },
         open(os.path.join(args.out, "meta.json"), "w", encoding="utf-8"),
