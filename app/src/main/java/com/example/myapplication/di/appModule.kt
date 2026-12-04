@@ -54,6 +54,33 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val appModule = module {
+    single { com.example.myapplication.agent.AgentPreferences(get(named("settings")), get()) }
+    single { com.example.myapplication.agent.AgentSubtitleCheck() }
+    single {
+        com.example.myapplication.agent.ToolRegistry(
+            com.example.myapplication.agent.collectionTools(
+                com.example.myapplication.agent.LocalAgentLibrary(
+                    repository = get(),
+                    db = get(),
+                    secret = com.example.myapplication.data.local.SecretFolderStore(get(named("settings"))),
+                    mediaCatalog = get(),
+                    bookCatalog = get(),
+                    books = get(),
+                    addBook = get(),
+                    addMedia = get(),
+                    statuses = get(),
+                    playback = get(),
+                    reading = get(),
+                    mangaBindings = get(),
+                    episodeRatings = get(),
+                    tracking = get(),
+                    web = get(),
+                    player = get(),
+                ),
+            ),
+            journal = get(),
+        )
+    }
     single { StatsPhraseCatalog(androidContext()) }
     single { ResolveStatsFooterPhraseUseCase(catalog = get(), settingsDataStore = get(named("settings"))) }
     single<AnimeRepository> { AnimeRepository(apiService = get(), localDataSource = get(), titleTracking = get()) }

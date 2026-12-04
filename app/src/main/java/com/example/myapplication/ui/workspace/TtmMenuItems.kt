@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.agent.AgentStrings
 import com.example.myapplication.network.AppLanguage
 import com.phnem.vetro.R
 
@@ -35,9 +36,10 @@ fun ttmMenuItems(
     onSync: () -> Unit,
     onAdd: () -> Unit,
     onDonate: () -> Unit,
+    onAgent: (() -> Unit)? = null,
 ): List<TtmMenuItem> {
     val ru = language == AppLanguage.RU
-    return listOf(
+    return listOfNotNull(
         TtmMenuItem(
             label = if (ru) "Статистика" else "Stats",
             onClick = onStats,
@@ -68,6 +70,11 @@ fun ttmMenuItems(
             onClick = onAdd,
         ) { tint ->
             Icon(Icons.Rounded.Add, null, Modifier.size(20.dp), tint)
+        },
+        onAgent?.let { open ->
+            TtmMenuItem(label = AgentStrings(ru).title, onClick = open) { tint ->
+                Icon(painterResource(R.drawable.ph_sparkle_fill), null, Modifier.size(20.dp), tint)
+            }
         },
         TtmMenuItem(
             label = if (ru) "Поддержать" else "Donate",

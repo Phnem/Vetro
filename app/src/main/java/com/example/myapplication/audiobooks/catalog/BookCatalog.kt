@@ -65,6 +65,15 @@ class BookCatalogApi(
         }
     }
 
+    internal suspend fun byVetroId(vid: String): CatalogBook? = withContext(Dispatchers.IO) {
+        val url = "$apiV1/books/$vid".toHttpUrlOrNull() ?: return@withContext null
+        http.newCall(Request.Builder().url(url).build()).await().use { response ->
+            if (!response.isSuccessful) return@use null
+            val item = json.parseToJsonElement(response.body.string()) as? JsonObject ?: return@use null
+            parse(item)?.takeIf { it.id == vid.toIntOrNull() }
+        }
+    }
+
     internal fun parse(o: JsonObject): CatalogBook? {
         val id = o["id"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: return null
         fun s(k: String) = o[k]?.jsonPrimitive?.contentOrNull

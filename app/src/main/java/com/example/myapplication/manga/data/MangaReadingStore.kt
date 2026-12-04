@@ -286,6 +286,33 @@ class MangaReadingStore(
         }
     }
 
+    /** Combine chapter progress and keep read markers when duplicate manga entries are merged. */
+    internal suspend fun mergeTitleProgress(keepId: String, dropIds: List<String>) {
+        writeMutex.withLock {
+            dataStore.edit { prefs ->
+                val key = progressKey(keepId)
+                val snapshot = decodeSnapshot(prefs[key])
+                val original = snapshot.progress()
+                val merged = original.toMutableMap()
+                for (id in dropIds) for ((chapter, copy) in decode(prefs[progressKey(id)])) {
+                    val keep = merged[chapter]
+                    val furthest = if (keep == null || copy.fraction > keep.fraction) copy else keep
+                    merged[chapter] = furthest.copy(
+                        read = copy.read || keep?.read == true,
+                        rereads = maxOf(copy.rereads, keep?.rereads ?: 0),
+                    )
+                }
+                if (merged != original) {
+                    val now = System.currentTimeMillis()
+                    val updated = merged.mapValues { (chapter, value) ->
+                        if (original[chapter] == value) value else value.copy(updatedAt = maxOf(value.updatedAt, now))
+                    }
+                    prefs[key] = json.encodeToString(snapshot.withProgress(updated))
+                }
+            }
+        }
+    }
+
     /**
      * Применение облачных записей поверх локальных: последняя запись выигрывает по `updatedAt`.
      * Отметка `read` при этом липкая и на merge — она не снимается более новой записью с

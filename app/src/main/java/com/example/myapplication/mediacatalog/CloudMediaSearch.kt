@@ -1,6 +1,7 @@
 package com.example.myapplication.mediacatalog
 
 import com.example.myapplication.audiobooks.catalog.BookCatalogConfig
+import com.example.myapplication.media.source.await
 import com.example.myapplication.network.ApiSearchResult
 import com.example.myapplication.network.AppContentType
 import com.example.myapplication.network.AppLanguage
@@ -81,11 +82,32 @@ class CloudMediaSearch(
     internal fun parse(body: String, contentType: AppContentType, language: AppLanguage): List<ApiSearchResult> =
         json.parseToJsonElement(body).jsonObject["items"]?.jsonArray.orEmpty().mapNotNull { toResult(it.jsonObject, contentType, language) }
 
+    internal suspend fun byVetroId(id: String, language: AppLanguage): ApiSearchResult? = withContext(Dispatchers.IO) {
+        val url = "$apiV1/media/$id".toHttpUrlOrNull() ?: return@withContext null
+        http.newCall(Request.Builder().url(url).build()).await().use { response ->
+            if (!response.isSuccessful) return@use null
+            val row = json.parseToJsonElement(response.body.string()) as? JsonObject ?: return@use null
+            if (row.string("id") != id) return@use null
+            val type = when (row.string("kind")) {
+                "anime" -> AppContentType.ANIME
+                "movie" -> AppContentType.MOVIE
+                "tv" -> AppContentType.SERIES
+                else -> return@use null
+            }
+            toResult(row, type, language, allowVetroOnly = true)
+        }
+    }
+
     /**
      * Запись облака в тот же вид, что дают прежние источники: по id в других базах (AniList, Shikimori, MAL, TMDB) результат открывается и
      * добавляется прежним путём. Записи без таких id пропускаются: открыть их было бы нечем.
      */
-    internal fun toResult(o: JsonObject, contentType: AppContentType, language: AppLanguage): ApiSearchResult? {
+    internal fun toResult(
+        o: JsonObject,
+        contentType: AppContentType,
+        language: AppLanguage,
+        allowVetroOnly: Boolean = false,
+    ): ApiSearchResult? {
         fun s(k: String) = o[k]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         val ext = o["ext"]?.jsonObject
         fun id(k: String) = ext?.get(k)?.jsonPrimitive?.intOrNull
@@ -104,16 +126,17 @@ class CloudMediaSearch(
             anilist = id("anilist"), mal = id("mal"), shikimori = id("shikimori"),
             tmdb = id("tmdb"), imdb = ext?.get("imdb")?.jsonPrimitive?.contentOrNull, tvdb = id("tvdb"),
         )
-        val (source, externalId) = when (contentType) {
+        val externalSource = when (contentType) {
             AppContentType.ANIME -> when {
                 ids.anilist != null -> "AniList" to ids.anilist.toString()
                 ids.shikimori != null -> "Shikimori" to ids.shikimori.toString()
                 ids.mal != null -> "MAL" to ids.mal.toString()
-                else -> return null
+                else -> null
             }
-            AppContentType.MOVIE, AppContentType.SERIES -> ids.tmdb?.let { "TMDB" to it.toString() } ?: return null
+            AppContentType.MOVIE, AppContentType.SERIES -> ids.tmdb?.let { "TMDB" to it.toString() }
             else -> return null
         }
+        val (source, externalId) = externalSource ?: if (allowVetroOnly) "Vetro" to cloudId else return null
         // Вкладка «TV Series» отдаёт и фильмы: у каждой записи свой тип по базе, из которой она пришла (id TMDB фильма и сериала не совпадают по смыслу).
         val itemType = when {
             contentType == AppContentType.ANIME -> AppContentType.ANIME

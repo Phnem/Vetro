@@ -30,6 +30,11 @@ private fun Anime.externalIds(): List<Pair<String, Int>> = buildList {
     kinopoiskId?.let { add("kinopoisk" to it) }
 }
 
+/** Candidate index only. In particular, conflicting TMDB ids must still be checked by [isDuplicate]. */
+internal fun duplicateCandidateKeys(value: Anime): List<String> =
+    value.externalIds().map { (source, id) -> "${value.mediaType}/$source/$id" } +
+        value.titleKeys().map { "${value.mediaType}/title/$it" }
+
 /**
  * Одна ли это запись.
  *

@@ -1,6 +1,10 @@
 package com.example.myapplication.ui.workspace
 
 import com.example.myapplication.ui.shared.PlacedCoordinates
+import com.example.myapplication.agent.AgentPreferences
+import com.example.myapplication.agent.AgentResult
+import com.example.myapplication.agent.AgentSheet
+import com.example.myapplication.network.AppLanguage
 import com.example.myapplication.ui.shared.theme.IosScroll
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
@@ -125,6 +129,17 @@ fun WorkspaceScreen(
     // Меню последнего гнезда дока раскрывается поверх страницы, поэтому его состояние живёт
     // рядом с доком, а не внутри какой-либо страницы.
     var menuOpen by remember { mutableStateOf(false) }
+    val agentPreferences: AgentPreferences = koinInject()
+    val agentEnabled by agentPreferences.enabled.collectAsStateWithLifecycle(initialValue = false)
+    val agentStatus by agentPreferences.status.collectAsStateWithLifecycle()
+    val availableAgent = (agentStatus as? AgentResult.Success)?.value?.takeIf {
+        agentEnabled && it.enabled && it.entitled && (it.skill ?: 0) >= 2
+    }
+    var showAgent by remember { mutableStateOf(false) }
+    LaunchedEffect(agentEnabled, menuOpen) {
+        if (agentEnabled && (menuOpen || agentStatus == null)) agentPreferences.refresh()
+    }
+    LaunchedEffect(availableAgent != null) { if (availableAgent == null) showAgent = false }
     // Точка, из которой растёт меню: снимается по нажатию на гнездо, а не пишется на каждом
     // кадре, пока док едет (раньше это пересобирало всю рабочую область на кадр).
     var menuOrigin by remember { mutableStateOf<Rect?>(null) }
@@ -152,7 +167,7 @@ fun WorkspaceScreen(
         WorkspacePage.SETTINGS -> settingsDockVisible
         else -> true
     }
-    val dockHidden = homeOverlayVisible || settingsOverlayVisible || booksOverlayVisible || showSyncPanel || !pageDockVisible
+    val dockHidden = homeOverlayVisible || settingsOverlayVisible || booksOverlayVisible || showSyncPanel || showAgent || !pageDockVisible
     // Капсула мини-плеера аудиокниг стоит над доком, пока он на экране (высота капсулы дока + отступ).
     val miniClearanceOwner = remember { Any() }
     SideEffect { MiniPlayerClearance.set(miniClearanceOwner, if (dockHidden) 0.dp else CapsuleDockInset - 12.dp) }
@@ -219,7 +234,7 @@ fun WorkspaceScreen(
     // фона просим узел перезаписать её — тем же приёмом, что в списке главной (см. GlassBackdropRecovery).
     val backdropRedraw = remember { mutableIntStateOf(0) }
     GlassBackdropRecovery(
-        overlayActive = menuOpen || showSyncPanel || showStats || showCalendar,
+        overlayActive = menuOpen || showSyncPanel || showStats || showCalendar || showAgent,
         effectsSettled = true,
         onRedraw = { backdropRedraw.intValue++ },
     )
@@ -352,7 +367,7 @@ fun WorkspaceScreen(
             origin = menuOrigin,
             backdrop = backdrop,
             onDismiss = { menuOpen = false },
-            items = remember(language) { ttmMenuItems(
+            items = remember(language, availableAgent != null) { ttmMenuItems(
                 language = language,
                 onStats = { showStats = true },
                 onCalendar = { showCalendar = true },
@@ -370,7 +385,17 @@ fun WorkspaceScreen(
                         context.startActivity(Intent(Intent.ACTION_VIEW, DONATION_URL.toUri()))
                     }
                 },
+                onAgent = if (availableAgent != null) ({ showAgent = true }) else null,
             ) },
+        )
+
+        AgentSheet(
+            visible = showAgent && availableAgent != null,
+            quota = availableAgent?.quota,
+            ru = language == AppLanguage.RU,
+            backdrop = backdrop,
+            onDismiss = { showAgent = false },
+            modifier = Modifier.zIndex(9f),
         )
 
         // Секретная папка накрывает всё, включая док.

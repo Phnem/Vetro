@@ -50,6 +50,22 @@ class MangaBindingStore(context: Context) {
         store.update { it + (binding.animeId to binding) }
     }
 
+    /** Keep a source that both the surviving title and the imported chapter keys can use. */
+    internal suspend fun keepBindingOnMerge(keepId: String, dropIds: List<String>, withProgress: Set<String>): Boolean {
+        var compatible = false
+        store.update { bindings ->
+            val candidates = (listOf(keepId) + dropIds).mapNotNull(bindings::get)
+            val selected = candidates.firstOrNull()
+            if (selected != null && (candidates.any { it.sourceId != selected.sourceId || it.mangaKey != selected.mangaKey } ||
+                    withProgress.any { it !in bindings })
+            ) return@update bindings
+            compatible = true
+            if (selected == null || keepId in bindings) bindings
+            else bindings + (keepId to selected.copy(animeId = keepId))
+        }
+        return compatible
+    }
+
     /** Пользователь ошибся источником — привязку надо уметь снять, а не только переписать. */
     suspend fun remove(animeId: String) {
         store.update { it - animeId }

@@ -4,6 +4,9 @@ import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.glassControl
 import com.example.myapplication.ui.shared.rememberPinnableBackdrop
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.myapplication.agent.AgentPreferences
+import com.example.myapplication.agent.AgentStrings
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
@@ -281,6 +284,12 @@ fun SettingsScreen(
     val settingsStore: DataStore<Preferences> = koinInject(qualifier = named("settings"))
     val reducedMotion = rememberReducedMotion()
     val ruUi = uiState.language == AppLanguage.RU
+    val agentPreferences: AgentPreferences = koinInject()
+    val agentEnabled by agentPreferences.enabled.collectAsStateWithLifecycle(initialValue = false)
+    val agentStatus by agentPreferences.status.collectAsStateWithLifecycle()
+    val agentStrings = remember(ruUi) { AgentStrings(ruUi) }
+    val agentScope = rememberCoroutineScope()
+    LaunchedEffect(agentEnabled) { if (agentEnabled && agentStatus == null) agentPreferences.refresh() }
     LaunchedEffect(help.sheetOpen) { if (help.sheetOpen) activeSheet = SettingsOverlaySheet.Help }
     LaunchedEffect(activeSheet) { if (activeSheet != SettingsOverlaySheet.Help && help.sheetOpen) help.close() }
     var showDeveloperSection by rememberSaveable { mutableStateOf(false) }
@@ -608,6 +617,24 @@ fun SettingsScreen(
                                         isDark = isDark,
                                         onHaptic = { performHaptic(view, Haptic.Light) },
                                         onOpenModels = { activeSheet = SettingsOverlaySheet.MangaModels },
+                                    )
+                                },
+                                {
+                                    IosRow(
+                                        title = agentStrings.enable,
+                                        subtitle = agentStrings.preferenceStatus(agentEnabled, agentStatus),
+                                        isDark = isDark,
+                                        iconRes = R.drawable.ph_sparkle_fill,
+                                        iconWell = false,
+                                        trailing = {
+                                            IosSwitch(
+                                                checked = agentEnabled,
+                                                onCheckedChange = { value ->
+                                                    performHaptic(view, Haptic.Light)
+                                                    agentScope.launch { agentPreferences.setEnabled(value) }
+                                                },
+                                            )
+                                        },
                                     )
                                 },
                                 {

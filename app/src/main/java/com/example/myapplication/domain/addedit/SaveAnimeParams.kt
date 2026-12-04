@@ -1,6 +1,7 @@
 package com.example.myapplication.domain.addedit
 
 import com.example.myapplication.data.models.MediaType
+import com.example.myapplication.data.models.WatchStatus
 
 /**
  * Параметры сохранения аниме. Domain-слой не зависит от UI (AddEditUiState).
@@ -44,4 +45,5 @@ data class SaveAnimeParams(
     val kinopoiskNotFoundAt: Long? = null,
     /** Год релиза из результата поиска; null при правке — тогда сохраняется уже записанный год. */
     val releaseYear: Int? = null,
+    val initialWatchStatus: WatchStatus? = null,
 )

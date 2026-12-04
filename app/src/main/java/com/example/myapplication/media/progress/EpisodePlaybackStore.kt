@@ -298,6 +298,35 @@ class EpisodePlaybackStore(
         }
     }
 
+    /** Preserve the furthest playback or watched marker for each episode before deleting duplicates. */
+    internal suspend fun mergeTitleProgress(keepId: String, dropIds: List<String>) {
+        writeMutex.withLock {
+            edit { prefs ->
+                val key = progressKey(keepId)
+                val original = decode(prefs[key])
+                val merged = original.toMutableMap()
+                for (id in dropIds) for ((episode, copy) in decode(prefs[progressKey(id)])) {
+                    val keep = merged[episode]
+                    val preferred = when {
+                        keep == null -> copy
+                        keep.unwatched && keep.updatedAt >= copy.updatedAt -> keep
+                        copy.watched && !keep.watched -> copy
+                        keep.watched && !copy.watched -> keep
+                        !copy.unwatched && copy.fraction > keep.fraction -> copy
+                        else -> keep
+                    }
+                    merged[episode] = preferred.copy(rewatchCount = maxOf(copy.rewatchCount, keep?.rewatchCount ?: 0))
+                }
+                if (merged != original) {
+                    val now = System.currentTimeMillis()
+                    prefs[key] = encode(merged.mapValues { (episode, value) ->
+                        if (original[episode] == value) value else value.copy(updatedAt = maxOf(value.updatedAt, now))
+                    })
+                }
+            }
+        }
+    }
+
     /**
      * Применение облачных записей поверх локальных: последняя запись выигрывает по [updatedAt].
      *

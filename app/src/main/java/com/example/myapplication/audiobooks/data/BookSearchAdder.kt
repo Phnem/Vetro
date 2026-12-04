@@ -144,6 +144,23 @@ class BookSearchAdder(
     /** Книга каталога: озвучку берём у источников, всё остальное (название, автор, обложка) — из каталога. */
     private suspend fun addCatalog(book: SourceBook): Boolean {
         val cat = catalogBooks[book.ref.key] ?: return false
+        return addCatalog(book, cat)
+    }
+
+    internal suspend fun addCatalogEntry(book: CatalogBook, english: Boolean): Boolean = addCatalog(
+        SourceBook(
+            ref = SourceBookRef(CATALOG_SOURCE, book.vid),
+            title = book.title(english),
+            authors = listOf(book.author(english)).filter(String::isNotBlank),
+            narrators = emptyList(),
+            coverUrl = catalog?.coverUrl(book),
+            durationSec = null,
+            year = book.year,
+        ),
+        book,
+    )
+
+    private suspend fun addCatalog(book: SourceBook, cat: CatalogBook): Boolean {
         val titles = listOfNotNull(book.title, cat.ru, cat.en).distinct()
         val authors = book.authors
         val audio = audioHints[cat.vid] ?: findAudio(titles, listOfNotNull(cat.ruAuthor, cat.enAuthor).filter { it.isNotBlank() })

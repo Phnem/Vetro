@@ -8,6 +8,7 @@ import com.example.myapplication.data.models.AnimeUpdate
 import com.example.myapplication.data.models.MediaType
 import com.example.myapplication.data.models.RatingScale
 import com.example.myapplication.data.models.WatchStatus
+import com.example.myapplication.domain.search.isDuplicate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -128,17 +129,51 @@ class AnimeLocalDataSource(
 
     suspend fun deleteAnime(id: String): Unit = withContext(Dispatchers.IO) {
         val database = db()
-        database.animeQueries.transaction {
-            // Аудиокниги в общей облачной таблице не живут, отмечать их незачем.
-            val mediaType = database.animeQueries.getAnimeById(id).executeAsOneOrNull()?.mediaType
-            if (mediaType != null && mediaType != "AUDIOBOOK") {
-                database.syncQueries.addPendingDeletion(id, System.currentTimeMillis())
-            }
-            database.animeQueries.deleteAnimeTags(id)
-            database.animeQueries.deleteAnime(id)
-        }
+        database.animeQueries.transaction { deleteTitle(database, id) }
         mirrorCoordinator.requestExportIfEnabled()
     }
+
+    private fun deleteTitle(database: AnimeDatabase, id: String) {
+        // Аудиокниги в общей облачной таблице не живут, отмечать их незачем.
+        val mediaType = database.animeQueries.getAnimeById(id).executeAsOneOrNull()?.mediaType
+        if (mediaType != null && mediaType != "AUDIOBOOK") {
+            database.syncQueries.addPendingDeletion(id, System.currentTimeMillis())
+        }
+        database.animeQueries.deleteAnimeTags(id)
+        database.animeQueries.deleteAnime(id)
+    }
+
+    internal suspend fun setCollectionRating(id: String, rating: Float): Unit = withContext(Dispatchers.IO) {
+        db().animeQueries.setCollectionRating(RatingScale.displayToStored(rating).toLong(), System.currentTimeMillis(), id)
+        mirrorCoordinator.requestExportIfEnabled()
+    }
+
+    internal fun nonPublicCollectionIds(): Set<String> = db().animeQueries.getNonPublicCollectionIds().executeAsList().toSet()
+
+    internal suspend fun mergeCollectionDuplicates(expectedKeep: Anime, expectedDrop: List<Anime>): Boolean =
+        withContext(Dispatchers.IO) {
+            val database = db()
+            val merged = database.animeQueries.transactionWithResult {
+                val nonPublic = nonPublicCollectionIds()
+                if (expectedKeep.id in nonPublic || expectedDrop.any { it.id in nonPublic }) return@transactionWithResult false
+                val keep = getAnimeById(expectedKeep.id) ?: return@transactionWithResult false
+                if (keep.title != expectedKeep.title) return@transactionWithResult false
+                val drop = expectedDrop.map { expected ->
+                    getAnimeById(expected.id)?.takeIf { it.title == expected.title && isDuplicate(keep, it) }
+                        ?: return@transactionWithResult false
+                }
+                val rating = keep.rating.takeIf { it > 0f } ?: drop.maxOf { it.rating }
+                if (rating != keep.rating) {
+                    database.animeQueries.setCollectionRating(
+                        RatingScale.displayToStored(rating).toLong(), System.currentTimeMillis(), keep.id,
+                    )
+                }
+                for (entry in drop) deleteTitle(database, entry.id)
+                true
+            }
+            if (merged) mirrorCoordinator.requestExportIfEnabled()
+            merged
+        }
 
     suspend fun insertAllAnime(list: List<Anime>): Unit = withContext(Dispatchers.IO) {
         val database = db()

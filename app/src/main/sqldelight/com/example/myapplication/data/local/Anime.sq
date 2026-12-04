@@ -318,6 +318,14 @@ UPDATE anime
 SET watch_status = ?, updatedAt = ?, sync_status = 'PENDING_UPDATE'
 WHERE id = ?;
 
+setCollectionRating:
+UPDATE anime
+SET rating = ?, updatedAt = ?, sync_status = 'PENDING_UPDATE'
+WHERE id = ? AND isPrivate = 0 AND deletedAt IS NULL;
+
+getNonPublicCollectionIds:
+SELECT id FROM anime WHERE isPrivate != 0 OR deletedAt IS NOT NULL;
+
 -- Год — вспомогательное поле для фильтра: updatedAt не трогаем, иначе фоновый догон года
 -- «освежал» бы каждую запись и затирал облачную версию при синке.
 setReleaseYear:

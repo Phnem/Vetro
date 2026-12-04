@@ -59,7 +59,7 @@ class SaveAnimeUseCase(
             kinopoiskId = params.kinopoiskId,
             tmdbNotFoundAt = params.tmdbNotFoundAt,
             kinopoiskNotFoundAt = params.kinopoiskNotFoundAt,
-            watchStatus = existing?.watchStatus,
+            watchStatus = if (isNew) params.initialWatchStatus else existing?.watchStatus,
             // Форма IMDb id не показывает и в параметрах не носит: без этого правка стирала бы его.
             imdbId = existing?.imdbId,
             releaseYear = params.releaseYear ?: existing?.releaseYear,

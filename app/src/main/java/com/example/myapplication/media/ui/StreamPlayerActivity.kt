@@ -77,6 +77,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import com.example.myapplication.agent.AgentSubtitleCheck
+import com.example.myapplication.agent.agentSubtitleResult
+import com.example.myapplication.agent.toolError
+import kotlinx.serialization.json.JsonObject
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -197,6 +202,7 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
     private val audioExtractor: AudioExtractor by inject()
     // Проверка синхронизации подгруженных субтитров: живёт, пока открыт плеер.
     private val syncController by lazy { SubtitleSyncController(audioExtractor, java.io.File(cacheDir, "subtitles")) }
+    private val agentSubtitleCheck: AgentSubtitleCheck by inject()
     private val enrichmentCoordinator: CollectionEnrichmentCoordinator by inject()
     private val settings: DataStore<Preferences> by inject(named("settings"))
     private val playbackPrefs: com.example.myapplication.media.prefs.ContentPlaybackPreferences by inject()
@@ -657,6 +663,46 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                             .flatMap { group -> (0 until group.length).filter(group::isTrackSelected).map { group.getTrackFormat(it).id } }
                             .mapNotNull(::syncKeyOf)
                         current.subtitles.firstOrNull { it.isUserAdded && syncKeyOf(it.id) in selected }
+                    }
+                    val agentCheck by rememberUpdatedState<suspend () -> JsonObject> {
+                        if (isFinishing || isDestroyed ||
+                            !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && !isInPictureInPictureMode
+                        ) {
+                            toolError("player_not_open")
+                        } else {
+                            val track = selectedUserSubtitle()
+                            val key = syncKeyOf(track?.id)
+                            if (track == null || key == null || playerDurationMs <= 0) {
+                                toolError("no_subtitle_track")
+                            } else {
+                                val previous = syncController.state.value
+                                if (key in previous.keys && (previous is SyncState.Done || previous is SyncState.Applied)) {
+                                    agentSubtitleResult(previous)
+                                } else {
+                                    val checked = kotlinx.coroutines.withTimeoutOrNull(60_000) {
+                                        if (previous !is SyncState.Checking || key !in previous.keys) {
+                                            // The check is owned by the player, just like the subtitle menu action.
+                                            syncController.check(
+                                                scope = scope,
+                                                track = track,
+                                                mediaItem = StreamingPlaybackSessionFactory.buildMediaItem(current),
+                                                sourceFactory = StreamingPlaybackSessionFactory.mediaSourceFactory(
+                                                    this@StreamPlayerActivity, okHttpClient, current,
+                                                ),
+                                                durationMs = playerDurationMs,
+                                            )
+                                        }
+                                        syncController.state.first { state -> state !is SyncState.Checking }
+                                    }
+                                    if (checked == null || key !in checked.keys) toolError("subtitle_check_unavailable")
+                                    else agentSubtitleResult(checked)
+                                }
+                            }
+                        }
+                    }
+                    DisposableEffect(agentSubtitleCheck) {
+                        val detach = agentSubtitleCheck.attach { agentCheck() }
+                        onDispose(detach)
                     }
 
                     /**

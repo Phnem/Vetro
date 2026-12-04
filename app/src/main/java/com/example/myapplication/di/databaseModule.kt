@@ -3,6 +3,7 @@ package com.example.myapplication.di
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.myapplication.data.ai.AiCredentialsStore
 import com.example.myapplication.data.local.AnimeLocalDataSource
@@ -23,6 +24,7 @@ import com.example.myapplication.domain.RealIdGenerator
 import com.example.myapplication.domain.addedit.GetAnimeForEditUseCase
 import com.example.myapplication.domain.addedit.SaveAnimeUseCase
 import com.example.myapplication.sync.ExternalListSyncCoordinator
+import java.io.File
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -35,6 +37,10 @@ private val Context.playbackDataStore: DataStore<Preferences> by preferencesData
 private val Context.supportDataStore: DataStore<Preferences> by preferencesDataStore(name = "support_prefs")
 
 val databaseModule = module {
+    single<com.example.myapplication.agent.AgentJournal> {
+        val file = File(androidContext().noBackupFilesDir, "agent_actions.preferences_pb")
+        com.example.myapplication.agent.PreferencesAgentJournal(PreferenceDataStoreFactory.create { file })
+    }
     single { VetroStoragePaths(androidContext()) }
     single { SQLDelightDatabaseFactory(androidContext()) }
     single { get<SQLDelightDatabaseFactory>().getDatabase() }

@@ -162,7 +162,8 @@ class AddFromApiUseCase(
     private val repository: AnimeRepository,
 ) {
     suspend operator fun invoke(
-        result: ApiSearchResult
+        result: ApiSearchResult,
+        initialWatchStatus: com.example.myapplication.data.models.WatchStatus? = null,
     ): Result<AddFromApiOutcome> = runSuspendCatching {
         // Проверка дубликата — до всякой работы. Раньше её не было вовсе, и каждый вызов начинался
         // с генерации нового UUID: N нажатий давали N записей. Проверять надо именно здесь, а не в
@@ -201,7 +202,7 @@ class AddFromApiUseCase(
             rating10 = rating10,
             dateAdded = idGenerator.currentTimeMillis(),
         )
-        saveAnimeUseCase(params)
+        saveAnimeUseCase(params.copy(initialWatchStatus = initialWatchStatus)).getOrThrow()
         AddFromApiOutcome.ADDED
     }
 
