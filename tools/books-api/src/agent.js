@@ -263,6 +263,26 @@ function toModelMessage(m) {
   return m;
 }
 
+export function modelTurn(history, { lang, now, toolsAllowed, clientTools }) {
+  return {
+    messages: [{ role: "system", content: systemPrompt(lang, now, toolsAllowed) }, ...history.map(toModelMessage)],
+    tools: toolsAllowed ? visibleTools(clientTools).map(toolDef) : [],
+  };
+}
+
+export function modelRequest({ messages, tools }, { fallback = false, thinking } = {}) {
+  const p = manifest.params;
+  const request = { messages, stream: false, temperature: p.temperature };
+  if (tools.length) request.tools = tools;
+  if (fallback) request.max_tokens = p.maxCompletion;
+  else Object.assign(request, {
+    top_p: p.top_p,
+    max_completion_tokens: p.maxCompletion,
+    chat_template_kwargs: thinking === undefined ? p.chat_template_kwargs : { ...p.chat_template_kwargs, enable_thinking: thinking },
+  });
+  return request;
+}
+
 /** Ответ модели в двух видах Workers AI: choices[0].message.{content,tool_calls} и верхнеуровневые response / tool_calls. */
 export function parseModelOutput(out, round, usedIds = new Set()) {
   const msg = out?.choices?.[0]?.message ?? {};
@@ -283,13 +303,10 @@ export function parseModelOutput(out, round, usedIds = new Set()) {
 }
 
 async function askModel(deps, prepareStep) {
-  const p = manifest.params;
   const attempt = async (model, fallback) => {
-    const { messages, tools, step, toolsAllowed } = await prepareStep();
-    const request = { messages, stream: false, temperature: p.temperature };
-    if (tools.length) request.tools = tools;
-    if (fallback) request.max_tokens = p.maxCompletion;
-    else Object.assign(request, { top_p: p.top_p, max_completion_tokens: p.maxCompletion, chat_template_kwargs: p.chat_template_kwargs });
+    const turn = await prepareStep();
+    const { messages, step, toolsAllowed } = turn;
+    const request = modelRequest(turn, { fallback });
     try {
       const out = await deps.ai(model, request);
       const parsed = parseModelOutput(out, 0);
@@ -316,7 +333,7 @@ const titleFields = (it) => {
 };
 
 /** Инструменты каталога идут по обычным маршрутам Worker (deps.catalog), со своим кэшем и ограничением частоты. */
-async function runServerTool(name, args, deps) {
+export async function runServerTool(name, args, deps) {
   if (!deps.catalog) return { error: "catalog_unavailable" };
   if (name === "search_catalog") {
     const limit = Math.min(args.limit ?? 8, 10);
@@ -455,8 +472,7 @@ export async function handleAgent(request, env, ctx, principal, deps = {}) {
           return {
             step,
             toolsAllowed,
-            messages: [{ role: "system", content: systemPrompt(lang, now, toolsAllowed) }, ...conv.map(toModelMessage)],
-            tools: toolsAllowed ? tools.map(toolDef) : [],
+            ...modelTurn(conv, { lang, now, toolsAllowed, clientTools: body.client_tools }),
           };
         });
         model = answer.model;
