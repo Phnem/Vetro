@@ -10,7 +10,7 @@ import com.example.myapplication.media.subtitles.SubtitlePage
 import com.example.myapplication.media.subtitles.SubtitleSource
 import com.example.myapplication.media.subtitles.WhisperUi
 import com.example.myapplication.media.subtitles.activeSubtitleSource
-import com.example.myapplication.media.subtitles.cloudSourceOffer
+import com.example.myapplication.media.subtitles.cloudSource
 import com.example.myapplication.media.subtitles.subtitleMenu
 import com.example.myapplication.media.subtitles.whisper.ModelState
 import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
@@ -124,6 +124,7 @@ class CloudSubtitlesTest {
             requests += request
             return next
         }
+        override suspend fun sources(query: WyzieQuery): List<WyzieOffer> = emptyList()
     }
 
     private fun sourceTrack(text: String = "1\n00:00:01,000 --> 00:00:02,000\nHello\n\n"): VetroSubtitleTrack {
@@ -147,7 +148,8 @@ class CloudSubtitlesTest {
         assertEquals("ru", api.requests.single().target)
         assertEquals("en", api.requests.single().providerLanguage)
         assertEquals(5_000L, api.requests.single().fromMs)
-        assertTrue(api.requests.single().srt.contains("Hello"))
+        assertTrue(api.requests.single().srt!!.contains("Hello"))
+        assertNull(api.requests.single().sourceRef)
         assertEquals(CloudSrt.encode(done.cues), File(java.net.URI(first.track.url)).readText())
 
         val second = service.translate(offer, "ru", CloudMeta(), 0, ru = true)
@@ -209,18 +211,71 @@ class CloudSubtitlesTest {
     @Test
     fun `the AI page explains why it is empty`() {
         fun labels(ui: OpenSubtitlesUi) = subtitleMenu(SubtitlePage.CLOUD, emptyList(), ui, whisper, ru = true).map { it.label }
-        assertEquals(listOf("Нужен ключ OpenSubtitles в «Источниках»"), labels(os(configured = false)))
+        assertEquals(listOf("Нужен ключ OpenSubtitles в «Источниках»"), labels(os(offers = emptyList(), configured = false)))
         assertEquals(listOf("Поиск субтитров…"), labels(os(offers = emptyList(), searching = true)))
         assertEquals(listOf("Для этой серии нет файла субтитров"), labels(os(offers = emptyList())))
         assertEquals(listOf("Переводим серию…"), labels(os(cloud = CloudUi(busy = true))))
     }
 
+    private val wyzieEn = WyzieOffer(ref = "ref-en", language = "en", release = "WEB", hearingImpaired = false)
+    private val wyzieJa = WyzieOffer(ref = "ref-ja", language = "ja", release = null, hearingImpaired = false)
+
     @Test
-    fun `source file prefers English`() {
+    fun `source file prefers English and the server file over OpenSubtitles`() {
         val ru = offer.copy(fileId = 7, language = "ru")
-        assertEquals(42L, cloudSourceOffer(listOf(ru, offer))?.fileId)
-        assertEquals(7L, cloudSourceOffer(listOf(ru))?.fileId)
-        assertNull(cloudSourceOffer(emptyList()))
+        assertEquals(CloudSource.OpenSubtitles(offer), cloudSource(listOf(ru, offer), emptyList()))
+        assertEquals(CloudSource.OpenSubtitles(ru), cloudSource(listOf(ru), emptyList()))
+        assertEquals(CloudSource.Wyzie(wyzieEn), cloudSource(listOf(offer), listOf(wyzieJa, wyzieEn)))
+        assertEquals(CloudSource.Wyzie(wyzieJa), cloudSource(emptyList(), listOf(wyzieJa)))
+        assertNull(cloudSource(emptyList(), emptyList()))
+    }
+
+    @Test
+    fun `server file keys do not collide with OpenSubtitles files and are stable`() {
+        val key = CloudSource.Wyzie(wyzieEn).key
+        assertEquals(key, CloudSource.Wyzie(wyzieEn.copy()).key)
+        assertTrue(key >= 2_000_000_000L)
+        assertTrue(CloudSource.Wyzie(wyzieJa).key != key)
+        assertTrue(isCloudTrackKey(cloudTrackKey(key, "ru")))
+    }
+
+    @Test
+    fun `sources parse the server list and skip broken rows`() {
+        val body = """{"items":[{"ref":"abc","lang":"en","release":"WEB","hi":true,"src":"charlie","n":5},{"lang":"ru"},{"ref":"d","lang":"ja","release":""}]}"""
+        assertEquals(
+            listOf(WyzieOffer("abc", "en", "WEB", true), WyzieOffer("d", "ja", null, false)),
+            CloudProtocol.sources(200, body),
+        )
+        assertEquals(emptyList<WyzieOffer>(), CloudProtocol.sources(402, body))
+        assertEquals(emptyList<WyzieOffer>(), CloudProtocol.sources(200, "не json"))
+        assertEquals(CloudStatus.Entitled("pro", 0, 60, sources = true), CloudProtocol.status(200, """{"enabled":true,"entitled":true,"plan":"pro","used":0,"limit":60,"sources":true}"""))
+    }
+
+    @Test
+    fun `a server file is translated by reference without downloading it on the phone`() = runBlocking {
+        val api = FakeApi(done)
+        var loads = 0
+        val service = CloudSubtitleService(api, { loads++; SubtitleLoad.Failed }, tmp.newFolder("out"))
+        val result = service.translate(CloudSource.Wyzie(wyzieEn), "ru", CloudMeta(), fromMs = 0, ru = true) as CloudResult.Loaded
+        val request = api.requests.single()
+        assertNull(request.srt)
+        assertEquals("ref-en", request.sourceRef)
+        assertEquals("en", request.providerLanguage)
+        assertEquals(0, loads)
+        assertEquals("opensubtitles:${cloudTrackKey(CloudSource.Wyzie(wyzieEn).key, "ru")}", result.track.id)
+        service.translate(CloudSource.Wyzie(wyzieEn), "ru", CloudMeta(), 0, ru = true)
+        assertEquals("повторный запуск берёт готовый файл", 1, api.requests.size)
+    }
+
+    @Test
+    fun `the AI page works with server files alone, without an OpenSubtitles account`() {
+        val ui = os(offers = emptyList(), configured = false, cloud = CloudUi(wyzie = listOf(wyzieEn), sourcesEnabled = true))
+        val page = subtitleMenu(SubtitlePage.CLOUD, emptyList(), ui, whisper, ru = true)
+        assertEquals(cloudTrackKey(CloudSource.Wyzie(wyzieEn).key, "ru").toString(), page.first { it.id == "cl:ru" }.externalKey)
+        val searching = subtitleMenu(SubtitlePage.CLOUD, emptyList(), os(offers = emptyList(), configured = false, cloud = CloudUi(sourcesEnabled = true, searching = true)), whisper, ru = true)
+        assertEquals(listOf("Поиск субтитров…"), searching.map { it.label })
+        val none = subtitleMenu(SubtitlePage.CLOUD, emptyList(), os(offers = emptyList(), configured = false, cloud = CloudUi(sourcesEnabled = true)), whisper, ru = true)
+        assertEquals(listOf("Для этой серии нет файла субтитров"), none.map { it.label })
     }
 
     @Test

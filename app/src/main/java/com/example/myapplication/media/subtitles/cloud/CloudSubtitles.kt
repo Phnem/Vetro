@@ -27,6 +27,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -47,8 +48,33 @@ sealed interface CloudStatus {
     /** Сервер выключил перевод (подписка ещё не запущена). */
     data object Disabled : CloudStatus
     data object NotEntitled : CloudStatus
-    data class Entitled(val plan: String, val used: Int, val limit: Int) : CloudStatus
+    /** [sources] — на сервере подключены файлы субтитров Wyzie: перевод работает и без аккаунта OpenSubtitles. */
+    data class Entitled(val plan: String, val used: Int, val limit: Int, val sources: Boolean = false) : CloudStatus
 }
+
+/** Файл субтитров на сервере (Wyzie); [ref] непрозрачная ссылка, по ней Worker сам скачивает файл. */
+data class WyzieOffer(val ref: String, val language: String, val release: String?, val hearingImpaired: Boolean)
+
+data class WyzieQuery(val imdbId: String?, val tmdbId: Int?, val season: Int?, val episode: Int?, val languages: List<String>)
+
+/** Откуда взят файл для перевода. [key] — число в номере дорожки плеера (см. [cloudTrackKey]). */
+sealed interface CloudSource {
+    val key: Long
+    val language: String
+
+    data class OpenSubtitles(val offer: SubtitleOffer) : CloudSource {
+        override val key get() = offer.fileId
+        override val language get() = offer.language
+    }
+
+    data class Wyzie(val offer: WyzieOffer) : CloudSource {
+        // Номера файлов OpenSubtitles меньше 2·10⁹: пространства не пересекаются. hashCode строки стабилен между запусками.
+        override val key get() = WYZIE_KEY_BASE + (offer.ref.hashCode().toLong() and 0x7fffffffL)
+        override val language get() = offer.language
+    }
+}
+
+private const val WYZIE_KEY_BASE = 2_000_000_000L
 
 enum class CloudFailure { SUBSCRIPTION_REQUIRED, QUOTA_EXCEEDED, DISABLED, RATE_LIMITED, TOO_LARGE, NO_CUES, NETWORK, SERVER }
 
@@ -67,8 +93,10 @@ data class CloudMeta(
     val vetroId: String? = null,
 )
 
+/** Либо [srt] (файл скачан на телефоне), либо [sourceRef] (файл скачает Worker): ровно одно из двух. */
 data class CloudRequest(
-    val srt: String,
+    val srt: String?,
+    val sourceRef: String? = null,
     val target: String,
     /** Язык файла по данным провайдера; null — пусть определит Worker. */
     val providerLanguage: String?,
@@ -86,6 +114,9 @@ sealed interface CloudTranslation {
 interface CloudSubtitleApi {
     suspend fun status(): CloudStatus
     suspend fun translate(request: CloudRequest): CloudTranslation
+
+    /** Файлы субтитров на сервере для серии; сбой сети или пустой ответ — пустой список. */
+    suspend fun sources(query: WyzieQuery): List<WyzieOffer>
 }
 
 /** Разбор ответов Worker: отдельно от сети, чтобы проверять на готовых строках. */
@@ -105,7 +136,23 @@ internal object CloudProtocol {
                 plan = o.str("plan").orEmpty(),
                 used = o["used"]?.jsonPrimitive?.intOrNull ?: 0,
                 limit = o["limit"]?.jsonPrimitive?.intOrNull ?: 0,
+                sources = o["sources"]?.jsonPrimitive?.booleanOrNull == true,
             )
+        }
+    }
+
+    fun sources(code: Int, body: String): List<WyzieOffer> {
+        if (code !in 200..299) return emptyList()
+        val items = obj(body)?.get("items")?.jsonArray ?: return emptyList()
+        return items.mapNotNull { item ->
+            val o = item.jsonObject
+            val ref = o.str("ref")?.takeIf { it.isNotBlank() }
+            val lang = o.str("lang")?.takeIf { it.isNotBlank() }
+            if (ref == null || lang == null) {
+                null
+            } else {
+                WyzieOffer(ref, lang, o.str("release")?.takeIf { it.isNotBlank() }, o["hi"]?.jsonPrimitive?.booleanOrNull == true)
+            }
         }
     }
 
@@ -184,10 +231,31 @@ class HttpCloudSubtitleApi(
         }
     }
 
+    override suspend fun sources(query: WyzieQuery): List<WyzieOffer> = withContext(Dispatchers.IO) {
+        val ids = when {
+            query.imdbId != null -> "imdb" to query.imdbId
+            query.tmdbId != null -> "tmdb" to query.tmdbId.toString()
+            else -> return@withContext emptyList()
+        }
+        try {
+            val url = "$apiV1/subs/sources".toHttpUrl().newBuilder().addQueryParameter(ids.first, ids.second).apply {
+                if (query.season != null && query.episode != null) {
+                    addQueryParameter("season", query.season.toString())
+                    addQueryParameter("episode", query.episode.toString())
+                }
+                addQueryParameter("languages", query.languages.joinToString(","))
+            }.build()
+            client.newCall(Request.Builder().url(url).build()).await().use { CloudProtocol.sources(it.code, it.body.string()) }
+        } catch (_: IOException) {
+            emptyList()
+        }
+    }
+
     override suspend fun translate(request: CloudRequest): CloudTranslation = withContext(Dispatchers.IO) {
         try {
             val payload = buildJsonObject {
-                put("srt", request.srt)
+                request.srt?.let { put("srt", it) }
+                request.sourceRef?.let { put("source_ref", it) }
                 put("target", request.target)
                 request.providerLanguage?.let { put("provider_language", it) }
                 put("from_ms", request.fromMs)
@@ -264,20 +332,31 @@ class CloudSubtitleService(
 ) {
     suspend fun status(): CloudStatus = api.status()
 
-    suspend fun translate(offer: SubtitleOffer, target: String, meta: CloudMeta, fromMs: Long, ru: Boolean): CloudResult {
-        val key = cloudTrackKey(offer.fileId, target)
-        val cached = File(dir, "cloud-${offer.fileId}-$target.srt")
+    suspend fun translate(offer: SubtitleOffer, target: String, meta: CloudMeta, fromMs: Long, ru: Boolean): CloudResult =
+        translate(CloudSource.OpenSubtitles(offer), target, meta, fromMs, ru)
+
+    suspend fun sources(query: WyzieQuery): List<WyzieOffer> = api.sources(query)
+
+    /** Файл Wyzie скачивает сам Worker (приложению он не нужен), файл OpenSubtitles скачивается на телефоне аккаунтом пользователя. */
+    suspend fun translate(source: CloudSource, target: String, meta: CloudMeta, fromMs: Long, ru: Boolean): CloudResult {
+        val key = cloudTrackKey(source.key, target)
+        val cached = File(dir, "cloud-${source.key}-$target.srt")
         if (cached.isFile && cached.length() > 0) return CloudResult.Loaded(track(cached, key, target, ru))
 
-        val source = when (val load = loadSource(offer)) {
-            is SubtitleLoad.Loaded -> load.track
-            else -> return CloudResult.SourceFailed(load)
+        val request = when (source) {
+            is CloudSource.Wyzie -> CloudRequest(srt = null, sourceRef = source.offer.ref, target = target, providerLanguage = source.language, fromMs = fromMs, meta = meta)
+            is CloudSource.OpenSubtitles -> {
+                val file = when (val load = loadSource(source.offer)) {
+                    is SubtitleLoad.Loaded -> load.track
+                    else -> return CloudResult.SourceFailed(load)
+                }
+                val text = withContext(Dispatchers.IO) { decode(File(URI(file.url)).readBytes(), source.language) }
+                CloudRequest(srt = text, target = target, providerLanguage = source.language, fromMs = fromMs, meta = meta)
+            }
         }
-        val text = withContext(Dispatchers.IO) { decode(File(URI(source.url)).readBytes(), offer.language) }
-        val request = CloudRequest(text, target, offer.language, fromMs, meta)
         return when (val result = api.translate(request)) {
             is CloudTranslation.Done -> {
-                val file = if (result.failed == 0) cached else File(dir, "cloud-${offer.fileId}-$target-partial.srt")
+                val file = if (result.failed == 0) cached else File(dir, "cloud-${source.key}-$target-partial.srt")
                 withContext(Dispatchers.IO) {
                     dir.mkdirs()
                     val tmp = File(dir, "${file.name}.tmp")

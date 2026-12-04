@@ -151,7 +151,9 @@ import com.example.myapplication.media.subtitles.cloud.CloudMeta
 import com.example.myapplication.media.subtitles.cloud.CloudResult
 import com.example.myapplication.media.subtitles.cloud.CloudStatus
 import com.example.myapplication.media.subtitles.cloud.CloudSubtitleService
-import com.example.myapplication.media.subtitles.cloudSourceOffer
+import com.example.myapplication.media.subtitles.cloud.WyzieOffer
+import com.example.myapplication.media.subtitles.cloud.WyzieQuery
+import com.example.myapplication.media.subtitles.cloudSource
 import com.example.myapplication.media.subtitles.SubtitleLoad
 import com.example.myapplication.media.subtitles.SubtitleOffer
 import com.example.myapplication.network.AppLanguage
@@ -352,6 +354,26 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     var cloudStatus by remember { mutableStateOf<CloudStatus>(CloudStatus.Unavailable) }
                     var cloudBusy by remember { mutableStateOf(false) }
                     LaunchedEffect(Unit) { cloudStatus = runSuspendCatching { cloudSubtitles.status() }.getOrDefault(CloudStatus.Unavailable) }
+                    // Файлы субтитров с сервера (Wyzie): ищем только у подписчиков и только если сервер их умеет отдавать.
+                    var wyzieOffers by remember { mutableStateOf<List<WyzieOffer>>(emptyList()) }
+                    var wyzieSearching by remember { mutableStateOf(false) }
+                    val wyzieEnabled = (cloudStatus as? CloudStatus.Entitled)?.sources == true
+                    LaunchedEffect(wyzieEnabled, season, episode) {
+                        wyzieOffers = emptyList()
+                        if (!wyzieEnabled) return@LaunchedEffect
+                        wyzieSearching = true
+                        val movie = playbackIdentity.mediaType == MediaType.MOVIE
+                        wyzieOffers = runSuspendCatching {
+                            cloudSubtitles.sources(
+                                WyzieQuery(
+                                    imdbId = playbackIdentity.imdbId, tmdbId = playbackIdentity.tmdbId,
+                                    season = season.takeUnless { movie }, episode = episode.takeUnless { movie },
+                                    languages = listOf("en", "ru", "ja"),
+                                ),
+                            )
+                        }.getOrDefault(emptyList())
+                        wyzieSearching = false
+                    }
                     // Whisper: модель по силам устройства, язык — вручную или «определить».
                     val recommendedModel = remember { recommendedWhisperModel() }
                     val modelStates by whisperModels.states.collectAsState()
@@ -1248,7 +1270,8 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 configured = externalSubtitles.isAvailable,
                                 offers = subtitleOffers,
                                 searching = openSubtitlesSearching,
-                                cloud = CloudUi(busy = cloudBusy).takeIf { cloudStatus is CloudStatus.Entitled },
+                                cloud = CloudUi(busy = cloudBusy, wyzie = wyzieOffers, sourcesEnabled = wyzieEnabled, searching = wyzieSearching)
+                                    .takeIf { cloudStatus is CloudStatus.Entitled },
                             ),
                             whisper = WhisperUi(
                                 engineAvailable = speechRouter.onDeviceAvailable,
@@ -1287,17 +1310,17 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                         translationPacks.refOf(action.code)?.let { translationPacks.download(it.pack) }
                                     is SubtitleMenuAction.CancelPack ->
                                         translationPacks.refOf(action.code)?.let { translationPacks.cancel(it.pack) }
-                                    // VETRO-TAIL[subtitle-sources]: файл для перевода — лучшее предложение OpenSubtitles (cloudSourceOffer);
-                                    // другие источники (Wyzie, Jimaku) отдают файл через loadSource у CloudSubtitleService.
+                                    // VETRO-TAIL[subtitle-sources]: файл для перевода выбирает cloudSource (Wyzie с сервера, затем OpenSubtitles);
+                                    // новый источник (Jimaku, SubSource) — ещё один вариант CloudSource и ветка в CloudSubtitleService.translate.
                                     is SubtitleMenuAction.CloudTranslate -> {
-                                        val offer = cloudSourceOffer(subtitleOffers)
+                                        val offer = cloudSource(subtitleOffers, wyzieOffers)
                                         if (offer != null && !cloudBusy) {
                                             cloudBusy = true
                                             val ru = uiLanguage == AppLanguage.RU
                                             scope.launch {
                                                 val result = runSuspendCatching {
                                                     cloudSubtitles.translate(
-                                                        offer = offer,
+                                                        source = offer,
                                                         target = action.code,
                                                         meta = CloudMeta(
                                                             title = playbackIdentity.titleEn ?: playbackIdentity.title,

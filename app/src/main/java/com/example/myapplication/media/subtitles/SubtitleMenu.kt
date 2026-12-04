@@ -3,6 +3,8 @@ package com.example.myapplication.media.subtitles
 import com.example.myapplication.localplayer.ui.PackBadge
 import com.example.myapplication.localplayer.ui.PackBadgeKind
 import com.example.myapplication.localplayer.ui.SubtitleOption
+import com.example.myapplication.media.subtitles.cloud.CloudSource
+import com.example.myapplication.media.subtitles.cloud.WyzieOffer
 import com.example.myapplication.media.subtitles.cloud.cloudTrackKey
 import com.example.myapplication.media.subtitles.whisper.ModelFailure
 import com.example.myapplication.media.subtitles.whisper.ModelState
@@ -35,11 +37,21 @@ data class CloudUi(
     val busy: Boolean = false,
     /** Включена дорожка облачного перевода. */
     val active: Boolean = false,
+    /** Файлы субтитров на сервере (Wyzie): для них не нужен аккаунт OpenSubtitles. */
+    val wyzie: List<WyzieOffer> = emptyList(),
+    /** Сервер умеет отдавать файлы Wyzie. */
+    val sourcesEnabled: Boolean = false,
+    val searching: Boolean = false,
 )
 
-/** Файл, который уходит на облачный перевод: английский (самый полный), иначе первый найденный. */
-fun cloudSourceOffer(offers: List<SubtitleOffer>): SubtitleOffer? =
-    offers.firstOrNull { it.language == "en" } ?: offers.firstOrNull()
+/**
+ * Файл, который уходит на облачный перевод: английский (самый полный), иначе первый найденный. При равенстве файл с сервера (Wyzie)
+ * раньше файла OpenSubtitles: ему не нужен аккаунт пользователя и не тратится его суточный лимит скачиваний.
+ */
+fun cloudSource(openSubtitles: List<SubtitleOffer>, wyzie: List<WyzieOffer>): CloudSource? {
+    val all = wyzie.map { CloudSource.Wyzie(it) } + openSubtitles.map { CloudSource.OpenSubtitles(it) }
+    return all.firstOrNull { it.language == "en" } ?: all.firstOrNull()
+}
 
 data class WhisperUi(
     /** Нативный движок есть в сборке. */
@@ -171,18 +183,20 @@ fun subtitleMenu(
             if (openSubtitles.cloud != null) add(section("cloud", cloudLabel(ru), SubtitlePage.CLOUD, active == SubtitleSource.CLOUD))
         }
         SubtitlePage.CLOUD -> buildList {
-            val source = cloudSourceOffer(openSubtitles.offers)
+            val cloud = openSubtitles.cloud
+            val source = cloudSource(openSubtitles.offers, cloud?.wyzie.orEmpty())
             when {
-                !openSubtitles.configured -> add(info("cloud-key", if (ru) "Нужен ключ OpenSubtitles в «Источниках»" else "Needs an OpenSubtitles key in Sources"))
-                openSubtitles.searching -> add(info("cloud-search", if (ru) "Поиск субтитров…" else "Searching subtitles…"))
+                source == null && (openSubtitles.searching || cloud?.searching == true) -> add(info("cloud-search", if (ru) "Поиск субтитров…" else "Searching subtitles…"))
+                source == null && !openSubtitles.configured && cloud?.sourcesEnabled != true ->
+                    add(info("cloud-key", if (ru) "Нужен ключ OpenSubtitles в «Источниках»" else "Needs an OpenSubtitles key in Sources"))
                 source == null -> add(info("cloud-none", if (ru) "Для этой серии нет файла субтитров" else "No subtitle file for this episode"))
-                openSubtitles.cloud?.busy == true -> add(info("cloud-busy", if (ru) "Переводим серию…" else "Translating the episode…"))
+                cloud?.busy == true -> add(info("cloud-busy", if (ru) "Переводим серию…" else "Translating the episode…"))
                 else -> SubtitleLanguages.all.sortedBy { it.label(ru) }.forEach { language ->
                     // Уже переведённая серия включается как дорожка плеера (externalKey), без нового запроса.
                     add(
                         SubtitleOption(
                             "cl:${language.code}", language.label(ru), false, keepsMenuOpen = false,
-                            action = "cloud:${language.code}", externalKey = cloudTrackKey(source.fileId, language.code).toString(),
+                            action = "cloud:${language.code}", externalKey = cloudTrackKey(source.key, language.code).toString(),
                         ),
                     )
                 }
