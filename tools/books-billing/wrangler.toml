@@ -67,8 +67,10 @@ POLAR_PRODUCT_ULTRA = "94dc031c-2afa-453e-b716-00e86c824447"   # Vetro API, $12 
 # Секреты LAVA_API_KEY, LAVA_WEBHOOK_SECRET (X-Api-Key вебхука «Успешная оплата»), LAVA_WEBHOOK_SECRET_FAILED («Неудачная оплата»)
 # и LAVA_WEBHOOK_SECRET_REFUND («Запрос на возврат») только через `wrangler secret put`.
 LAVA_OFFERS = '''{"basic":{"90":"c42b8f51-1082-48d6-ad45-b878460bc3bc","180":"45efd802-3e94-4831-bcdd-3f0e89ef57a5","365":"36a2044e-3a94-473f-b67a-72854a980985"},"pro":{"30":"f7ed806f-ae12-45fa-b41e-726fa824ed0b","90":"c67e29e4-fe61-48ef-af8c-e04a73470691","180":"b0e23b97-c3ed-4865-8150-ff1b9858a796","365":"e01a67a5-f662-42a3-b7a5-80e78d2b5de9"},"ultra":{"30":"6d4519b4-3bde-4719-b174-8ef9bf02b0ce","90":"321282ba-81c2-4e07-b568-80dc44b80dbb","180":"6cbfc219-a835-4b74-83cf-2640d3df6eed","365":"e4a67fa4-bbb5-46fe-814c-65c578c84c4b"}}'''
-# Крипта (usdt): NOWPayments, монета USDT в сети Solana. Секреты NOWPAYMENTS_API_KEY и NOWPAYMENTS_IPN_SECRET только через `wrangler secret put`.
-NOWPAYMENTS_PAY_CURRENCY = "usdtsol"
+# Крипта (usdt): NOWPayments. Секреты NOWPAYMENTS_API_KEY и NOWPAYMENTS_IPN_SECRET только через `wrangler secret put`.
+# USDT на Solana в NOWPayments нет, поэтому монета не задана: покупатель выбирает любую включённую на странице оплаты.
+# Чтобы зафиксировать одну монету, раскомментируйте (коды: usdcsol, usdtbsc, usdttrc20, usdtton, usdtarb, usdtmatic, usdtop ...).
+# NOWPAYMENTS_PAY_CURRENCY = "usdcsol"
 # Очистка суточных счётчиков по ключам (usage_daily) старше N дней, по политике 60. Не задано = ничего не удаляется.
 # USAGE_RETENTION_DAYS = "60"
 

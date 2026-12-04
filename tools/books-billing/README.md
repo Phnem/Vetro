@@ -26,7 +26,7 @@ CORS строгий: эхо одного из `https://vetrostudio.bid`, `https:
 |---|---|---|---|
 | `card` | Polar.sh | ежемесячная **подписка** (Recurring Monthly), каждое подтверждённое продление = +1 месяц тому же ключу | 30 дней, `days = 30` |
 | `lava` | lava.top | **предоплаченный пакет**, без автопродления | `days` = 30 / 90 / 180 / 365 |
-| `usdt` | USDT, сеть Solana (только дешёвые сети) | пакет, как `lava` | 30 / 90 / 180 / 365 |
+| `usdt` | NOWPayments, крипта (стейблкоины; монету выбирает покупатель) | пакет, как `lava` | 30 / 90 / 180 / 365 |
 
 Провайдеры `polar`, `lava`, `usdt` **пока не подключены** (хвост `billing-provider`): в боевом режиме любой метод даёт `503 method_unavailable`.
 В тестовом режиме все три обслуживает `mock`.
@@ -218,18 +218,18 @@ Endpoint вебхуков в Polar: `https://billing.vetrostudio.bid/v1/billing/
 
 ## Подключение USDT (адаптер `src/providers/usdt.js`, шлюз NOWPayments)
 
-Разовые пакеты в USDT, сеть Solana (method `usdt`).
+Разовые пакеты в крипте (method `usdt`). USDT в сети Solana в NOWPayments не продаётся, поэтому монета не фиксируется: покупатель выбирает любую включённую в вашем аккаунте на странице оплаты (на 2026-12-04 это USDC Solana; USDT в TRC20, BSC, TON, Arbitrum, Polygon, OP, Celo; а также LTC, TRX, TON, BNB BSC и др.).
 
 | Что | Где |
 |---|---|
 | `NOWPAYMENTS_API_KEY` | `npx wrangler secret put NOWPAYMENTS_API_KEY` |
 | `NOWPAYMENTS_IPN_SECRET` | `npx wrangler secret put NOWPAYMENTS_IPN_SECRET` |
-| `NOWPAYMENTS_PAY_CURRENCY` (по умолчанию `usdtsol`) | `[vars]` в `wrangler.toml` |
+| `NOWPAYMENTS_PAY_CURRENCY` (необязательно; по умолчанию не задано = покупатель выбирает монету; например `usdcsol` фиксирует USDC в Solana) | `[vars]` в `wrangler.toml` |
 
 Адрес уведомлений (IPN) передаётся в каждом инвойсе (`/v1/billing/webhook/usdt`), в кабинете NOWPayments его настраивать не нужно. Инвойс создаётся с фиксированным курсом на 10 минут, комиссии платит покупатель
 (`is_fee_paid_by_user`), поэтому нам приходит ровно цена пакета. Подпись уведомления: HMAC-SHA512 от JSON с рекурсивно отсортированными ключами, заголовок `x-nowpayments-sig`.
 Ключ выдаётся только по `payment_status = finished`; недоплата (`partially_paid`) ключа не открывает и помечает заказ `partially_paid` (видно в панели, решать вручную); `failed` и `expired` закрывают заказ.
-Номер нашего заказа приходит в `order_id`, по нему заказ и находится. Пока в вашем аккаунте NOWPayments не включена монета USDT (Solana), покупатель на странице оплаты её не выберет: проверьте в кабинете (Settings → Payment settings → Coins).
+Номер нашего заказа приходит в `order_id`, по нему заказ и находится. Список включённых монет: `GET https://api.nowpayments.io/v1/merchant/coins` (заголовок `x-api-key`) или кабинет (Settings → Payment settings → Coins). Комиссию шлюза платит покупатель сверх цены; для пакета в $3 ему выгоднее дешёвые сети (USDC Solana, USDT BSC), на странице оплаты это видно.
 
 ## Боевой режим
 

@@ -1,9 +1,11 @@
-// Переходник usdt (method usdt): разовые пакеты в USDT, сеть Solana (дешёвые комиссии, поэтому подходит для $3). Шлюз: NOWPayments.
+// Переходник usdt (method usdt): разовые пакеты в крипте (стейблкоины), шлюз NOWPayments.
+// USDT в сети Solana в NOWPayments не продаётся (в аккаунте есть USDC Solana и USDT в TRC20 / BSC / TON / Arbitrum / Polygon / OP / Celo),
+// поэтому монета по умолчанию не фиксируется: покупатель сам выбирает любую включённую монету на странице оплаты.
 //
 // Настройка:
 //   NOWPAYMENTS_API_KEY       ключ API (заголовок x-api-key)                         (секрет)
 //   NOWPAYMENTS_IPN_SECRET    IPN-секрет (подпись уведомлений)                       (секрет)
-//   NOWPAYMENTS_PAY_CURRENCY  код монеты для оплаты, по умолчанию "usdtsol"          ([vars], не секрет)
+//   NOWPAYMENTS_PAY_CURRENCY  необязательно: код монеты (например "usdcsol"), тогда выбора у покупателя нет ([vars], не секрет)
 // Адрес IPN передаётся в каждом инвойсе (https://billing.vetrostudio.bid/v1/billing/webhook/usdt), в кабинете его настраивать не нужно.
 //
 // Как это устроено (документация NOWPayments):
@@ -19,7 +21,6 @@ import { BILLING_BASE } from "../http.js";
 import { hmacSha512Hex, timingSafeEqualStr } from "../signing.js";
 
 const API = "https://api.nowpayments.io/v1/invoice";
-const DEFAULT_COIN = "usdtsol";
 
 /** Рекурсивная сортировка ключей, как в примере NOWPayments (sortObject), для подписи IPN. */
 export function sortObject(obj) {
@@ -76,7 +77,7 @@ export function makeUsdt(fetchImpl = (...args) => globalThis.fetch(...args)) {
         body: JSON.stringify({
           price_amount: order.amount_minor / 100,
           price_currency: "usd",
-          pay_currency: env.NOWPAYMENTS_PAY_CURRENCY || DEFAULT_COIN,
+          ...(env.NOWPAYMENTS_PAY_CURRENCY ? { pay_currency: env.NOWPAYMENTS_PAY_CURRENCY } : {}),
           order_id: order.checkout_ref,
           order_description: `Vetro API ${order.tier}, ${order.days} days`,
           ipn_callback_url: `${BILLING_BASE}/v1/billing/webhook/usdt`,

@@ -65,7 +65,7 @@ test("configured only with the API key and the IPN secret", () => {
   for (const k of ["NOWPAYMENTS_API_KEY", "NOWPAYMENTS_IPN_SECRET"]) assert.equal(providerForMethod(usdtEnv({ [k]: undefined }), "usdt"), null, k);
 });
 
-test("checkout creates a fixed-rate USDT (Solana) invoice with the fee paid by the buyer and returns its https url", async () => {
+test("checkout creates a fixed-rate invoice without a preset coin (the buyer picks), fee paid by the buyer, and returns its https url", async () => {
   const env = usdtEnv();
   await withFetch(() => json({ id: "6304562401", invoice_url: "https://nowpayments.io/payment/?iid=6304562401" }), async (calls) => {
     const res = await checkout(env, { method: "usdt", plan: "pro", days: 90 });
@@ -78,7 +78,7 @@ test("checkout creates a fixed-rate USDT (Solana) invoice with the fee paid by t
     const b = calls[0].body;
     assert.equal(b.price_amount, 20);
     assert.equal(b.price_currency, "usd");
-    assert.equal(b.pay_currency, "usdtsol");
+    assert.ok(!("pay_currency" in b), "USDT on Solana is not sold by NOWPayments: no coin is forced unless the variable is set");
     assert.equal(b.order_id, res.data.orderId);
     assert.equal(b.is_fixed_rate, true);
     assert.equal(b.is_fee_paid_by_user, true);
