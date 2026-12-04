@@ -67,6 +67,10 @@ POLAR_PRODUCT_ULTRA = "94dc031c-2afa-453e-b716-00e86c824447"   # Vetro API, $12 
 # Секреты LAVA_API_KEY, LAVA_WEBHOOK_SECRET (X-Api-Key вебхука «Успешная оплата»), LAVA_WEBHOOK_SECRET_FAILED («Неудачная оплата»)
 # и LAVA_WEBHOOK_SECRET_REFUND («Запрос на возврат») только через `wrangler secret put`.
 LAVA_OFFERS = '''{"basic":{"90":"c42b8f51-1082-48d6-ad45-b878460bc3bc","180":"45efd802-3e94-4831-bcdd-3f0e89ef57a5","365":"36a2044e-3a94-473f-b67a-72854a980985"},"pro":{"30":"f7ed806f-ae12-45fa-b41e-726fa824ed0b","90":"c67e29e4-fe61-48ef-af8c-e04a73470691","180":"b0e23b97-c3ed-4865-8150-ff1b9858a796","365":"e01a67a5-f662-42a3-b7a5-80e78d2b5de9"},"ultra":{"30":"6d4519b4-3bde-4719-b174-8ef9bf02b0ce","90":"321282ba-81c2-4e07-b568-80dc44b80dbb","180":"6cbfc219-a835-4b74-83cf-2640d3df6eed","365":"e4a67fa4-bbb5-46fe-814c-65c578c84c4b"}}'''
+# Подписка приложения пакетами (src/app-subs.js): тот же lava.top, свои 8 офферов, те же ключ и вебхуки. {тариф: {дни: offerId}}.
+# Pro $5 / $14 / $26 / $49 и Ultra $10 / $28 / $53 / $98 за 30 / 90 / 180 / 365 дней; цены сверены с APP_PACK_PRICE_USD в src/pricing.js.
+# Перед деплоем применить schema/billing-004-app-packs.sql. Пока APP_TOKEN_SECRET не задан, пакеты не продаются (503, health: appMethods.lava = false).
+LAVA_APP_OFFERS = '''{"pro":{"30":"c8313346-a1d1-4d7d-b66f-ab9baf9e0852","90":"b275ca55-c38e-4ede-8ec1-0e37aac916cd","180":"27fa24e6-daec-44c7-9651-0f7770943842","365":"1089f376-2bb3-431e-8b2a-e68728a642a8"},"ultra":{"30":"fa98f294-589c-4e0e-a336-ecc1090bb3bd","90":"ac022aaf-edb0-44b6-8c2a-ddda479ed0b6","180":"a021dbef-030d-45a7-9681-3167596f0116","365":"bfd56aee-ede1-4bd8-a21a-4f049318e1ad"}}'''
 # Крипта (usdt): NOWPayments. Секреты NOWPAYMENTS_API_KEY и NOWPAYMENTS_IPN_SECRET только через `wrangler secret put`.
 # USDT на Solana в NOWPayments нет, поэтому монета не задана: покупатель выбирает любую включённую на странице оплаты.
 # Чтобы зафиксировать одну монету, раскомментируйте (коды: usdcsol, usdtbsc, usdttrc20, usdtton, usdtarb, usdtmatic, usdtop ...).

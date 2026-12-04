@@ -33,7 +33,8 @@ export function sortObject(obj) {
     }, {});
 }
 
-const ORDER_REF = /^ord_[0-9a-f]{32}$/;
+// ord_ — заказы ключей API (web_orders), aso_ — пакеты подписки приложения (app_pack_orders, src/app-subs.js).
+const ORDER_REF = /^(ord|aso)_[0-9a-f]{32}$/;
 
 /** Уведомление NOWPayments → событие движка. Всё остальное (ожидание, подтверждение, отправка) = { type: "ignore" }. */
 export function mapEvent(body) {
@@ -79,7 +80,7 @@ export function makeUsdt(fetchImpl = (...args) => globalThis.fetch(...args)) {
           price_currency: "usd",
           ...(env.NOWPAYMENTS_PAY_CURRENCY ? { pay_currency: env.NOWPAYMENTS_PAY_CURRENCY } : {}),
           order_id: order.checkout_ref,
-          order_description: `Vetro API ${order.tier}, ${order.days} days`,
+          order_description: order.description ?? `Vetro API ${order.tier}, ${order.days} days`,
           ipn_callback_url: `${BILLING_BASE}/v1/billing/webhook/usdt`,
           success_url: returnUrl,
           cancel_url: returnUrl,

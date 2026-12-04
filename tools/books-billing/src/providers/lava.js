@@ -8,6 +8,7 @@
 //   LAVA_WEBHOOK_SECRET_FAILED  то же для вебхука «Неудачная оплата»                  (секрет, необязательно)
 //   LAVA_WEBHOOK_SECRET_REFUND  то же для вебхука «Запрос на возврат платежа»         (секрет, необязательно)
 //   LAVA_OFFERS           JSON {"basic":{"90":"<offerId>",...},"pro":{...},"ultra":{...}}  (не секрет, [vars])
+//   LAVA_APP_OFFERS       то же для подписки приложения {"pro":{"30":...},"ultra":{...}} (src/app-subs.js; ключ и вебхуки общие)
 // Вебхуки в lava.top (три, на один адрес): https://billing.vetrostudio.bid/v1/billing/webhook/lava, у каждого свой ключ.
 //
 // Особенности lava.top, из-за которых адаптер устроен так:
@@ -28,23 +29,31 @@ const EVENT_SECRET = {
   "chargeback.initiated": "LAVA_WEBHOOK_SECRET_REFUND",
 };
 
-/** Карта офферов из переменной LAVA_OFFERS: { tier: { days: offerId } }. Битый JSON = пустая карта (провайдер не настроен). */
-export function parseOffers(env) {
+/**
+ * Карта офферов из переменной (по умолчанию LAVA_OFFERS, ключи API; для подписки приложения LAVA_APP_OFFERS): { tier: { days: offerId } }.
+ * Битый JSON = пустая карта (провайдер не настроен).
+ */
+export function parseOffers(env, key = "LAVA_OFFERS") {
   try {
-    const m = JSON.parse(env.LAVA_OFFERS ?? "{}");
+    const m = JSON.parse(env[key] ?? "{}");
     return m && typeof m === "object" ? m : {};
   } catch {
     return {};
   }
 }
 
-const offerFor = (env, tier, days) => {
-  const row = parseOffers(env)[tier];
+const offerFor = (env, tier, days, key = "LAVA_OFFERS") => {
+  const row = parseOffers(env, key)[tier];
   const id = row && typeof row === "object" ? row[String(days)] : undefined;
   return typeof id === "string" && id ? id : null;
 };
 
+/** Оффер пакета подписки приложения (src/app-subs.js): LAVA_APP_OFFERS = { "pro": { "30": offerId, ... }, "ultra": { ... } }. */
+export const appOfferFor = (env, plan, days) => offerFor(env, plan, days, "LAVA_APP_OFFERS");
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Номер нашего заказа в clientUtm.utm_content: ord_ — ключи API (web_orders), aso_ — пакеты подписки приложения (app_pack_orders).
+const ORDER_REF = /^(ord|aso)_[0-9a-f]{32}$/;
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v));
 
 /** Событие lava.top → событие движка. Всё лишнее (подписки, неизвестные типы) = { type: "ignore" }. */
@@ -57,7 +66,7 @@ export function mapEvent(body) {
       return {
         type: "paid",
         sessionRef: body.contractId,
-        checkoutRef: typeof utm === "string" && /^ord_[0-9a-f]{32}$/.test(utm) ? utm : undefined,
+        checkoutRef: typeof utm === "string" && ORDER_REF.test(utm) ? utm : undefined,
         providerRef: body.contractId,
         amountMinor: Math.round(num(body.amount) * 100),
         currency: String(body.currency ?? "").toUpperCase(),
@@ -80,8 +89,10 @@ export function makeLava(fetchImpl = (...args) => globalThis.fetch(...args)) {
   return {
     name: "lava",
 
+    /** Готов принимать вебхуки и создавать инвойсы: ключ, секрет вебхука и офферы ключей API или подписки приложения. */
     configured(env) {
-      return Boolean(env.LAVA_API_KEY && env.LAVA_WEBHOOK_SECRET && Object.keys(parseOffers(env)).length > 0);
+      const offers = Object.keys(parseOffers(env)).length + Object.keys(parseOffers(env, "LAVA_APP_OFFERS")).length;
+      return Boolean(env.LAVA_API_KEY && env.LAVA_WEBHOOK_SECRET && offers > 0);
     },
 
     /** Продаётся ли этот тариф на этот срок через lava.top. */
@@ -89,8 +100,18 @@ export function makeLava(fetchImpl = (...args) => globalThis.fetch(...args)) {
       return offerFor(env, tier, days) !== null;
     },
 
-    async createCheckout(env, { order, customer, returnUrl }) {
-      const offerId = offerFor(env, order.tier, order.days);
+    /** Подписка приложения (src/app-subs.js): общие ключ и секрет вебхука, свои офферы LAVA_APP_OFFERS. */
+    appConfigured(env) {
+      return Boolean(env.LAVA_API_KEY && env.LAVA_WEBHOOK_SECRET && Object.keys(parseOffers(env, "LAVA_APP_OFFERS")).length > 0);
+    },
+
+    supportsApp(env, { plan, days }) {
+      return appOfferFor(env, plan, days) !== null;
+    },
+
+    /** offerId переопределяет оффер из LAVA_OFFERS (так подписка приложения подставляет свой). */
+    async createCheckout(env, { order, customer, returnUrl, offerId: forced }) {
+      const offerId = forced ?? offerFor(env, order.tier, order.days);
       if (!offerId) throw new Error("lava_no_offer");
       const res = await fetchImpl(API, {
         method: "POST",

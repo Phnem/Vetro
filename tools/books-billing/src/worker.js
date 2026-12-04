@@ -1,6 +1,6 @@
 // Cloudflare Worker vetro-books-billing (billing.vetrostudio.bid): приём заказов с сайта, оплата, выдача ключа Vetro API.
 // Платёжные системы подключаются переходниками (src/providers); пока есть только mock для тестового режима (BILLING_MODE=test).
-import { appSubsAvailable, expireAppOrders, handleAppCheckout, processAppEvent } from "./app-subs.js";
+import { appMethods, appSubsAvailable, expireAppOrders, handleAppCheckout, handleAppOrder, processAppEvent } from "./app-subs.js";
 import { handleCheckout } from "./checkout.js";
 import { ApiError, json, isTest, preflight, readBody } from "./http.js";
 import { expirePending, processEvent } from "./issue.js";
@@ -41,9 +41,11 @@ export async function route(request, env, deps) {
     if (m !== "GET") return notAllowed(request);
     // methods: какие способы оплаты сейчас реально работают (настроены и доступны в этом режиме). Секреты не раскрываются.
     const methods = Object.fromEntries(["card", "lava", "usdt"].map((x) => [x, Boolean(providerForMethod(env, x))]));
-    return json(request, { ok: true, mode: isTest(env) ? "test" : "live", methods, appSubs: appSubsAvailable(env) });
+    // appSubs: подписку приложения можно купить хоть чем-то; appMethods: чем именно (card = Polar ежемесячно, lava и usdt = пакеты на 30–365 дней).
+    return json(request, { ok: true, mode: isTest(env) ? "test" : "live", methods, appSubs: appSubsAvailable(env), appMethods: appMethods(env) });
   }
   if (path === "/v1/billing/app/checkout") return m === "POST" ? handleAppCheckout(request, env, deps) : notAllowed(request);
+  if ((seg = path.match(/^\/v1\/billing\/app\/order\/([^/]+)$/))) return m === "GET" ? handleAppOrder(request, env, seg[1]) : notAllowed(request);
   if (path === "/v1/billing/checkout") return m === "POST" ? handleCheckout(request, env, deps) : notAllowed(request);
   if ((seg = path.match(/^\/v1\/billing\/order\/([^/]+)$/))) return m === "GET" ? handleOrder(request, env, seg[1]) : notAllowed(request);
   if ((seg = path.match(/^\/v1\/billing\/webhook\/([a-z]+)$/))) return m === "POST" ? handleWebhook(request, env, seg[1], deps) : notAllowed(request);

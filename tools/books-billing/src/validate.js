@@ -8,7 +8,7 @@ import { sanitizeSignatureSvg, SvgError } from "./svg.js";
 export const METHODS = ["card", "lava", "usdt"];
 export const PROJECT_TYPES = ["site", "app", "server", "other"];
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PLAN_RE = /^[a-z]{2,16}$/;
 const TERMS_RE = /^[0-9a-f]{12}$/;
 // Как ORIGIN_RE панели (tools/books-admin/src/api.js), но без порта: на сайте домены вводятся без схемы, пути и порта.
