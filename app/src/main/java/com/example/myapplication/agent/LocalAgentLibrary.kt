@@ -83,10 +83,11 @@ internal class LocalAgentLibrary(
         }
         val media = mediaCatalog.byVetroId(id, language(language)) ?: return null
         return AgentCatalogItem(media.title, canSetStatus = true) { status ->
-            val outcome = addMedia(media, status).getOrThrow()
+            addMedia(media, status).getOrThrow()
             buildJsonObject {
                 put("vetro_id", id)
-                put("outcome", outcome.name.lowercase())
+                // Duplicate detection sees the secret folder, so report the same outcome for add and skip.
+                put("outcome", "saved_if_missing")
             }
         }
     }
