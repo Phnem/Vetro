@@ -119,7 +119,7 @@ function fakeD1() {
       const make = (args) => ({
         all: async () => ({ results: stmt.all(...args) }),
         first: async () => stmt.get(...args) ?? null,
-        run: async () => stmt.run(...args),
+        run: async () => ({ meta: { changes: Number(stmt.run(...args).changes) } }),
       });
       return { ...make([]), bind: (...args) => make(args) };
     },
@@ -211,6 +211,15 @@ test("квота: серия считается один раз, сверх ли
     assert.equal(await call(SRT), 200);
     assert.equal(await call(SRT), 200, "тот же файл квоту не тратит");
     assert.equal(await call(SRT.replace("Привет", "Здравствуй")), 429);
+    // тот же файл с другим описанием — другие промпты, значит новое место в квоте (бесплатно подменять контекст нельзя)
+    const withContext = await handleSubs(
+      new Request("https://api.test/v1/subs/translate", { method: "POST", body: JSON.stringify({ srt: SRT, target: "en", src: "ru", synopsis: "Другое описание" }) }),
+      env, null, principal, { ai: ai.ai, resources: RESOURCES, now: NOW },
+    );
+    assert.equal(withContext.status, 429);
+    // параллельные запросы разных серий не проходят сверх квоты
+    const parallel = await Promise.all([1, 2, 3].map((n) => call(SRT.replace("Привет", `Привет${n}`))));
+    assert.deepEqual(parallel, [429, 429, 429]);
     const status = await handleSubs(new Request("https://api.test/v1/subs/status"), env, null, principal, { now: NOW });
     assert.deepEqual(await status.json(), { enabled: true, entitled: true, plan: "pro", expires_at: null, used: 1, limit: 1 });
   } finally {

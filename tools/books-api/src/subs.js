@@ -14,7 +14,7 @@
 // VETRO-TAIL[subs-entitlement]: откуда берутся права — entitlementOf() ниже. VETRO-TAIL[translate-models]: модель и запасная — manifest.json скилла.
 
 import manifest from "../skills/subtitle-translate/manifest.json" with { type: "json" };
-import { buildRequest, chooseSource, normalizeLanguage, validateResponse } from "../skills/subtitle-translate/contract.mjs";
+import { buildRequest, chooseSource, normalizeContext, normalizeLanguage, validateResponse } from "../skills/subtitle-translate/contract.mjs";
 import { sha256Hex } from "./access.js";
 import { formatCue } from "./subs-format.js";
 import { prepareCues } from "./subs-parse.js";
@@ -52,12 +52,16 @@ export async function claimJob(env, installId, plan, job, now) {
   const limit = PLAN_QUOTAS[plan] ?? 0;
   if (!env.DB) return { ok: true, used: 0, limit };
   const month = monthOf(now);
-  const have = await env.DB.prepare("SELECT 1 AS x FROM subs_jobs WHERE install_id = ?1 AND month = ?2 AND job = ?3").bind(installId, month, job).first();
+  const exists = () => env.DB.prepare("SELECT 1 AS x FROM subs_jobs WHERE install_id = ?1 AND month = ?2 AND job = ?3").bind(installId, month, job).first();
+  if (await exists()) return { ok: true, used: await usedThisMonth(env, installId, now), limit };
+  // Проверка лимита и запись — один оператор: параллельные запросы не пройдут сверх квоты.
+  const res = await env.DB.prepare(
+    "INSERT OR IGNORE INTO subs_jobs (install_id, month, job, created_at) SELECT ?1, ?2, ?3, ?4 " +
+      "WHERE (SELECT COUNT(*) FROM subs_jobs WHERE install_id = ?1 AND month = ?2) < ?5",
+  ).bind(installId, month, job, now, limit).run();
   const used = await usedThisMonth(env, installId, now);
-  if (have) return { ok: true, used, limit };
-  if (used >= limit) return { ok: false, used, limit };
-  await env.DB.prepare("INSERT OR IGNORE INTO subs_jobs (install_id, month, job, created_at) VALUES (?1, ?2, ?3, ?4)").bind(installId, month, job, now).run();
-  return { ok: true, used: used + 1, limit };
+  if ((res?.meta?.changes ?? 0) > 0 || (await exists())) return { ok: true, used, limit }; // exists(): тот же файл параллельно занял место
+  return { ok: false, used, limit };
 }
 
 async function loadTitleTerms(env, vetroId, target) {
@@ -215,12 +219,13 @@ export async function handleSubs(request, env, ctx, principal, deps = {}) {
 
   const ent = await entitlementOf(env, principal.id, now);
   if (!ent) return json({ error: "subscription_required" }, 402);
-  const job = await sha256Hex(JSON.stringify([cues.map((c) => c.text), target, manifest.version]));
+  const context = { title: body.title, titleRu: body.titleRu, year: body.year, type: body.type, season: body.season, episode: body.episode, synopsis: body.synopsis };
+  // Серия = тексты реплик + язык + контекст тайтла: тот же файл с другим описанием даёт другие промпты (промахи кэша), поэтому занимает новое место в квоте.
+  const job = await sha256Hex(JSON.stringify([cues.map((c) => c.text), target, normalizeContext(context), body.vetro_id ?? null, manifest.version]));
   const quota = await claimJob(env, principal.id, ent.plan, job, now);
   if (!quota.ok) return json({ error: "quota_exceeded", used: quota.used, limit: quota.limit }, 429);
 
   const resources = await resourcesOf(deps);
-  const context = { title: body.title, titleRu: body.titleRu, year: body.year, type: body.type, season: body.season, episode: body.episode, synopsis: body.synopsis };
   const titleTerms = await loadTitleTerms(env, body.vetro_id, target);
   const globalTerms = await loadGlobalTerms(env, target);
   const order = batchOrder(cues, manifest.batch.cues, Number.isFinite(body.from_ms) ? body.from_ms : 0);
