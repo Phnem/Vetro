@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Subtitle translation response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["t"],
+  "properties": {
+    "t": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["i", "x"],
+        "properties": {
+          "i": { "type": "integer" },
+          "x": { "type": "string", "minLength": 1, "pattern": "^[^\\r\\n]+$" }
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["src"],
+      "properties": {
+        "src": { "type": "string", "pattern": "^(?:[a-z]{2,3})(?:-[a-zA-Z0-9]{2,8})*$" }
+      }
+    }
+  }
+}

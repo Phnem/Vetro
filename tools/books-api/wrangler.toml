@@ -41,6 +41,20 @@ enabled = false
 # Включать "enforce" после выхода приложения с токеном установки и выдачи ключа сайту.
 [vars]
 ACCESS_MODE = "open"
+# Перевод субтитров ИИ (src/subs.js, skills/subtitle-translate): "off" → маршрут отвечает 503. Включать после платёжного Worker и
+# строки в subs_entitlements у подписчика (schema/subs.sql). Владельцу для проверки: секрет SUBS_FREE_INSTALLS = id установок через запятую.
+SUBS_MODE = "off"
+
+# Workers AI: Gemma 4 (основная) и Llama 3.3 70B (запасная), см. skills/subtitle-translate/manifest.json.
+# Локально (wrangler dev) эта привязка всегда ходит в облако и тратит нейроны аккаунта.
+[ai]
+binding = "AI"
+
+# Тексты скилла (system.md, стили, примеры) импортируются в Worker как строки.
+[[rules]]
+type = "Text"
+globs = ["**/*.md", "**/*.jsonl"]
+fallthrough = true
 
 # Один объект на ключ: секундный, минутный и суточный счётчики и расход по маршрутам (src/access.js, класс KeyMeter).
 [[durable_objects.bindings]]

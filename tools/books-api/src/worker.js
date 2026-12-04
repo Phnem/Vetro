@@ -10,12 +10,15 @@
 //   GET /v1/find?q=&kind=all|anime|movie|tv|book   one search over the three databases or just one; every item carries `kind`
 //   GET /v1/media/search, /v1/media/{id}, /v1/media?ids=, /v1/media/ext?ids=, /covers/media/{small|large}/{id}.avif   anime, films, series (src/media.js)
 //
+//   GET /v1/subs/status, POST /v1/subs/translate   AI subtitle translation for subscribed installs (src/subs.js; install token only)
+//
 // Access: every route but /v1/health needs a key when ACCESS_MODE=enforce (src/access.js, docs/adr/0003-api-access-keys-and-tiers.md).
 // Bindings: BOOKS (R2), DB (D1), LIMITER (optional rate limit), METER (Durable Object KeyMeter: per-key limits and usage).
 // Secrets/vars: ACCESS_MODE ("open" | "enforce"), APP_TOKEN_SECRET (HMAC of app install tokens, phase 2).
 
 import { authorize } from "./access.js";
 import { handleAuth } from "./auth.js";
+import { handleSubs } from "./subs.js";
 import { norm } from "./norm.js";
 import { MEDIA_COVER_PATH, MEDIA_ID_PATH, find, mediaBatch, mediaByExt, mediaById, mediaSearch } from "./media.js";
 
@@ -49,7 +52,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     // Ключ и лимиты тарифа проверяются до кэша и маршрутов (docs/adr/0003): ответ из кэша тоже считается в расход ключа.
     const gate = await authorize(request, env);
-    const res = gate.response ?? (await handle(gate.request ?? request, env, ctx));
+    const res = gate.response ?? (await handle(gate.request ?? request, env, ctx, gate.principal));
     // Cached and R2 responses can carry immutable headers: copy before adding ours.
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(CORS)) out.headers.set(k, v);
@@ -60,10 +63,11 @@ export default {
 
 export { KeyMeter } from "./access.js";
 
-async function handle(request, env, ctx) {
+async function handle(request, env, ctx, principal) {
   const url = new URL(request.url);
   const path = url.pathname;
   if (path.startsWith("/v1/auth/")) return handleAuth(request, env); // выдача токена установки по аттестации (src/auth.js)
+  if (path.startsWith("/v1/subs/")) return handleSubs(request, env, ctx, principal); // перевод субтитров ИИ для подписчиков (src/subs.js), POST
   if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method_not_allowed" }, 405);
   try {
     let res;

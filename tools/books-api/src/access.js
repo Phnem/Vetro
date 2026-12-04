@@ -19,6 +19,7 @@ export function routeOf(path) {
   if (/^\/covers\/(small|large)\/\d{9}\.avif$/.test(path) || /^\/covers\/media\/(small|large)\/[A-Z]\d{8}\.avif$/.test(path)) return "covers";
   if (path === "/v1/manifest" || path.startsWith("/v1/index/")) return "index";
   if (path.startsWith("/v1/auth/")) return "auth";
+  if (path.startsWith("/v1/subs/")) return "subs";
   return "other";
 }
 
@@ -191,7 +192,8 @@ export async function authorize(request, env, now = Date.now()) {
   if (route === "health" || route === "other" || route === "auth") return { route };
   const enforce = (env.ACCESS_MODE ?? "open") === "enforce";
   const cred = credentialOf(request, url, route);
-  if (!cred) return enforce ? deny(401, "missing_key") : { route };
+  // Платные маршруты (перевод ИИ) закрыты и в режиме open: без токена установки расходуются деньги.
+  if (!cred) return enforce || route === "subs" ? deny(401, "missing_key") : { route };
 
   // ключ из адреса не должен попадать ни в кэш обложек, ни дальше по коду
   let req = request;
@@ -208,6 +210,7 @@ export async function authorize(request, env, now = Date.now()) {
     return { route, request: req, principal: { kind: "app", id: t.installId, tier: "app" } };
   }
   if (!cred.value.startsWith("vk_")) return deny(401, "invalid_key");
+  if (route === "subs") return deny(403, "tier_forbids_route", { route }); // перевод ИИ — только приложению с подпиской, не ключам сторонних клиентов
 
   const key = await loadKey(env, await sha256Hex(cred.value));
   if (!key) return deny(401, "invalid_key");

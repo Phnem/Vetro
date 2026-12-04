@@ -1,0 +1,2 @@
+{"context":{"synopsis":"Герои собираются в рейд в сетевой игре."},"cues":[{"i":8,"text":"Шмот для рейда собрал?"}],"output":{"t":[{"i":8,"x":"Got your raid gear ready?"}]}}
+{"context":{"synopsis":"Покупатель торгуется с продавцом на автомобильном рынке."},"cues":[{"i":9,"text":"Два ляма за эту тачку?"}],"output":{"t":[{"i":9,"x":"Two million for this car?"}]}}

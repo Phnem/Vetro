@@ -1,0 +1,24 @@
+{
+  "id": "subtitle-translate",
+  "version": 1,
+  "model": "@cf/google/gemma-4-26b-a4b-it",
+  "fallback": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "params": {
+    "temperature": 0.2,
+    "top_p": 0.9,
+    "seed": 7,
+    "chat_template_kwargs": { "enable_thinking": false },
+    "response_format": "json_schema",
+    "completion": { "inputMultiplier": 1.5, "min": 256, "max": 8192 }
+  },
+  "input": { "cues": ["i", "text"], "context": ["title", "titleRu", "year", "type", "season", "episode", "synopsis"], "synopsisMaxChars": 300 },
+  "detect": { "order": ["explicit", "provider", "script", "model"], "sampleCues": 40 },
+  "clean": ["html", "ass", "sdh", "speaker", "music", "provider_promo", "exact_duplicate"],
+  "batch": { "cues": 60, "before": 6, "after": 3, "parallel": 4 },
+  "prompt": { "system": "system.md", "style": "style/{target}.md", "defaultStyle": "style/default.md", "fewshot": "fewshot/{src}-{target}.jsonl" },
+  "glossary": { "global": "kv:glossary:{target}", "title": "d1:title_terms", "defaults": "glossary.json", "max": 20 },
+  "schema": "schema.json",
+  "qc": { "ratio": [0.4, 2.5], "ratioMinChars": 12, "no_source_script": true, "retry": 1, "retryTemperature": 0, "escalate": "fallback" },
+  "wrap": { "chars": 42, "lines": 2, "cps": 21 },
+  "cache": { "store": "r2", "ttlDays": 30, "scope": "authorized_player", "key": ["text_hash", "context_hash", "src", "target", "version", "model"] }
+}

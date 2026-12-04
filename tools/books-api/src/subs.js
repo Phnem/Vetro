@@ -1,0 +1,293 @@
+// Облачный перевод субтитров (скилл skills/subtitle-translate, модель Workers AI). Только для установок с подпиской.
+//
+//   GET  /v1/subs/status      → {enabled, entitled, plan, expires_at, used, limit}     что показать в меню приложения
+//   POST /v1/subs/translate   {srt, target, src?, provider_language?, from_ms?, vetro_id?, title?, titleRu?, year?, type?, season?, episode?, synopsis?}
+//                             → application/x-ndjson, по строке на событие:
+//                               {"t":"meta","src","target","cues","batches","skill"}
+//                               {"t":"batch","cues":[{"i","a","b","x"}]}          готовая порция: время в мс, текст уже оформлен
+//                               {"t":"done","src","target","skill_version","model","fallback_used","failed","quality"}
+//                               {"t":"same_language"} | {"t":"error","error"}
+//                             Если язык файла равен целевому, вместо потока приходит JSON {"same_language":true,"src"}.
+//
+// Доступ: только токен установки (va_…). Права на перевод — строка в D1 `subs_entitlements` (её пишет платёжный Worker) или id установки
+// в SUBS_FREE_INSTALLS (владелец, проверка). SUBS_MODE=on включает маршрут; по умолчанию off → 503.
+// VETRO-TAIL[subs-entitlement]: откуда берутся права — entitlementOf() ниже. VETRO-TAIL[translate-models]: модель и запасная — manifest.json скилла.
+
+import manifest from "../skills/subtitle-translate/manifest.json" with { type: "json" };
+import { buildRequest, chooseSource, normalizeLanguage, validateResponse } from "../skills/subtitle-translate/contract.mjs";
+import { sha256Hex } from "./access.js";
+import { formatCue } from "./subs-format.js";
+import { prepareCues } from "./subs-parse.js";
+
+/** Переводов (серий) в месяц по тарифу. Серия считается один раз: повторный запрос того же файла квоту не тратит. */
+export const PLAN_QUOTAS = { pro: 60, ultra: 200 };
+const MAX_BODY_CHARS = 700_000;
+const MAX_CUES = 4000;
+const CACHE_PREFIX = "subs/tr/";
+const DAY_MS = 86_400_000;
+
+const json = (body, status = 200, headers = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
+
+/** Права установки: {plan, expiresAt, source} или null. */
+export async function entitlementOf(env, installId, now) {
+  const owner = (env.SUBS_FREE_INSTALLS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (owner.includes(installId)) return { plan: "ultra", expiresAt: null, source: "owner" };
+  if (!env.DB) return null;
+  const row = await env.DB.prepare("SELECT plan, expires_at FROM subs_entitlements WHERE install_id = ?1 AND (expires_at IS NULL OR expires_at > ?2)")
+    .bind(installId, now).first();
+  return row && PLAN_QUOTAS[row.plan] ? { plan: row.plan, expiresAt: row.expires_at ?? null, source: "billing" } : null;
+}
+
+const monthOf = (now) => new Date(now).toISOString().slice(0, 7);
+
+async function usedThisMonth(env, installId, now) {
+  if (!env.DB) return 0;
+  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM subs_jobs WHERE install_id = ?1 AND month = ?2").bind(installId, monthOf(now)).first();
+  return row?.n ?? 0;
+}
+
+/** Занять место в месячной квоте; повторный запрос того же файла (тот же job) места не занимает. */
+export async function claimJob(env, installId, plan, job, now) {
+  const limit = PLAN_QUOTAS[plan] ?? 0;
+  if (!env.DB) return { ok: true, used: 0, limit };
+  const month = monthOf(now);
+  const have = await env.DB.prepare("SELECT 1 AS x FROM subs_jobs WHERE install_id = ?1 AND month = ?2 AND job = ?3").bind(installId, month, job).first();
+  const used = await usedThisMonth(env, installId, now);
+  if (have) return { ok: true, used, limit };
+  if (used >= limit) return { ok: false, used, limit };
+  await env.DB.prepare("INSERT OR IGNORE INTO subs_jobs (install_id, month, job, created_at) VALUES (?1, ?2, ?3, ?4)").bind(installId, month, job, now).run();
+  return { ok: true, used: used + 1, limit };
+}
+
+async function loadTitleTerms(env, vetroId, target) {
+  if (!env.DB || typeof vetroId !== "string" || !/^[A-Z]\d{8}$/.test(vetroId)) return [];
+  try {
+    const { results } = await env.DB.prepare("SELECT src, target, match, hint, keep FROM subs_title_terms WHERE vetro_id = ?1 AND target = ?2").bind(vetroId, target).all();
+    return results.map((r) => ({ src: r.src, target: r.target, match: JSON.parse(r.match), hint: r.hint, ...(r.keep ? { keep: JSON.parse(r.keep) } : {}) }));
+  } catch {
+    return []; // нет таблицы или битая строка: перевод идёт без терминов тайтла
+  }
+}
+
+/** Словарь сленга целевого языка из KV (`glossary:<target>`); нет привязки или записи — undefined, и скилл берёт glossary.json. */
+async function loadGlobalTerms(env, target) {
+  try {
+    const terms = await env.GLOSSARY?.get(`glossary:${target}`, "json");
+    return Array.isArray(terms) ? terms : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const base = (code) => String(code).split("-")[0];
+
+function resourcesFor(resources, src, target) {
+  const style = resources.styles[target] ?? resources.styles[base(target)] ?? resources.styles.default;
+  return { system: resources.system, style, fewshot: resources.fewshot[`${base(src)}-${base(target)}`] ?? [] };
+}
+
+async function resourcesOf(deps) {
+  if (deps.resources) return deps.resources;
+  return (await import("./subs-resources.js")).RESOURCES; // импорт .md и .jsonl работает только в сборке Worker (правило Text в wrangler.toml)
+}
+
+async function cacheKeyOf(payload) {
+  return CACHE_PREFIX + (await sha256Hex(JSON.stringify({
+    s: payload.src, t: payload.target, c: payload.context,
+    q: payload.cues.map((c) => c.text), b: payload.before.map((c) => c.text), a: payload.after.map((c) => c.text),
+    g: payload.glossary, v: manifest.version, m: manifest.model,
+  })));
+}
+
+async function readCache(env, key, now) {
+  try {
+    const obj = await env.BOOKS?.get(key);
+    const value = obj ? JSON.parse(await obj.text()) : null;
+    return value && now - value.at < manifest.cache.ttlDays * DAY_MS && Array.isArray(value.x) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+async function ask(deps, job) {
+  try {
+    const out = await deps.ai(job.model, job.request);
+    return validateResponse(out?.choices?.[0]?.message?.content ?? out?.response, job.payload);
+  } catch {
+    return { src: job.payload.src, accepted: [], failed: job.payload.cues.map(({ i }) => ({ i, reason: "ai_error" })) };
+  }
+}
+
+/**
+ * Одна порция: кэш → основная модель → повтор с температурой 0 для не прошедших → запасная модель → оригинал.
+ * Результат {accepted: Map(i → текст), failed: [i], fallback: [i], src, same, cached}.
+ */
+async function translateBatch(task, deps, now) {
+  const { slice, before, after, target, context, titleTerms, globalTerms, resources, env } = task;
+  let current = task.src;
+  const accepted = new Map();
+  const fallback = [];
+  const make = (cues, phase) => buildRequest(
+    { src: current, target, context, cues: cues.map(({ i, text }) => ({ i, text })), before, after, titleTerms, globalTerms },
+    resourcesFor(resources, current, target), { phase },
+  );
+
+  const first = make(slice, "primary");
+  const key = await cacheKeyOf(first.payload);
+  const hit = await readCache(env, key, now);
+  if (hit && hit.x.length === slice.length) {
+    slice.forEach((c, n) => accepted.set(c.i, hit.x[n]));
+    return { accepted, failed: [], fallback, src: hit.src ?? current, cached: true };
+  }
+
+  let pending = slice;
+  for (const phase of ["primary", "retry", "fallback"]) {
+    if (!pending.length) break;
+    const verdict = await ask(deps, phase === "primary" ? first : make(pending, phase));
+    if (verdict.src && verdict.src !== "und" && verdict.src !== "auto") current = verdict.src;
+    if (current === target) return { accepted, failed: [], fallback, src: current, same: true };
+    for (const a of verdict.accepted) {
+      accepted.set(a.i, a.x);
+      if (phase === "fallback") fallback.push(a.i);
+    }
+    pending = pending.filter((c) => !accepted.has(c.i));
+  }
+  const failed = pending.map((c) => c.i);
+  if (!failed.length && !fallback.length && env.BOOKS) {
+    // Только полностью проверенный перевод основной моделью: пропущенные и восстановленные из оригинала реплики в кэш не идут.
+    await env.BOOKS.put(key, JSON.stringify({ x: slice.map((c) => accepted.get(c.i)), src: current, at: now }), { httpMetadata: { contentType: "application/json" } }).catch(() => {});
+  }
+  return { accepted, failed, fallback, src: current };
+}
+
+async function pool(items, limit, work, stopped) {
+  let next = 0;
+  const runner = async () => {
+    while (!stopped() && next < items.length) await work(items[next++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, runner));
+}
+
+/** Порядок порций: сначала та, где позиция просмотра, дальше вперёд, потом начало серии. */
+export function batchOrder(cues, size, fromMs) {
+  const starts = [];
+  for (let s = 0; s < cues.length; s += size) starts.push(s);
+  const at = fromMs > 0 ? starts.findIndex((s) => cues[Math.min(cues.length, s + size) - 1].end >= fromMs) : 0;
+  const k = at < 0 ? 0 : at;
+  return [...starts.slice(k), ...starts.slice(0, k)].map((from) => ({ from, to: Math.min(cues.length, from + size) }));
+}
+
+export async function handleSubs(request, env, ctx, principal, deps = {}) {
+  const url = new URL(request.url);
+  const now = (deps.now ?? Date.now)();
+  if (!principal || principal.kind !== "app") return json({ error: "missing_key" }, 401);
+  const enabled = (env.SUBS_MODE ?? "off") === "on";
+
+  if (url.pathname === "/v1/subs/status") {
+    if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
+    if (!enabled) return json({ enabled: false });
+    const ent = await entitlementOf(env, principal.id, now);
+    if (!ent) return json({ enabled: true, entitled: false });
+    return json({ enabled: true, entitled: true, plan: ent.plan, expires_at: ent.expiresAt, used: await usedThisMonth(env, principal.id, now), limit: PLAN_QUOTAS[ent.plan] });
+  }
+  if (url.pathname !== "/v1/subs/translate") return json({ error: "not_found" }, 404);
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (!enabled) return json({ error: "subs_disabled" }, 503);
+  if (env.LIMITER && !(await env.LIMITER.limit({ key: `subs:${principal.id}` })).success) return json({ error: "rate_limited" }, 429, { "retry-after": "60" });
+
+  const text = await request.text();
+  if (text.length > MAX_BODY_CHARS) return json({ error: "too_large" }, 413);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json({ error: "bad_request", reason: "not_json" }, 400);
+  }
+  const target = normalizeLanguage(body?.target);
+  if (typeof body?.srt !== "string" || !target || target === "und") return json({ error: "bad_request", reason: "srt_or_target" }, 400);
+
+  const cues = prepareCues(body.srt);
+  if (!cues.length) return json({ error: "no_cues" }, 422);
+  if (cues.length > MAX_CUES) return json({ error: "too_large" }, 413);
+  const src = chooseSource({ src: body.src, providerLanguage: body.provider_language, cues });
+  if (src === target) return json({ same_language: true, src });
+
+  const ent = await entitlementOf(env, principal.id, now);
+  if (!ent) return json({ error: "subscription_required" }, 402);
+  const job = await sha256Hex(JSON.stringify([cues.map((c) => c.text), target, manifest.version]));
+  const quota = await claimJob(env, principal.id, ent.plan, job, now);
+  if (!quota.ok) return json({ error: "quota_exceeded", used: quota.used, limit: quota.limit }, 429);
+
+  const resources = await resourcesOf(deps);
+  const context = { title: body.title, titleRu: body.titleRu, year: body.year, type: body.type, season: body.season, episode: body.episode, synopsis: body.synopsis };
+  const titleTerms = await loadTitleTerms(env, body.vetro_id, target);
+  const globalTerms = await loadGlobalTerms(env, target);
+  const order = batchOrder(cues, manifest.batch.cues, Number.isFinite(body.from_ms) ? body.from_ms : 0);
+  const aiDeps = { ai: deps.ai ?? ((model, req) => env.AI.run(model, req)) };
+
+  const { readable, writable } = new TransformStream();
+  const writer = writable.getWriter();
+  const encoder = new TextEncoder();
+  let open = true;
+  const emit = async (event) => {
+    if (!open) return;
+    try {
+      await writer.write(encoder.encode(JSON.stringify(event) + "\n"));
+    } catch {
+      open = false; // приложение закрыло соединение: новые порции не берём
+    }
+  };
+
+  const run = async () => {
+    const results = new Map();
+    const failed = [];
+    const fallbackUsed = [];
+    const fast = [];
+    const overflow = [];
+    let detected = src;
+    let same = false;
+    await emit({ t: "meta", src, target, cues: cues.length, batches: order.length, skill: manifest.version });
+
+    await pool(order, manifest.batch.parallel, async ({ from, to }) => {
+      const slice = cues.slice(from, to);
+      const before = cues.slice(Math.max(0, from - manifest.batch.before), from)
+        .map((c) => ({ i: c.i, text: c.text, ...(results.has(c.i) ? { x: results.get(c.i) } : {}) }));
+      const after = cues.slice(to, to + manifest.batch.after).map(({ i, text }) => ({ i, text }));
+      const out = await translateBatch({ slice, before, after, src: detected, target, context, titleTerms, globalTerms, resources, env }, aiDeps, now);
+      if (out.same) {
+        same = true;
+        return;
+      }
+      if (out.src && out.src !== "und") detected = out.src;
+      for (const [i, x] of out.accepted) results.set(i, x);
+      failed.push(...out.failed);
+      fallbackUsed.push(...out.fallback);
+      const rows = slice.map((c) => {
+        const f = formatCue(c, out.accepted.get(c.i) ?? c.text, manifest.wrap);
+        if (f.fast) fast.push(c.i);
+        if (f.overflow) overflow.push(c.i);
+        return { i: c.i, a: c.start, b: c.end, x: f.text };
+      });
+      await emit({ t: "batch", cues: rows });
+    }, () => !open || same);
+
+    if (same) {
+      await emit({ t: "same_language" });
+      return;
+    }
+    const sort = (list) => list.toSorted((a, b) => a - b);
+    await emit({
+      t: "done", src: detected, target, skill_version: manifest.version, model: manifest.model,
+      fallback_used: sort(fallbackUsed), failed: sort(failed),
+      quality: { checked: cues.length, failed: failed.length, fast_cues: sort(fast), overflow: sort(overflow) },
+    });
+  };
+
+  const finished = run().catch(() => emit({ t: "error", error: "internal" })).finally(() => writer.close().catch(() => {}));
+  ctx?.waitUntil?.(finished);
+  return new Response(readable, {
+    status: 200,
+    headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" },
+  });
+}

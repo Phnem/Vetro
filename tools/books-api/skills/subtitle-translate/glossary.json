@@ -1,0 +1,9 @@
+[
+  { "src": "ru", "target": "en", "match": ["шмот", "шмота", "шмотом"], "hint": "Clothes or stuff in a wardrobe context. Gear or kit for equipment, including games." },
+  { "src": "ru", "target": "en", "match": ["лям", "ляма", "лямов"], "hint": "A million, usually money, when used as a quantity. Preserve the stated currency and do not invent one." },
+  { "src": "ru", "target": "en", "match": ["лопух", "лопуха", "лапух"], "hint": "Burdock for the plant. Fool, sucker, or a milder equivalent when used as an insult. A name stays a name." },
+  { "src": "ru", "target": "en", "match": ["хилка", "хилки", "хилок"], "hint": "In a game, a healing item, heal or healing potion when someone buys, sells or uses it. A healer is a person." },
+  { "src": "ru", "target": "en", "match": ["вживую", "в реале"], "hint": "In person when meeting someone or being physically present. In real life if contrasted with fantasy, a game or online life." },
+  { "src": "en", "target": "ru", "match": ["in person"], "hint": "Лично, вживую или при личной встрече, в зависимости от контекста." },
+  { "src": "en", "target": "ru", "match": ["grand"], "hint": "Тысяча в разговоре о деньгах. Великий или грандиозный, если это прилагательное." }
+]
