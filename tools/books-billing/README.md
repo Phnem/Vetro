@@ -192,6 +192,30 @@ Endpoint вебхуков в Polar: `https://billing.vetrostudio.bid/v1/billing/
 Задеплоено в `BILLING_MODE=test`: деньги не принимаются, карта и lava ведут на страницу mock. Заданы: Polar (токен, секрет вебхука, ID Basic/Pro/Ultra), lava.top (ключ, секрет вебхука, 11 офферов), Resend. Боевой режим включается заменой `BILLING_MODE`.
 Перед включением: в Polar и lava.top проверить, что цена каждого товара совпадает с серверной сеткой (`src/pricing.js`), и прогнать по одному платежу.
 
+## Подписка приложения (`src/app-subs.js`, Polar)
+
+Платная подписка самого приложения Vetro: Pro $5 и Ultra $10 в месяц (облачный перевод субтитров ИИ и дальше облачные функции). Покупатель здесь установка
+приложения, а не e-mail с договором, поэтому всё отдельно от ключей API: свои таблицы (`schema/billing-003-app-subs.sql`: `app_sub_orders`, `app_sub_payments`),
+своя пара товаров Polar, права пишутся в `subs_entitlements` (читает `tools/books-api/src/subs.js`, `entitlementOf`).
+
+| Что | Как |
+|---|---|
+| `POST /v1/billing/app/checkout` | `Authorization: Bearer va_…` (токен установки), тело `{ "plan": "pro" \| "ultra" }` → `{ orderId: "aso_…", url }`; ссылку приложение открывает в браузере |
+| Ошибки | 401 нет или неверный токен, 400 тариф, 409 `subscription_active` (живая подписка уже есть), 429 (5 заказов в час на установку), 503 не настроено, 502 Polar отказал |
+| Вебхук | тот же `/v1/billing/webhook/polar`; событие с `metadata.kind = app_sub` забирает `processAppEvent`, остальное идёт в выдачу ключей (`issue.js`) |
+| Права | оплата периода → `expires_at` = конец периода Polar + сутки запаса; `canceled` и `revoked` срок не трогают; возврат снимает период этого платежа и отменяет подписку у Polar |
+| Защита | заказ находится по `order_ref`; сверяются установка, товар (тариф), сумма (`APP_PLANS`: 500 и 1000 центов, `net_amount` без налога) и валюта; повтор платежа (`provider_ref`) ничего не продлевает; строку прав без срока (владелец) платёж не трогает |
+
+Настройка (по слову владельца, ничего из этого не сделано автоматически):
+1. В Polar два товара Recurring Monthly: Pro $5, Ultra $10. Их ID — в переменные `POLAR_APP_PRODUCT_PRO` и `POLAR_APP_PRODUCT_ULTRA` (`wrangler.toml`).
+2. `npx wrangler secret put APP_TOKEN_SECRET` — то же значение, что у `vetro-books-api` (иначе токены установки не сойдутся).
+3. `npx wrangler d1 execute vetro-books --remote --file ../books-billing/schema/billing-003-app-subs.sql` (из `tools/books-api`; перед этим применён `schema/subs.sql`).
+4. В панели Polar вебхук тот же, события те же (`order.paid`, `order.refunded`, `subscription.canceled`, `subscription.uncanceled`, `subscription.revoked`).
+5. `GET /v1/billing/health` должен показать `appSubs: true`.
+
+В Polar уходит только случайный id установки (поле metadata), не имя и не адрес; e-mail Polar спрашивает на своей странице. Ограничение: апгрейд Pro → Ultra при
+живой подписке отказывает с 409 (сначала отмена). Страница возврата `?app_order=` на сайте пока не отдельная: покупатель закрывает её и возвращается в приложение.
+
 ## Подключение USDT (адаптер `src/providers/usdt.js`, шлюз NOWPayments)
 
 Разовые пакеты в USDT, сеть Solana (method `usdt`).

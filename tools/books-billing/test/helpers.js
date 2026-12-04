@@ -56,6 +56,9 @@ export function makeEnv(extra = {}) {
   sqlite.exec(readFileSync(new URL("../../books-api/schema/access.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("../schema/billing-001-tier-price.sql", import.meta.url), "utf8"));
   sqlite.exec(readFileSync(new URL("../schema/billing.sql", import.meta.url), "utf8"));
+  // Подписка приложения: права лежат в таблице books-api, заказы и платежи — в billing-003.
+  sqlite.exec(readFileSync(new URL("../../books-api/schema/subs.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("../schema/billing-003-app-subs.sql", import.meta.url), "utf8"));
   return { DB: fakeD1(sqlite), sqlite, REVEAL: fakeKV(), BILLING_MODE: "test", MOCK_WEBHOOK_SECRET: "whsec-mock", ...extra };
 }
 

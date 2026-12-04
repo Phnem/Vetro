@@ -12,6 +12,7 @@
 // Соответствие событий Polar событиям движка (src/issue.js):
 //   order.paid, billing_reason purchase | subscription_create  → paid   (первая оплата, ключ выдаётся)
 //   order.paid, billing_reason subscription_cycle             → renewed (продление, +1 месяц к тому же ключу)
+//   Подписка приложения (metadata.kind = app_sub): paid получает поле app { orderRef, installId, productPlan }; дальше src/app-subs.js
 //   subscription.canceled | uncanceled | revoked              → canceled | uncanceled | revoked
 //   order.refunded                                            → refunded (по id заказа Polar; заказ сайта не указывается:
 //                                                               метаданные заказа-продления те же, что у первого)
@@ -65,6 +66,8 @@ async function verifySignature(request, rawBody, env) {
 }
 
 const orderRef = (data) => data.metadata?.order_ref ?? data.subscription?.metadata?.order_ref;
+/** Метаданные подписки приложения (src/app-subs.js): kind=app_sub ставит только наш checkout. Подписи вебхука достаточно, чтобы им верить. */
+const appMeta = (data) => [data.metadata, data.subscription?.metadata].find((m) => m?.kind === "app_sub") ?? null;
 const money = (data) => (Number.isInteger(data.net_amount) ? data.net_amount : data.subtotal_amount);
 const periodEnd = (data) => {
   const t = Date.parse(data.subscription?.current_period_end ?? "");
@@ -78,6 +81,11 @@ export function mapEvent(body) {
     case "order.paid": {
       const reason = data.billing_reason;
       const common = { providerRef: data.id, amountMinor: money(data), currency: String(data.currency ?? "").toUpperCase(), periodEnd: periodEnd(data) };
+      const app = appMeta(data);
+      if (app && (reason === "purchase" || reason === "subscription_create")) {
+        // Подписка приложения: тариф определяется по товару в parseWebhook, обрабатывает src/app-subs.js.
+        return { ...common, type: "paid", subscriptionId: data.subscription_id ?? undefined, app: { orderRef: app.order_ref, installId: app.install_id } };
+      }
       if (reason === "purchase" || reason === "subscription_create") {
         return { ...common, type: "paid", checkoutRef: orderRef(data), tier: data.metadata?.tier ?? data.subscription?.metadata?.tier, subscriptionId: data.subscription_id ?? undefined };
       }
@@ -103,6 +111,32 @@ export function makePolar(fetchImpl = (...args) => globalThis.fetch(...args)) {
 
     configured(env) {
       return Boolean(env.POLAR_ACCESS_TOKEN && env.POLAR_WEBHOOK_SECRET && env.POLAR_PRODUCT_BASIC && env.POLAR_PRODUCT_PRO && env.POLAR_PRODUCT_ULTRA);
+    },
+
+    /** Подписка приложения (src/app-subs.js): свои товары POLAR_APP_PRODUCT_PRO / _ULTRA; ключи API и вебхук общие. */
+    appConfigured(env) {
+      return Boolean(env.POLAR_ACCESS_TOKEN && env.POLAR_WEBHOOK_SECRET && env.POLAR_APP_PRODUCT_PRO && env.POLAR_APP_PRODUCT_ULTRA);
+    },
+
+    /** Checkout на подписку приложения. В Polar уходит только случайный id установки (не адрес, не имя); e-mail Polar спросит сам. */
+    async createAppCheckout(env, { orderRef, installId, plan, returnUrl }) {
+      const product = env[`POLAR_APP_PRODUCT_${String(plan).toUpperCase()}`];
+      if (!product) throw new Error("polar_no_product");
+      const res = await fetchImpl(`${base(env)}/v1/checkouts/`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${env.POLAR_ACCESS_TOKEN}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          products: [product],
+          success_url: returnUrl,
+          return_url: RETURN_BASE,
+          allow_discount_codes: false,
+          metadata: { kind: "app_sub", order_ref: orderRef, install_id: installId, plan },
+        }),
+      });
+      if (!res.ok) throw new Error(`polar_http_${res.status}: ${(await res.text().catch(() => "")).slice(0, 500)}`);
+      const data = await res.json();
+      if (typeof data?.url !== "string") throw new Error("polar_no_url");
+      return { url: data.url };
     },
 
     /** Checkout-сессия на подписочный товар тарифа. Заказ сайта передаётся в metadata и возвращается в каждом событии. */
@@ -145,7 +179,9 @@ export function makePolar(fetchImpl = (...args) => globalThis.fetch(...args)) {
       const event = mapEvent(body);
       // Тариф первой оплаты определяется по товару, который реально оплачен, а не только по нашим метаданным: если ID товаров в настройках
       // перепутаны или оплачен чужой товар, тариф не совпадёт с заказом (mismatch_tier) и ключ не выдастся.
-      if (event.type === "paid" && body.data?.product_id) {
+      if (event.app) {
+        event.app.productPlan = ["pro", "ultra"].find((p) => env[`POLAR_APP_PRODUCT_${p.toUpperCase()}`] === body.data?.product_id) ?? "unknown_product";
+      } else if (event.type === "paid" && body.data?.product_id) {
         event.tier = ["basic", "pro", "ultra"].find((t) => productFor(env, t) === body.data.product_id) ?? "unknown_product";
       }
       return event;

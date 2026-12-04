@@ -1,5 +1,6 @@
 // Cloudflare Worker vetro-books-billing (billing.vetrostudio.bid): приём заказов с сайта, оплата, выдача ключа Vetro API.
 // Платёжные системы подключаются переходниками (src/providers); пока есть только mock для тестового режима (BILLING_MODE=test).
+import { appSubsAvailable, expireAppOrders, handleAppCheckout, processAppEvent } from "./app-subs.js";
 import { handleCheckout } from "./checkout.js";
 import { ApiError, json, isTest, preflight, readBody } from "./http.js";
 import { expirePending, processEvent } from "./issue.js";
@@ -22,6 +23,9 @@ async function handleWebhook(request, env, name, deps) {
     throw new ApiError(400, "bad_request");
   }
   if (!event) throw new ApiError(401, "unauthorized");
+  // Подписка приложения (src/app-subs.js) забирает свои события; всё остальное — выдача ключей API.
+  const app = await processAppEvent(env, provider.name, event, deps);
+  if (app) return json(request, { ok: true, result: app.result });
   const out = await processEvent(env, provider.name, event, deps);
   return json(request, { ok: true, result: out.result });
 }
@@ -37,8 +41,9 @@ export async function route(request, env, deps) {
     if (m !== "GET") return notAllowed(request);
     // methods: какие способы оплаты сейчас реально работают (настроены и доступны в этом режиме). Секреты не раскрываются.
     const methods = Object.fromEntries(["card", "lava", "usdt"].map((x) => [x, Boolean(providerForMethod(env, x))]));
-    return json(request, { ok: true, mode: isTest(env) ? "test" : "live", methods });
+    return json(request, { ok: true, mode: isTest(env) ? "test" : "live", methods, appSubs: appSubsAvailable(env) });
   }
+  if (path === "/v1/billing/app/checkout") return m === "POST" ? handleAppCheckout(request, env, deps) : notAllowed(request);
   if (path === "/v1/billing/checkout") return m === "POST" ? handleCheckout(request, env, deps) : notAllowed(request);
   if ((seg = path.match(/^\/v1\/billing\/order\/([^/]+)$/))) return m === "GET" ? handleOrder(request, env, seg[1]) : notAllowed(request);
   if ((seg = path.match(/^\/v1\/billing\/webhook\/([a-z]+)$/))) return m === "POST" ? handleWebhook(request, env, seg[1], deps) : notAllowed(request);
@@ -69,6 +74,7 @@ export default {
   async scheduled(_controller, env) {
     if (!env.DB) return;
     await expirePending(env);
+    await expireAppOrders(env).catch(() => {}); // таблицы подписки приложения появляются после billing-003-app-subs.sql
     await sendExpiryReminders(env);
     await purgeOldUsage(env);
   },

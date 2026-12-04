@@ -56,6 +56,12 @@ POLAR_PRODUCT_BASIC = "41af235c-0dcd-433b-8786-fc5821cc81bd"   # Vetro API, $3 �
 POLAR_PRODUCT_PRO = "0c19fac1-e306-4e0d-9044-f7f619c3dad1"     # Vetro API, $7 в месяц
 POLAR_PRODUCT_ULTRA = "94dc031c-2afa-453e-b716-00e86c824447"   # Vetro API, $12 в месяц
 # POLAR_SERVER = "sandbox"   # репетиция на sandbox.polar.sh; по умолчанию production
+# Подписка приложения (src/app-subs.js, $5 Pro и $10 Ultra в месяц): два отдельных подписочных товара Recurring Monthly в Polar.
+# Создать товары, вписать их ID сюда (раскомментировать) и выдать секрет токенов установки (тот же, что APP_TOKEN_SECRET у vetro-books-api):
+#   npx wrangler secret put APP_TOKEN_SECRET
+# Пока переменные и секрет не заданы, /v1/billing/app/checkout отвечает 503, а /v1/billing/health показывает appSubs: false.
+# POLAR_APP_PRODUCT_PRO = ""      # Vetro приложение Pro, $5 в месяц
+# POLAR_APP_PRODUCT_ULTRA = ""    # Vetro приложение Ultra, $10 в месяц
 # lava.top (lava): разовые пакеты. Здесь ID ЦЕНЫ (offers[].id из GET /api/v2/products), не ID товара из кабинета; все цены сверены с сеткой.
 # Basic на 30 дней в lava.top не продаётся (минимальная цена выше $3).
 # Секреты LAVA_API_KEY, LAVA_WEBHOOK_SECRET (X-Api-Key вебхука «Успешная оплата»), LAVA_WEBHOOK_SECRET_FAILED («Неудачная оплата»)
