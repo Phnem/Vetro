@@ -63,6 +63,8 @@ export async function handleCheckout(request, env, deps = {}) {
 
   const provider = providerForMethod(env, v.method);
   if (!provider) throw new ApiError(503, "method_unavailable");
+  // Не каждый тариф и срок продаётся у каждого провайдера (у lava.top нет Basic на 30 дней): это не «метод недоступен», а неверное сочетание.
+  if (typeof provider.supports === "function" && !provider.supports(env, { tier: tier.name, days: v.days })) throw new ApiError(400, "bad_method");
 
   const existing = await one(db, "SELECT * FROM web_customers WHERE email = ?1", v.email);
   let renewKeyId = null;
@@ -106,8 +108,11 @@ export async function handleCheckout(request, env, deps = {}) {
 
   let url;
   try {
-    ({ url } = await provider.createCheckout(env, { order, tier, customer, returnUrl: returnUrl(ref) }));
+    let sessionRef;
+    ({ url, sessionRef } = await provider.createCheckout(env, { order, tier, customer, returnUrl: returnUrl(ref) }));
     if (typeof url !== "string" || !url.startsWith("https://")) throw new Error("bad_url");
+    // id инвойса/сессии провайдера: по нему находится заказ, если провайдер в вебхуке не присылает наш номер (lava.top).
+    if (typeof sessionRef === "string" && sessionRef) await run(db, "UPDATE web_orders SET session_ref = ?1 WHERE id = ?2", sessionRef, order.id);
   } catch {
     await run(db, "UPDATE web_orders SET status = 'failed', note = 'provider_error' WHERE id = ?1 AND status = 'pending'", order.id);
     throw new ApiError(502, "provider_error");

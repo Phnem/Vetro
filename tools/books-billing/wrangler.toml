@@ -53,9 +53,12 @@ MAIL_TRANSPORT = "resend"
 MAIL_FROM = "Vetro Studio <keys@vetrostudio.bid>"
 # Polar.sh (card): ID подписочных товаров Recurring Monthly. Секреты POLAR_ACCESS_TOKEN и POLAR_WEBHOOK_SECRET только через `wrangler secret put`.
 POLAR_PRODUCT_BASIC = "41af235c-0dcd-433b-8786-fc5821cc81bd"   # Vetro API, $3 в месяц
-# POLAR_PRODUCT_PRO = ""
-# POLAR_PRODUCT_ULTRA = ""
+POLAR_PRODUCT_PRO = "0c19fac1-e306-4e0d-9044-f7f619c3dad1"     # Vetro API, $7 в месяц
+POLAR_PRODUCT_ULTRA = "94dc031c-2afa-453e-b716-00e86c824447"   # Vetro API, $12 в месяц
 # POLAR_SERVER = "sandbox"   # репетиция на sandbox.polar.sh; по умолчанию production
+# lava.top (lava): разовые пакеты. offerId из кабинета lava.top; Basic на 30 дней там не продаётся (минимальная цена выше $3).
+# Секреты LAVA_API_KEY и LAVA_WEBHOOK_SECRET (значение X-Api-Key вебхука) только через `wrangler secret put`.
+LAVA_OFFERS = '''{"basic":{"90":"71507bdc-47f3-4072-a8c8-10862f4b91c2","180":"c7d54d33-c4a8-484e-af4c-39035c5da299","365":"03aee3a8-a5e2-4a47-8fd2-18536c13b664"},"pro":{"30":"d7f89626-67a4-450d-aa61-31c3ead13ce0","90":"f309b1b6-b182-49da-b136-6b95f9a1cc16","180":"2aec92dd-d829-472b-a92c-0ac57e78b7ae","365":"732073a0-38cc-4443-8822-11370eefc055"},"ultra":{"30":"31a38384-5601-4225-adff-3fc1929b8412","90":"e5e2a6b8-8c78-4a7f-a600-ec2ba3c20dfe","180":"65c19050-20b9-4ac9-919f-ce02577763d4","365":"53676959-d03d-43d3-b1ac-095525a7e93e"}}'''
 # Очистка суточных счётчиков по ключам (usage_daily) старше N дней, по политике 60. Не задано = ничего не удаляется.
 # USAGE_RETENTION_DAYS = "60"
 

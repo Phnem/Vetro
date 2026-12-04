@@ -130,7 +130,14 @@ export function makePolar(fetchImpl = (...args) => globalThis.fetch(...args)) {
     /** Подпись проверяется по сырому телу до разбора. null = подпись неверна. */
     async parseWebhook(request, rawBody, env) {
       if (!(await verifySignature(request, rawBody, env))) return null;
-      return mapEvent(JSON.parse(rawBody));
+      const body = JSON.parse(rawBody);
+      const event = mapEvent(body);
+      // Тариф первой оплаты определяется по товару, который реально оплачен, а не только по нашим метаданным: если ID товаров в настройках
+      // перепутаны или оплачен чужой товар, тариф не совпадёт с заказом (mismatch_tier) и ключ не выдастся.
+      if (event.type === "paid" && body.data?.product_id) {
+        event.tier = ["basic", "pro", "ultra"].find((t) => productFor(env, t) === body.data.product_id) ?? "unknown_product";
+      }
+      return event;
     },
 
     /**

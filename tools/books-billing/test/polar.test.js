@@ -309,3 +309,13 @@ test("in test mode card orders still go to the mock page, never to Polar", async
   assert.equal(res.status, 200);
   assert.ok(res.data.url.startsWith("https://billing.vetrostudio.bid/v1/billing/test/pay"));
 });
+
+test("the tier of the first payment follows the product that was actually paid, not our metadata alone", async () => {
+  for (const [productId, expected] of [["prod_pro", "issued"], ["prod_basic", "rejected"], ["prod_ultra", "rejected"], ["prod_unknown", "rejected"]]) {
+    const env = polarEnv();
+    const order = await placed(env);
+    const res = await hook(env, orderPaid(order.checkout_ref, { product_id: productId }));
+    assert.equal(res.data.result, expected, productId);
+    if (expected === "rejected") assert.equal(getOrderRow(env, order.checkout_ref).note, "mismatch_tier");
+  }
+});

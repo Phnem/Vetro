@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS web_orders (
   status TEXT NOT NULL DEFAULT 'pending',-- pending | paid | failed | refunded | expired
   key_id TEXT REFERENCES api_keys(id),   -- выданный (new) или продлённый (renew) ключ; ставится при выдаче
   renew_key_id TEXT REFERENCES api_keys(id), -- для kind = renew: ключ, который продлевается (определяется при checkout)
+  session_ref TEXT,                      -- id инвойса/сессии у провайдера (lava.top: contractId); по нему находим заказ в вебхуке
   policies_accepted_at INTEGER NOT NULL, -- мс, серверные часы: галочка «Terms, Privacy, Refund, цифровая услуга активируется сразу»
   project_name TEXT NOT NULL,            -- 2..80
   project_type TEXT NOT NULL,            -- site | app | server | other (значения сайта)
@@ -40,6 +41,7 @@ CREATE TABLE IF NOT EXISTS web_orders (
 );
 CREATE INDEX IF NOT EXISTS web_orders_customer ON web_orders(customer_id);
 CREATE INDEX IF NOT EXISTS web_orders_status ON web_orders(status);
+CREATE INDEX IF NOT EXISTS web_orders_session ON web_orders(session_ref);
 
 CREATE TABLE IF NOT EXISTS contract_signatures (
   order_id INTEGER PRIMARY KEY REFERENCES web_orders(id),

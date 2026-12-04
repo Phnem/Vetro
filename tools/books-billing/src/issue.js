@@ -28,7 +28,7 @@ export const revealKey = (checkoutRef) => `reveal:${checkoutRef}`;
  */
 export async function processEvent(env, providerName, event, deps = {}) {
   if (!event) return { result: "unknown_order" };
-  const hasRef = typeof event.checkoutRef === "string";
+  const hasRef = typeof event.checkoutRef === "string" || typeof event.sessionRef === "string";
   switch (event.type) {
     case "paid":
       return hasRef ? fulfilPaid(env, providerName, event, deps) : { result: "unknown_order" };
@@ -48,6 +48,21 @@ export async function processEvent(env, providerName, event, deps = {}) {
   }
 }
 
+/**
+ * Заказ по событию провайдера: сначала по id сессии/инвойса провайдера (web_orders.session_ref), затем по номеру заказа сайта.
+ * Если заказ найден по номеру, но у него уже другая сессия — это чужое событие, заказ не отдаём.
+ */
+async function findOrder(db, event) {
+  if (typeof event.sessionRef === "string") {
+    const bySession = await one(db, "SELECT * FROM web_orders WHERE session_ref = ?1", event.sessionRef);
+    if (bySession) return bySession;
+  }
+  if (typeof event.checkoutRef !== "string") return null;
+  const byRef = await one(db, "SELECT * FROM web_orders WHERE checkout_ref = ?1", event.checkoutRef);
+  if (byRef && byRef.session_ref && typeof event.sessionRef === "string" && byRef.session_ref !== event.sessionRef) return null;
+  return byRef;
+}
+
 async function reject(db, order, event, note) {
   // provider_ref сохраняем, чтобы владелец нашёл платёж у провайдера и вернул деньги; если он уже занят, пишем без него.
   try {
@@ -63,7 +78,7 @@ async function fulfilPaid(env, providerName, event, deps) {
   const now = deps.now ?? Date.now();
   if (typeof event.providerRef !== "string" || !event.providerRef) return { result: "ignored" };
 
-  const order = await one(db, "SELECT * FROM web_orders WHERE checkout_ref = ?1", event.checkoutRef);
+  const order = await findOrder(db, event);
   if (!order || order.provider !== providerName) return { result: "unknown_order" };
 
   // Повтор доставки. Если прошлая попытка оплатила заказ, но упала до выдачи ключа — доводим выдачу (тот же providerRef).
@@ -73,7 +88,8 @@ async function fulfilPaid(env, providerName, event, deps) {
   // Сверка с заказом: сумма и валюта посчитаны сервером при создании заказа и от клиента не приходят.
   if (event.amountMinor !== order.amount_minor) return reject(db, order, event, "mismatch_amount");
   if (event.currency !== order.currency) return reject(db, order, event, "mismatch_currency");
-  if (event.tier !== order.tier) return reject(db, order, event, "mismatch_tier");
+  // Провайдер, который не сообщает тариф в событии (lava.top), ставит tierUnknown: тариф берётся из заказа, цену подтверждает сверка суммы выше.
+  if (!event.tierUnknown && event.tier !== order.tier) return reject(db, order, event, "mismatch_tier");
   if (order.kind !== "new" && order.kind !== "renew") return reject(db, order, event, "unsupported_kind");
   if (order.kind === "renew") {
     // Ключ, который продлевается, мог быть отозван (нарушение, бан) уже после checkout: тогда продлевать нечего.
@@ -96,7 +112,7 @@ async function fulfilPaid(env, providerName, event, deps) {
       "UPDATE web_orders SET status = 'paid', provider_ref = ?1, paid_at = ?2 WHERE checkout_ref = ?3 AND status IN ('pending', 'expired') AND provider_ref IS NULL",
       event.providerRef,
       now,
-      event.checkoutRef,
+      order.checkout_ref,
     );
   } catch {
     // UNIQUE(provider_ref): тот же платёж провайдера уже привязан к другому заказу. Ключ не выдаём, владелец разбирается руками.
@@ -328,7 +344,7 @@ async function refundOrder(env, providerName, event, deps) {
   const db = env.DB;
   const now = deps.now ?? Date.now();
   // Возврат находим по заказу сайта, а если события о заказе нет — по платежу провайдера: платёж заказа или платёж продления подписки.
-  let order = typeof event.checkoutRef === "string" ? await one(db, "SELECT * FROM web_orders WHERE checkout_ref = ?1", event.checkoutRef) : null;
+  let order = await findOrder(db, event);
   if (!order && event.providerRef) order = await one(db, "SELECT * FROM web_orders WHERE provider_ref = ?1", event.providerRef);
   if (order) return refundInitial(env, providerName, order, now);
   const ren = event.providerRef
@@ -370,7 +386,7 @@ async function refundInitial(env, providerName, order, now) {
 }
 
 async function failPending(env, providerName, event) {
-  const order = await one(env.DB, "SELECT id, provider FROM web_orders WHERE checkout_ref = ?1", event.checkoutRef);
+  const order = await findOrder(env.DB, event);
   if (!order || order.provider !== providerName) return { result: "unknown_order" };
   await run(env.DB, "UPDATE web_orders SET status = 'failed', note = 'provider_failed' WHERE id = ?1 AND status = 'pending'", order.id);
   return { result: "ignored" };
