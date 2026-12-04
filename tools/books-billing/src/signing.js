@@ -8,6 +8,13 @@ export async function hmacSha256Hex(secret, message) {
   return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** HMAC-SHA512, результат в hex (подпись IPN у NOWPayments). */
+export async function hmacSha512Hex(secret, message) {
+  const key = await crypto.subtle.importKey("raw", te.encode(secret), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", key, te.encode(message));
+  return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 /** HMAC-SHA256 с ключом в виде байтов, результат в base64 (формат подписи Standard Webhooks: «v1,<base64>»). */
 export async function hmacSha256Base64(keyBytes, message) {
   const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);

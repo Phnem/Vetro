@@ -5,7 +5,7 @@ import { ApiError, json, isTest, preflight, readBody } from "./http.js";
 import { expirePending, processEvent } from "./issue.js";
 import { purgeOldUsage, sendExpiryReminders } from "./reminders.js";
 import { handleOrder } from "./order.js";
-import { providerByName } from "./providers/index.js";
+import { providerByName, providerForMethod } from "./providers/index.js";
 import { handleTestPay, handleTestPayPage } from "./testpay.js";
 
 const WEBHOOK_LIMIT = 256 * 1024;
@@ -33,7 +33,12 @@ export async function route(request, env, deps) {
   let seg;
 
   if (m === "OPTIONS") return preflight(request);
-  if (path === "/v1/billing/health") return m === "GET" ? json(request, { ok: true, mode: isTest(env) ? "test" : "live" }) : notAllowed(request);
+  if (path === "/v1/billing/health") {
+    if (m !== "GET") return notAllowed(request);
+    // methods: какие способы оплаты сейчас реально работают (настроены и доступны в этом режиме). Секреты не раскрываются.
+    const methods = Object.fromEntries(["card", "lava", "usdt"].map((x) => [x, Boolean(providerForMethod(env, x))]));
+    return json(request, { ok: true, mode: isTest(env) ? "test" : "live", methods });
+  }
   if (path === "/v1/billing/checkout") return m === "POST" ? handleCheckout(request, env, deps) : notAllowed(request);
   if ((seg = path.match(/^\/v1\/billing\/order\/([^/]+)$/))) return m === "GET" ? handleOrder(request, env, seg[1]) : notAllowed(request);
   if ((seg = path.match(/^\/v1\/billing\/webhook\/([a-z]+)$/))) return m === "POST" ? handleWebhook(request, env, seg[1], deps) : notAllowed(request);

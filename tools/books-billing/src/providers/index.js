@@ -17,8 +17,9 @@ import { isTest } from "../http.js";
 import { mock } from "./mock.js";
 import { lava } from "./lava.js";
 import { polar } from "./polar.js";
+import { usdt } from "./usdt.js";
 
-const PROVIDERS = { mock, polar, lava };
+const PROVIDERS = { mock, polar, lava, usdt };
 
 /** Какой провайдер обслуживает метод, который прислал сайт. Включён он или нет, решает configured(). */
 const METHOD_PROVIDER = { card: "polar", lava: "lava", usdt: "usdt" };

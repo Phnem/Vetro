@@ -197,6 +197,10 @@ test("unexpected failures answer 500 internal with no details", async () => {
 });
 
 test("health reports the mode", async () => {
-  assert.deepEqual(await (await get(makeEnv(), "/v1/billing/health")).json(), { ok: true, mode: "test" });
-  assert.deepEqual(await (await get(makeEnv({ BILLING_MODE: undefined }), "/v1/billing/health")).json(), { ok: true, mode: "live" });
+  assert.deepEqual(await (await get(makeEnv(), "/v1/billing/health")).json(), { ok: true, mode: "test", methods: { card: true, lava: true, usdt: true } }, "test mode: mock serves every method");
+  assert.deepEqual(await (await get(makeEnv({ BILLING_MODE: undefined }), "/v1/billing/health")).json(), { ok: true, mode: "live", methods: { card: false, lava: false, usdt: false } }, "live mode: nothing configured, nothing works");
+  const live = makeEnv({ BILLING_MODE: "live", NOWPAYMENTS_API_KEY: "k", NOWPAYMENTS_IPN_SECRET: "s", LAVA_API_KEY: "k", LAVA_WEBHOOK_SECRET: "s", LAVA_OFFERS: '{"pro":{"30":"o"}}' });
+  const body = await (await get(live, "/v1/billing/health")).json();
+  assert.deepEqual(body.methods, { card: false, lava: true, usdt: true });
+  assert.ok(!JSON.stringify(body).includes("NOWPAYMENTS") && !JSON.stringify(body).includes("lava_"), "no secrets or configuration in the answer");
 });

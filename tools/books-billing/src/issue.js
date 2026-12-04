@@ -39,6 +39,8 @@ export async function processEvent(env, providerName, event, deps = {}) {
       return endSubscription(env, providerName, event, deps);
     case "uncanceled":
       return resumeSubscription(env, providerName, event);
+    case "underpaid":
+      return noteUnderpaid(env, providerName, event);
     case "refunded":
       return refundOrder(env, providerName, event, deps);
     case "failed":
@@ -316,6 +318,14 @@ async function endSubscription(env, providerName, event, deps) {
   if (!sub || sub.provider !== providerName) return { result: "unknown_order" };
   const status = event.type === "revoked" ? "revoked" : "canceled";
   await run(env.DB, "UPDATE web_subscriptions SET status = ?1, canceled_at = COALESCE(canceled_at, ?2) WHERE id = ?3 AND status != 'revoked'", status, now, sub.id);
+  return { result: "ignored" };
+}
+
+/** Недоплата (крипто): ключ не выдаётся, заказ остаётся ожидающим, владельцу видна пометка partially_paid (докупить разницу или вернуть вручную). */
+async function noteUnderpaid(env, providerName, event) {
+  const order = await findOrder(env.DB, event);
+  if (!order || order.provider !== providerName) return { result: "unknown_order" };
+  await run(env.DB, "UPDATE web_orders SET note = 'partially_paid' WHERE id = ?1 AND status IN ('pending', 'expired')", order.id);
   return { result: "ignored" };
 }
 
