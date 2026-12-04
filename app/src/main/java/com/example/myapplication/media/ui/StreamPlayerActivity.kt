@@ -154,6 +154,10 @@ import com.example.myapplication.media.subtitles.cloud.CloudSubtitleService
 import com.example.myapplication.media.subtitles.cloud.WyzieOffer
 import com.example.myapplication.media.subtitles.cloud.WyzieQuery
 import com.example.myapplication.media.subtitles.cloudSource
+import com.example.myapplication.media.subtitles.sync.SubtitleSyncController
+import com.example.myapplication.media.subtitles.sync.SyncState
+import com.example.myapplication.media.subtitles.sync.syncKeyOf
+import com.example.myapplication.media.subtitles.whisper.AudioExtractor
 import com.example.myapplication.media.subtitles.SubtitleLoad
 import com.example.myapplication.media.subtitles.SubtitleOffer
 import com.example.myapplication.network.AppLanguage
@@ -190,6 +194,9 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
     private val subtitleTranslation: SubtitleTranslationService by inject()
     private val whisperSubtitles: WhisperSubtitleManager by inject()
     private val speechRouter: SpeechRouter by inject()
+    private val audioExtractor: AudioExtractor by inject()
+    // Проверка синхронизации подгруженных субтитров: живёт, пока открыт плеер.
+    private val syncController by lazy { SubtitleSyncController(audioExtractor, java.io.File(cacheDir, "subtitles")) }
     private val enrichmentCoordinator: CollectionEnrichmentCoordinator by inject()
     private val settings: DataStore<Preferences> by inject(named("settings"))
     private val playbackPrefs: com.example.myapplication.media.prefs.ContentPlaybackPreferences by inject()
@@ -641,6 +648,16 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     }
                     val liveWhisper by remember(whisperKey) { whisperSubtitles.progress(whisperKey) }.collectAsState(initial = null)
                     val whisperProgress = liveWhisper ?: cachedWhisper
+
+                    val syncState by syncController.state.collectAsState()
+                    // Выбранная сейчас подгруженная дорожка (OpenSubtitles, Wyzie, облачный перевод): только их можно сверять со звуком.
+                    fun selectedUserSubtitle() = run {
+                        val selected = player.currentTracks.groups
+                            .filter { it.type == C.TRACK_TYPE_TEXT }
+                            .flatMap { group -> (0 until group.length).filter(group::isTrackSelected).map { group.getTrackFormat(it).id } }
+                            .mapNotNull(::syncKeyOf)
+                        current.subtitles.firstOrNull { it.isUserAdded && syncKeyOf(it.id) in selected }
+                    }
 
                     /**
                      * Запускает генерацию субтитров ([translateTo] — перевод на этот язык, null — оригинал) и показывает их.
@@ -1272,6 +1289,7 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 searching = openSubtitlesSearching,
                                 cloud = CloudUi(busy = cloudBusy, wyzie = wyzieOffers, sourcesEnabled = wyzieEnabled, searching = wyzieSearching)
                                     .takeIf { cloudStatus is CloudStatus.Entitled },
+                                sync = syncState,
                             ),
                             whisper = WhisperUi(
                                 engineAvailable = speechRouter.onDeviceAvailable,
@@ -1350,6 +1368,36 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                             }
                                         }
                                     }
+                                    // VETRO-TAIL[speech-activity]: проверка идёт по звуку серии (EnergySpeechDetector), реплики берутся
+                                    // из файла выбранной подгруженной дорожки; исправление — отдельная копия, оригинал остаётся.
+                                    SubtitleMenuAction.SyncCheck -> {
+                                        val track = selectedUserSubtitle()
+                                        if (track != null && playerDurationMs > 0) {
+                                            syncController.check(
+                                                scope = scope,
+                                                track = track,
+                                                mediaItem = StreamingPlaybackSessionFactory.buildMediaItem(current),
+                                                sourceFactory = StreamingPlaybackSessionFactory.mediaSourceFactory(
+                                                    this@StreamPlayerActivity, okHttpClient, current,
+                                                ),
+                                                durationMs = playerDurationMs,
+                                            )
+                                        }
+                                    }
+                                    SubtitleMenuAction.SyncCancel -> syncController.cancel()
+                                    SubtitleMenuAction.SyncApply -> scope.launch {
+                                        val synced = runSuspendCatching { syncController.apply(uiLanguage == AppLanguage.RU) }.getOrNull()
+                                        if (synced != null) {
+                                            resumePosition = player.currentPosition.coerceAtLeast(0L)
+                                            pendingSubtitleId = synced.id
+                                            current = current.copy(
+                                                subtitles = current.subtitles.filterNot { it.id == synced.id } + synced,
+                                                resolvedAt = System.currentTimeMillis(),
+                                            )
+                                        }
+                                    }
+                                    // Оригинал остался в плеере: достаточно включить его, пересборка не нужна.
+                                    SubtitleMenuAction.SyncRevert -> syncController.revert()?.let { pendingSubtitleId = it }
                                     SubtitleMenuAction.Stop -> whisperSubtitles.stop(whisperKey)
                                     SubtitleMenuAction.Show -> {
                                         if (whisperTranslateTo != null) whisperSubtitles.stop(whisperKey)

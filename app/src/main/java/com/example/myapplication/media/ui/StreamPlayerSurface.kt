@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.sp
 import com.example.myapplication.media.subtitles.OpenSubtitlesUi
 import com.example.myapplication.media.subtitles.SubtitleMenuAction
 import com.example.myapplication.media.subtitles.SubtitlePage
+import com.example.myapplication.media.subtitles.sync.SyncState
 import com.example.myapplication.media.subtitles.WhisperUi
 import com.example.myapplication.media.subtitles.subtitleMenu
 import com.example.myapplication.media.subtitles.cloud.isCloudTrackKey
@@ -208,7 +209,16 @@ fun StreamPlayerSurface(
     val openSubtitlesUi = remember(openSubtitles, textTracks) {
         val cloudOn = textTracks.userAdded.any { (key, option) -> isCloudTrackKey(key) && option.isSelected }
         val osOn = textTracks.userAdded.any { (key, option) -> !isCloudTrackKey(key) && option.isSelected }
-        openSubtitles.copy(active = osOn, cloud = openSubtitles.cloud?.copy(active = cloudOn))
+        // «Синхронизация» — только когда включена подгруженная дорожка; состояние, оставшееся от другой, начинается заново.
+        val selectedKey = textTracks.userAdded.entries.firstOrNull { it.value.isSelected }?.key
+        val sync = openSubtitles.sync?.let { state ->
+            when {
+                selectedKey == null -> null
+                state.keys.isEmpty() || selectedKey in state.keys -> state
+                else -> SyncState.Idle
+            }
+        }
+        openSubtitles.copy(active = osOn, cloud = openSubtitles.cloud?.copy(active = cloudOn), sync = sync)
     }
     val subtitleOptions = remember(subtitlePage, textTracks, openSubtitlesUi, whisperUi, ru) {
         subtitleMenu(subtitlePage, textTracks.embedded, openSubtitlesUi, whisperUi, ru).map { option ->

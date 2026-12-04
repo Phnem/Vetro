@@ -6,6 +6,8 @@ import com.example.myapplication.localplayer.ui.SubtitleOption
 import com.example.myapplication.media.subtitles.cloud.CloudSource
 import com.example.myapplication.media.subtitles.cloud.WyzieOffer
 import com.example.myapplication.media.subtitles.cloud.cloudTrackKey
+import com.example.myapplication.media.subtitles.sync.SyncState
+import com.example.myapplication.media.subtitles.sync.SyncVerdict
 import com.example.myapplication.media.subtitles.whisper.ModelFailure
 import com.example.myapplication.media.subtitles.whisper.ModelState
 import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
@@ -14,8 +16,11 @@ import com.example.myapplication.media.subtitles.whisper.WhisperProgress
 import com.example.myapplication.media.subtitles.whisper.WhisperStatus
 import java.util.Locale
 
-/** Раздел меню «Субтитры». [WHISPER] — «Генерация субтитров», [TRANSLATE] — список языков перевода, [CLOUD] — «Перевод ИИ» (по подписке). */
-enum class SubtitlePage { ROOT, EMBEDDED, OPENSUBTITLES, WHISPER, TRANSLATE, CLOUD }
+/**
+ * Раздел меню «Субтитры». [WHISPER] — «Генерация субтитров», [TRANSLATE] — список языков перевода,
+ * [CLOUD] — «Перевод ИИ» (по подписке), [SYNC] — «Синхронизация»: проверка, не съехали ли подгруженные субтитры.
+ */
+enum class SubtitlePage { ROOT, EMBEDDED, OPENSUBTITLES, WHISPER, TRANSLATE, CLOUD, SYNC }
 
 /** Откуда сейчас идут субтитры. Активен ровно один источник: выбор одного выключает остальные. */
 enum class SubtitleSource { OFF, EMBEDDED, OPENSUBTITLES, GENERATED, CLOUD }
@@ -29,6 +34,8 @@ data class OpenSubtitlesUi(
     val active: Boolean = false,
     /** Облачный перевод ИИ; null — не показывать раздел вовсе (нет подписки или сервер выключен). */
     val cloud: CloudUi? = null,
+    /** Проверка синхронизации; null — пункт «Синхронизация» скрыт (выбрана не подгруженная дорожка). */
+    val sync: SyncState? = null,
 )
 
 /** Состояние раздела «Перевод ИИ». */
@@ -98,6 +105,13 @@ sealed interface SubtitleMenuAction {
     data class CancelPack(val code: String) : SubtitleMenuAction
     /** Перевести файл субтитров серии на язык [code] облаком (по подписке). */
     data class CloudTranslate(val code: String) : SubtitleMenuAction
+    /** Сверить подгруженную дорожку с речью в серии. */
+    data object SyncCheck : SubtitleMenuAction
+    data object SyncCancel : SubtitleMenuAction
+    /** Включить исправленную копию дорожки. */
+    data object SyncApply : SubtitleMenuAction
+    /** Вернуться к дорожке до исправления. */
+    data object SyncRevert : SubtitleMenuAction
     data object Stop : SubtitleMenuAction
     data object Show : SubtitleMenuAction
     data object CycleLanguage : SubtitleMenuAction
@@ -114,6 +128,10 @@ sealed interface SubtitleMenuAction {
             action.startsWith("pack:") -> DownloadPack(action.removePrefix("pack:"))
             action.startsWith("packcancel:") -> CancelPack(action.removePrefix("packcancel:"))
             action.startsWith("cloud:") -> CloudTranslate(action.removePrefix("cloud:"))
+            action == "sync:check" -> SyncCheck
+            action == "sync:cancel" -> SyncCancel
+            action == "sync:apply" -> SyncApply
+            action == "sync:revert" -> SyncRevert
             action == "cancel" -> CancelDownload
             action == "generate" -> Generate
             action == "stop" -> Stop
@@ -150,6 +168,7 @@ fun subtitleParents(page: SubtitlePage, embeddedCount: Int, ru: Boolean): List<S
         SubtitlePage.WHISPER -> listOf(generation)
         SubtitlePage.TRANSLATE -> listOf(generation, parent("w-translate", translationLabel(ru), SubtitlePage.WHISPER))
         SubtitlePage.CLOUD -> listOf(parent("cloud", cloudLabel(ru), SubtitlePage.ROOT))
+        SubtitlePage.SYNC -> listOf(parent("sync", syncLabel(ru), SubtitlePage.ROOT))
     }
 }
 
@@ -181,6 +200,41 @@ fun subtitleMenu(
             add(section("os", "OpenSubtitles", SubtitlePage.OPENSUBTITLES, active == SubtitleSource.OPENSUBTITLES))
             add(section("whisper", generationLabel(ru), SubtitlePage.WHISPER, active == SubtitleSource.GENERATED))
             if (openSubtitles.cloud != null) add(section("cloud", cloudLabel(ru), SubtitlePage.CLOUD, active == SubtitleSource.CLOUD))
+            if (openSubtitles.sync != null) add(section("sync", syncLabel(ru), SubtitlePage.SYNC))
+        }
+        SubtitlePage.SYNC -> buildList {
+            when (val sync = openSubtitles.sync ?: SyncState.Idle) {
+                SyncState.Idle -> {
+                    add(info("sync-hint", if (ru) "Сверим реплики с речью в нескольких местах серии" else "We'll compare the cues with speech in several places"))
+                    add(act("sync-check", if (ru) "Проверить" else "Check", "sync:check"))
+                }
+                is SyncState.Checking -> {
+                    add(info("sync-running", (if (ru) "Проверяем… " else "Checking… ") + "${sync.percent}%"))
+                    add(act("sync-cancel", if (ru) "Отмена" else "Cancel", "sync:cancel"))
+                }
+                is SyncState.Failed -> {
+                    add(info("sync-failed", if (ru) "Не удалось прочитать файл или звук" else "Couldn't read the file or the audio"))
+                    add(act("sync-check", if (ru) "Проверить заново" else "Check again", "sync:check"))
+                }
+                is SyncState.Applied -> {
+                    add(info("sync-applied", if (ru) "Исправлено: включена синхронизированная копия" else "Fixed: the synchronized copy is on"))
+                    add(act("sync-revert", if (ru) "Вернуть исходные" else "Back to the original", "sync:revert", keepOpen = false))
+                }
+                is SyncState.Done -> when (val verdict = sync.verdict) {
+                    is SyncVerdict.NeedsFix -> {
+                        add(info("sync-result", syncVerdictText(verdict, ru)))
+                        add(act("sync-apply", if (ru) "Исправить" else "Fix", "sync:apply", keepOpen = false))
+                    }
+                    SyncVerdict.InSync -> {
+                        add(info("sync-result", if (ru) "Субтитры совпадают с речью" else "The subtitles match the speech"))
+                        add(act("sync-check", if (ru) "Проверить заново" else "Check again", "sync:check"))
+                    }
+                    SyncVerdict.Unknown -> {
+                        add(info("sync-result", if (ru) "Не удалось определить: мало речи или звук перекрыт музыкой" else "Couldn't tell: little speech or the audio is drowned in music"))
+                        add(act("sync-check", if (ru) "Проверить заново" else "Check again", "sync:check"))
+                    }
+                }
+            }
         }
         SubtitlePage.CLOUD -> buildList {
             val cloud = openSubtitles.cloud
@@ -307,6 +361,24 @@ private fun generationLabel(ru: Boolean) = if (ru) "Генерация субт�
 private fun translationLabel(ru: Boolean) = if (ru) "Перевод" else "Translation"
 
 private fun cloudLabel(ru: Boolean) = if (ru) "Перевод ИИ" else "AI translation"
+
+private fun syncLabel(ru: Boolean) = if (ru) "Синхронизация" else "Synchronization"
+
+/**
+ * Сдвиг > 0 — реплики нужно перенести позже, то есть сейчас они появляются раньше речи («спешат»).
+ * Дрейф — файл сделан под другую частоту кадров, расхождение растёт по ходу серии.
+ */
+internal fun syncVerdictText(verdict: SyncVerdict.NeedsFix, ru: Boolean): String {
+    val fix = verdict.correction
+    if (verdict.drift) {
+        val percent = String.format(Locale.ROOT, "%.1f", Math.abs(fix.scale - 1) * 100).let { if (ru) it.replace('.', ',') else it }
+        return if (ru) "Темп субтитров не совпадает с видео (≈$percent%): расхождение растёт по ходу серии"
+        else "The subtitle pace doesn't match the video (≈$percent%): the gap grows through the episode"
+    }
+    val seconds = String.format(Locale.ROOT, "%.1f", Math.abs(fix.offsetMs) / 1000.0).let { if (ru) it.replace('.', ',') else it }
+    val early = fix.offsetMs > 0
+    return if (ru) "Субтитры ${if (early) "спешат" else "отстают"} на $seconds с" else "The subtitles are $seconds s ${if (early) "early" else "late"}"
+}
 
 private fun percent(p: WhisperProgress): Int = if (p.durationMs > 0) (p.coveredMs * 100 / p.durationMs).toInt().coerceIn(0, 100) else 0
 
