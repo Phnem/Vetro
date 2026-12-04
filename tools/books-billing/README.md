@@ -181,3 +181,24 @@ Endpoint вебхуков в Polar: `https://billing.vetrostudio.bid/v1/billing/
 
 Задеплоено в `BILLING_MODE=test`: деньги не принимаются, карта и lava ведут на страницу mock. Заданы: Polar (токен, секрет вебхука, ID Basic/Pro/Ultra), lava.top (ключ, секрет вебхука, 11 офферов), Resend. Боевой режим включается заменой `BILLING_MODE`.
 Перед включением: в Polar и lava.top проверить, что цена каждого товара совпадает с серверной сеткой (`src/pricing.js`), и прогнать по одному платежу.
+
+## Подключение USDT (адаптер `src/providers/usdt.js`, шлюз NOWPayments)
+
+Разовые пакеты в USDT, сеть Solana (method `usdt`).
+
+| Что | Где |
+|---|---|
+| `NOWPAYMENTS_API_KEY` | `npx wrangler secret put NOWPAYMENTS_API_KEY` |
+| `NOWPAYMENTS_IPN_SECRET` | `npx wrangler secret put NOWPAYMENTS_IPN_SECRET` |
+| `NOWPAYMENTS_PAY_CURRENCY` (по умолчанию `usdtsol`) | `[vars]` в `wrangler.toml` |
+
+Адрес уведомлений (IPN) передаётся в каждом инвойсе (`/v1/billing/webhook/usdt`), в кабинете NOWPayments его настраивать не нужно. Инвойс создаётся с фиксированным курсом на 10 минут, комиссии платит покупатель
+(`is_fee_paid_by_user`), поэтому нам приходит ровно цена пакета. Подпись уведомления: HMAC-SHA512 от JSON с рекурсивно отсортированными ключами, заголовок `x-nowpayments-sig`.
+Ключ выдаётся только по `payment_status = finished`; недоплата (`partially_paid`) ключа не открывает и помечает заказ `partially_paid` (видно в панели, решать вручную); `failed` и `expired` закрывают заказ.
+Номер нашего заказа приходит в `order_id`, по нему заказ и находится. Пока в вашем аккаунте NOWPayments не включена монета USDT (Solana), покупатель на странице оплаты её не выберет: проверьте в кабинете (Settings → Payment settings → Coins).
+
+## Боевой режим
+
+С 04.12.2026 `BILLING_MODE = "live"`: реальные Polar (карта, подписка), lava.top и NOWPayments, страница mock отключена. `GET /v1/billing/health` показывает режим и то, какие способы реально работают (`methods`), без секретов.
+Сайт включает продажу флагом на своей стороне (`BILLING.on`). Если создание оплаты у провайдера не удалось, ответ `502 provider_error`, а причина (код HTTP и начало ответа провайдера, без ключей) остаётся в пометке заказа (`web_orders.note`), видна в панели.
+Ключ lava.top в `LAVA_OFFERS` хранит ID **цены** (`offers[].id` из `GET /api/v2/products`), не ID товара из кабинета.
