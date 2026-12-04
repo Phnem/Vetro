@@ -1,0 +1,176 @@
+{
+  "id": "agent",
+  "version": 1,
+  "model": "@cf/google/gemma-4-26b-a4b-it",
+  "fallback": "@cf/zai-org/glm-4.7-flash",
+  "params": {
+    "temperature": 0.2,
+    "top_p": 0.9,
+    "maxCompletion": 2000,
+    "chat_template_kwargs": { "enable_thinking": false }
+  },
+  "limits": {
+    "steps": 6,
+    "inputTokens": 100000,
+    "historyMessages": 10,
+    "historyChars": 48000,
+    "userChars": 4000,
+    "resultChars": 16000,
+    "writePerQuestion": 3,
+    "questionsPerWindow": 10,
+    "windowSeconds": 600,
+    "lockSeconds": 90
+  },
+  "quotas": {
+    "pro": { "question": 150 },
+    "ultra": { "question": 500 }
+  },
+  "tools": [
+    {
+      "name": "search_catalog",
+      "where": "server",
+      "write": false,
+      "description": "Search the Vetro catalogue of anime, films, series and books by title (any language, romaji or original). Returns up to 10 items with a Vetro id, kind, titles, year and external ids. Use it to identify what the user means before adding anything.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "description": "Title or part of a title." },
+          "kind": { "type": "string", "enum": ["all", "anime", "movie", "tv", "book"], "description": "Restrict the search; default all." },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 10 }
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "get_catalog_item",
+      "where": "server",
+      "write": false,
+      "description": "Full catalogue card of one title by Vetro id (letter plus 8 digits for anime/film/series, 9 digits for a book): synopsis, genres, episodes, ids in other databases.",
+      "parameters": {
+        "type": "object",
+        "properties": { "vetro_id": { "type": "string", "description": "For example A00000050 or 000123456." } },
+        "required": ["vetro_id"]
+      }
+    },
+    {
+      "name": "search_collection",
+      "where": "phone",
+      "write": false,
+      "description": "Search the user's own collection on the phone. Returns up to 20 entries with local id, title, type, status, rating (0-10) and progress.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "description": "Part of a title; empty lists the most recent entries." },
+          "type": { "type": "string", "enum": ["anime", "movie", "tv", "book", "manga"] },
+          "status": { "type": "string", "enum": ["planned", "watching", "completed", "dropped", "on_hold"] }
+        }
+      }
+    },
+    {
+      "name": "get_collection_item",
+      "where": "phone",
+      "write": false,
+      "description": "One entry of the user's collection by local id with every field the app stores.",
+      "parameters": {
+        "type": "object",
+        "properties": { "id": { "type": "integer" } },
+        "required": ["id"]
+      }
+    },
+    {
+      "name": "collection_stats",
+      "where": "phone",
+      "write": false,
+      "description": "Counts of the user's collection by type and status, average rating, total episodes watched.",
+      "parameters": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "find_duplicates",
+      "where": "phone",
+      "write": false,
+      "description": "Groups of entries in the user's collection that look like the same title (same franchise entry saved twice). Does not change anything.",
+      "parameters": {
+        "type": "object",
+        "properties": { "scope": { "type": "string", "enum": ["all", "anime", "movie", "tv", "book", "manga"] } }
+      }
+    },
+    {
+      "name": "where_to_watch",
+      "where": "phone",
+      "write": false,
+      "description": "Legal places to watch or read an entry of the user's collection (links the app already resolved).",
+      "parameters": {
+        "type": "object",
+        "properties": { "id": { "type": "integer" } },
+        "required": ["id"]
+      }
+    },
+    {
+      "name": "check_subtitle_sync",
+      "where": "phone",
+      "write": false,
+      "description": "Check whether the subtitles of the video the user is playing right now are shifted in time. Works only while the player is open.",
+      "parameters": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "add_to_collection",
+      "where": "phone",
+      "write": true,
+      "description": "Propose adding a catalogue title to the user's collection. The user sees a confirmation card; nothing is added until they press it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action_id": { "type": "string", "description": "Unique id of this proposal." },
+          "vetro_id": { "type": "string" },
+          "status": { "type": "string", "enum": ["planned", "watching", "completed", "dropped", "on_hold"] }
+        },
+        "required": ["action_id", "vetro_id"]
+      }
+    },
+    {
+      "name": "set_status",
+      "where": "phone",
+      "write": true,
+      "description": "Propose a new watch status for an entry. Needs the user's confirmation.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action_id": { "type": "string" },
+          "id": { "type": "integer" },
+          "status": { "type": "string", "enum": ["planned", "watching", "completed", "dropped", "on_hold"] }
+        },
+        "required": ["action_id", "id", "status"]
+      }
+    },
+    {
+      "name": "set_rating",
+      "where": "phone",
+      "write": true,
+      "description": "Propose a rating for an entry on the 0-10 scale (one decimal allowed). Needs the user's confirmation.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action_id": { "type": "string" },
+          "id": { "type": "integer" },
+          "rating": { "type": "number", "minimum": 0, "maximum": 10 }
+        },
+        "required": ["action_id", "id", "rating"]
+      }
+    },
+    {
+      "name": "merge_duplicates",
+      "where": "phone",
+      "write": true,
+      "description": "Propose merging duplicate entries into one: keep one id, the others are folded into it. Needs the user's confirmation. Use after find_duplicates.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action_id": { "type": "string" },
+          "keep_id": { "type": "integer" },
+          "drop_ids": { "type": "array", "items": { "type": "integer" }, "minItems": 1, "maxItems": 10 }
+        },
+        "required": ["action_id", "keep_id", "drop_ids"]
+      }
+    }
+  ]
+}

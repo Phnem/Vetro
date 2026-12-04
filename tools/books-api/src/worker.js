@@ -11,6 +11,7 @@
 //   GET /v1/media/search, /v1/media/{id}, /v1/media?ids=, /v1/media/ext?ids=, /covers/media/{small|large}/{id}.avif   anime, films, series (src/media.js)
 //
 //   GET /v1/subs/status, POST /v1/subs/translate   AI subtitle translation for subscribed installs (src/subs.js; install token only)
+//   GET /v1/agent/status, GET /v1/agent/tools, POST /v1/agent/chat   conversational agent with tool calls for subscribed installs (src/agent.js; install token only)
 //
 // Access: every route but /v1/health needs a key when ACCESS_MODE=enforce (src/access.js, docs/adr/0003-api-access-keys-and-tiers.md).
 // Bindings: BOOKS (R2), DB (D1), LIMITER (optional rate limit), METER (Durable Object KeyMeter: per-key limits and usage).
@@ -19,6 +20,7 @@
 import { authorize } from "./access.js";
 import { handleAuth } from "./auth.js";
 import { handleSubs } from "./subs.js";
+import { handleAgent } from "./agent.js";
 import { norm } from "./norm.js";
 import { MEDIA_COVER_PATH, MEDIA_ID_PATH, find, mediaBatch, mediaByExt, mediaById, mediaSearch } from "./media.js";
 
@@ -68,6 +70,14 @@ async function handle(request, env, ctx, principal) {
   const path = url.pathname;
   if (path.startsWith("/v1/auth/")) return handleAuth(request, env); // выдача токена установки по аттестации (src/auth.js)
   if (path.startsWith("/v1/subs/")) return handleSubs(request, env, ctx, principal); // перевод субтитров ИИ для подписчиков (src/subs.js), POST
+  if (path.startsWith("/v1/agent/")) {
+    // Инструменты каталога агента идут по тем же маршрутам, что и приложение; свой cf-connecting-ip нужен для ограничения частоты в find/media.
+    const catalog = async (p) => {
+      const res = await handle(new Request(new URL(p, request.url), { headers: { "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "anon" } }), env, ctx, principal);
+      return { ok: res.ok, status: res.status, body: await res.json().catch(() => null) };
+    };
+    return handleAgent(request, env, ctx, principal, { catalog }); // разговорный агент для подписчиков (src/agent.js)
+  }
   if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method_not_allowed" }, 405);
   try {
     let res;

@@ -20,8 +20,12 @@ export function routeOf(path) {
   if (path === "/v1/manifest" || path.startsWith("/v1/index/")) return "index";
   if (path.startsWith("/v1/auth/")) return "auth";
   if (path.startsWith("/v1/subs/")) return "subs";
+  if (path.startsWith("/v1/agent/")) return "agent";
   return "other";
 }
+
+/** Маршруты, где тратятся деньги на модель: нужен токен установки даже в режиме open, ключи сторонних клиентов не годятся. */
+const PAID_ROUTES = new Set(["subs", "agent"]);
 
 // --- криптография ----------------------------------------------------------------------------------------------
 
@@ -193,7 +197,7 @@ export async function authorize(request, env, now = Date.now()) {
   const enforce = (env.ACCESS_MODE ?? "open") === "enforce";
   const cred = credentialOf(request, url, route);
   // Платные маршруты (перевод ИИ) закрыты и в режиме open: без токена установки расходуются деньги.
-  if (!cred) return enforce || route === "subs" ? deny(401, "missing_key") : { route };
+  if (!cred) return enforce || PAID_ROUTES.has(route) ? deny(401, "missing_key") : { route };
 
   // ключ из адреса не должен попадать ни в кэш обложек, ни дальше по коду
   let req = request;
@@ -210,7 +214,7 @@ export async function authorize(request, env, now = Date.now()) {
     return { route, request: req, principal: { kind: "app", id: t.installId, tier: "app" } };
   }
   if (!cred.value.startsWith("vk_")) return deny(401, "invalid_key");
-  if (route === "subs") return deny(403, "tier_forbids_route", { route }); // перевод ИИ — только приложению с подпиской, не ключам сторонних клиентов
+  if (PAID_ROUTES.has(route)) return deny(403, "tier_forbids_route", { route }); // перевод и агент ИИ — только приложению с подпиской, не ключам сторонних клиентов
 
   const key = await loadKey(env, await sha256Hex(cred.value));
   if (!key) return deny(401, "invalid_key");
