@@ -16,21 +16,39 @@ const MAX_FILE_BYTES = 1_500_000;
 const SOURCE_CACHE_PREFIX = "subs/src/";
 const SINGLE_BYTE = { ru: "windows-1251", uk: "windows-1251", be: "windows-1251", bg: "windows-1251", mk: "windows-1251" };
 
-export const sourcesConfigured = (env) => Boolean(env.WYZIE_KEY);
+const REF_TTL_MS = 12 * 3_600_000;
 
-const b64url = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-const fromB64url = (text) => {
-  const bin = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
-  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-};
+/** Секрет шифрования ссылок: отдельный SUBS_REF_SECRET, иначе тот же секрет, которым подписываются токены установки. */
+const refSecret = (env) => env.SUBS_REF_SECRET || env.APP_TOKEN_SECRET || null;
 
-/** Ссылка на файл: адрес скачивания Wyzie (с их токеном, привязанным к нашему ключу) и язык файла. */
-export const makeRef = (url, lang) => b64url(JSON.stringify({ u: url, l: lang }));
+export const sourcesConfigured = (env) => Boolean(env.WYZIE_KEY && refSecret(env));
 
-export function readRef(ref) {
+const toB64url = (bytes) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+const fromB64url = (text) => Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+
+async function refKey(env) {
+  const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`vetro-subs-ref:${refSecret(env)}`));
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+/**
+ * Ссылка на файл для приложения: адрес скачивания Wyzie (с их токеном) и язык лежат внутри, зашифрованные секретом Worker (AES-GCM).
+ * Приложение не видит ни адреса, ни токена, не может подменить язык и не может отдать ссылку другой установке; живёт 12 часов.
+ */
+export async function makeRef(env, installId, url, lang, now) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const body = new TextEncoder().encode(JSON.stringify({ u: url, l: lang, i: installId, e: now + REF_TTL_MS }));
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await refKey(env), body));
+  return toB64url(Uint8Array.from([...iv, ...sealed]));
+}
+
+export async function readRef(env, installId, ref, now) {
   try {
-    const { u, l } = JSON.parse(fromB64url(ref));
-    // Только ссылки скачивания Wyzie: сервер не ходит по чужим адресам, как бы ни был собран ref.
+    const bytes = fromB64url(ref);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, await refKey(env), bytes.slice(12));
+    const { u, l, i, e } = JSON.parse(new TextDecoder().decode(plain));
+    if (i !== installId || !(e > now)) return null;
+    // Только ссылки скачивания Wyzie: сервер не ходит по чужим адресам.
     if (typeof u !== "string" || !u.startsWith(DOWNLOAD_PREFIX) || /[\r\n]/.test(u)) return null;
     return { url: u, lang: typeof l === "string" ? l : null };
   } catch {
@@ -56,7 +74,7 @@ export function rankOffers(rows, languages) {
       .slice(0, PER_LANGUAGE);
     for (const r of list) {
       seen.add(r.url);
-      out.push({ ref: makeRef(r.url, lang), lang, release: r.release ?? null, hi: Boolean(r.isHearingImpaired), src: r.source ?? null, n: r.downloadCount ?? null });
+      out.push({ url: r.url, lang, release: r.release ?? null, hi: Boolean(r.isHearingImpaired), src: r.source ?? null, n: r.downloadCount ?? null });
     }
   }
   return out;
@@ -81,7 +99,7 @@ export function parseSourceQuery(params) {
 }
 
 /** Поиск по Wyzie. {ok:true, items} или {ok:false, status, error}. Сбой Wyzie (баланс, лимит) наружу не уходит: приложению это «источник недоступен». */
-export async function searchSources(env, query, deps = {}) {
+export async function searchSources(env, query, who, deps = {}) {
   if (!sourcesConfigured(env)) return { ok: false, status: 503, error: "sources_disabled" };
   const doFetch = deps.fetch ?? fetch;
   const url = new URL(`${WYZIE}/search`);
@@ -109,7 +127,10 @@ export async function searchSources(env, query, deps = {}) {
   } catch {
     return { ok: false, status: 502, error: "source_unreachable" };
   }
-  return { ok: true, items: rankOffers(Array.isArray(rows) ? rows : [], query.languages) };
+  const offers = rankOffers(Array.isArray(rows) ? rows : [], query.languages);
+  // Наружу — только зашифрованная ссылка, без адреса Wyzie и его токена.
+  const items = await Promise.all(offers.map(async ({ url: u, ...rest }) => ({ ref: await makeRef(env, who.id, u, rest.lang, who.now), ...rest })));
+  return { ok: true, items };
 }
 
 const stripBom = (text) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
@@ -129,9 +150,9 @@ async function sha256(text) {
 }
 
 /** Скачать файл по ref (с кэшем в R2 для нашего плеера). {ok:true, text, lang} или {ok:false, status, error}. */
-export async function fetchSourceText(env, ref, deps = {}) {
+export async function fetchSourceText(env, ref, who, deps = {}) {
   if (!sourcesConfigured(env)) return { ok: false, status: 503, error: "sources_disabled" };
-  const parsed = readRef(ref);
+  const parsed = await readRef(env, who.id, ref, who.now);
   if (!parsed) return { ok: false, status: 400, error: "bad_ref" };
   const cacheKey = `${SOURCE_CACHE_PREFIX}${await sha256(parsed.url)}`;
   const cached = env.BOOKS ? await env.BOOKS.get(cacheKey) : null;

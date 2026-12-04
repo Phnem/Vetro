@@ -18,11 +18,24 @@ test("запрос: IMDb или TMDB, сезон вместе с серией, �
   assert.equal(parseSourceQuery(new URLSearchParams("tmdb=1&languages=e!,1")), null);
 });
 
-test("ссылка: только адреса скачивания Wyzie, чужой адрес и мусор отклоняются", () => {
-  assert.deepEqual(readRef(makeRef(WYZIE_URL, "en")), { url: WYZIE_URL, lang: "en" });
-  assert.equal(readRef(makeRef("https://evil.example/c/x", "en")), null);
-  assert.equal(readRef(makeRef("https://sub.wyzie.io.evil.example/c/x", "en")), null);
-  assert.equal(readRef("не base64!"), null);
+const SECRET_ENV = { APP_TOKEN_SECRET: "test-secret" };
+const sealRef = (url, lang, id = "inst1") => makeRef(SECRET_ENV, id, url, lang, NOW());
+
+test("ссылка зашифрована: адрес и токен Wyzie не видны, читается только своей установкой и в срок", async () => {
+  const ref = await sealRef(WYZIE_URL, "en");
+  assert.ok(!ref.includes("SECRETTOKEN") && !Buffer.from(ref, "base64url").toString("latin1").includes("wyzie"));
+  assert.deepEqual(await readRef(SECRET_ENV, "inst1", ref, NOW()), { url: WYZIE_URL, lang: "en" });
+  assert.equal(await readRef(SECRET_ENV, "inst2", ref, NOW()), null, "чужая установка");
+  assert.equal(await readRef(SECRET_ENV, "inst1", ref, NOW() + 13 * 3_600_000), null, "просрочена");
+  assert.equal(await readRef({ APP_TOKEN_SECRET: "other" }, "inst1", ref, NOW()), null, "другой секрет");
+  const tampered = ref.slice(0, -2) + (ref.endsWith("AA") ? "BB" : "AA");
+  assert.equal(await readRef(SECRET_ENV, "inst1", tampered, NOW()), null, "подмена языка или адреса ломает подпись");
+  assert.equal(await readRef(SECRET_ENV, "inst1", "не base64!", NOW()), null);
+});
+
+test("ссылка: даже зашифрованный чужой адрес отклоняется", async () => {
+  assert.equal(await readRef(SECRET_ENV, "inst1", await sealRef("https://evil.example/c/x", "en"), NOW()), null);
+  assert.equal(await readRef(SECRET_ENV, "inst1", await sealRef("https://sub.wyzie.io.evil.example/c/x", "en"), NOW()), null);
 });
 
 test("выдача: до трёх на язык, без ИИ и машинных, обычные раньше SDH, лучшая оценка выше", () => {
@@ -38,7 +51,7 @@ test("выдача: до трёх на язык, без ИИ и машинных
     row({ url: "https://evil.example/c/9" }),
   ];
   const items = rankOffers(rows, ["en", "ru"]);
-  assert.deepEqual(items.map((i) => readRef(i.ref).url.slice(-1)), ["2", "1", "3", "7"]);
+  assert.deepEqual(items.map((i) => i.url.slice(-1)), ["2", "1", "3", "7"]);
   assert.equal(items[0].lang, "en");
   assert.equal(items[3].lang, "ru");
   assert.equal(rankOffers(rows, ["pt"]).length, 1, "pt-BR входит в pt");
@@ -75,7 +88,7 @@ const NOW = () => Date.UTC(2026, 11, 5);
 async function call(path, { method = "GET", body, env = {}, fetch: doFetch, plan = "pro" } = {}) {
   const res = await handleSubs(
     new Request(`https://api.test${path}`, { method, body: body ? JSON.stringify(body) : undefined }),
-    { SUBS_MODE: "on", WYZIE_KEY: "KEY-123", DB: fakeD1(plan), ...env }, { waitUntil() {} }, principal, { fetch: doFetch, now: NOW },
+    { SUBS_MODE: "on", WYZIE_KEY: "KEY-123", ...SECRET_ENV, DB: fakeD1(plan), ...env }, { waitUntil() {} }, principal, { fetch: doFetch, now: NOW },
   );
   return { res, body: await res.json() };
 }
@@ -89,6 +102,8 @@ test("sources: ключ уходит только в запрос к Wyzie и н
   assert.equal(ok.res.status, 200);
   assert.equal(ok.body.items.length, 2);
   assert.ok(!JSON.stringify(ok.body).includes("KEY-123"));
+  assert.ok(!JSON.stringify(ok.body).includes("SECRETTOKEN") && !JSON.stringify(ok.body).includes("wyzie.io"), "адрес и токен Wyzie клиенту не отдаются");
+  assert.deepEqual(Object.keys(ok.body.items[0]).sort(), ["hi", "lang", "n", "ref", "release", "src"]);
   const asked = new URL(seen[0]);
   assert.equal(asked.pathname, "/search");
   assert.equal(asked.searchParams.get("key"), "KEY-123");
@@ -118,12 +133,12 @@ test("status сообщает, подключены ли источники", as
 test("translate по source_ref: без прав файл не скачивается, чужая ссылка 400, нет ключа 503", async () => {
   let downloads = 0;
   const doFetch = async () => (downloads++, new Response("1\n00:00:01,000 --> 00:00:02,000\nHello\n\n"));
-  const ref = makeRef(WYZIE_URL, "en");
+  const ref = await sealRef(WYZIE_URL, "en");
   const noRights = await call("/v1/subs/translate", { method: "POST", body: { source_ref: ref, target: "en" }, fetch: doFetch, plan: null });
   assert.equal(noRights.res.status, 402);
   assert.equal(downloads, 0, "платная загрузка не начата без прав");
 
-  const bad = await call("/v1/subs/translate", { method: "POST", body: { source_ref: makeRef("https://evil.example/c/x", "en"), target: "ru" }, fetch: doFetch });
+  const bad = await call("/v1/subs/translate", { method: "POST", body: { source_ref: await sealRef("https://evil.example/c/x", "en"), target: "ru" }, fetch: doFetch });
   assert.equal(bad.res.status, 400);
   assert.equal(downloads, 0);
 
@@ -141,7 +156,7 @@ test("translate по source_ref: скачанный файл кэшируетс�
   const BOOKS = { get: async (k) => (files.has(k) ? { text: async () => files.get(k) } : null), put: async (k, v) => void files.set(k, v) };
   let downloads = 0;
   const doFetch = async () => (downloads++, new Response("1\n00:00:01,000 --> 00:00:02,000\nHello\n\n"));
-  const ref = makeRef(WYZIE_URL, "en");
+  const ref = await sealRef(WYZIE_URL, "en");
   for (let n = 0; n < 2; n++) {
     const r = await call("/v1/subs/translate", { method: "POST", body: { source_ref: ref, target: "en" }, fetch: doFetch, env: { BOOKS } });
     assert.equal(r.res.status, 200);

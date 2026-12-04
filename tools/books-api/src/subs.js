@@ -208,7 +208,7 @@ export async function handleSubs(request, env, ctx, principal, deps = {}) {
     if (env.LIMITER && !(await env.LIMITER.limit({ key: `subs:${principal.id}` })).success) return json({ error: "rate_limited" }, 429, { "retry-after": "60" });
     const query = parseSourceQuery(url.searchParams);
     if (!query) return json({ error: "bad_request", reason: "id_or_episode" }, 400);
-    const found = await searchSources(env, query, deps);
+    const found = await searchSources(env, query, { id: principal.id, now }, deps);
     return found.ok ? json({ items: found.items }) : json({ error: found.error }, found.status);
   }
   if (url.pathname !== "/v1/subs/translate") return json({ error: "not_found" }, 404);
@@ -235,7 +235,7 @@ export async function handleSubs(request, env, ctx, principal, deps = {}) {
     // Файл скачивается за счёт нашего ключа Wyzie: сначала права, потом загрузка.
     ent = await entitlementOf(env, principal.id, now);
     if (!ent) return json({ error: "subscription_required" }, 402);
-    const file = await fetchSourceText(env, body.source_ref, deps);
+    const file = await fetchSourceText(env, body.source_ref, { id: principal.id, now }, deps);
     if (!file.ok) return json({ error: file.error }, file.status);
     srt = file.text;
     providerLanguage ??= file.lang;
