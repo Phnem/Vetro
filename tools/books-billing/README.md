@@ -157,3 +157,27 @@ Endpoint вебхуков в Polar: `https://billing.vetrostudio.bid/v1/billing/
 Как Polar ложится на движок: `order.paid` с `billing_reason` `subscription_create`/`purchase` → выдача ключа, `subscription_cycle` → продление на тот же ключ (срок = конец периода подписки + 1 день запаса),
 `subscription.canceled` → продлений не будет (доступ до конца периода), `order.refunded` → ключ отозван (для продления — минус месяц) и подписка отменяется запросом `DELETE /v1/subscriptions/{id}`.
 Скидочные коды в checkout выключены; сумма сверяется по `net_amount` без налога. Заказ сайта передаётся в `metadata.order_ref`, цена продукта в Polar должна совпадать с `tiers.price_usd_minor` (3.00 / 7.00 / 12.00 USD).
+
+## Подключение lava.top (адаптер `src/providers/lava.js`)
+
+Разовые пакеты 30 / 90 / 180 / 365 дней (method `lava`), API v3 (`POST https://gate.lava.top/api/v3/invoice`, заголовок `X-Api-Key`).
+
+| Что | Где |
+|---|---|
+| `LAVA_API_KEY` | `npx wrangler secret put LAVA_API_KEY` |
+| `LAVA_WEBHOOK_SECRET` (то же значение, что в настройках вебхука lava.top «API-ключ вашего сервиса», приходит в `X-Api-Key`) | `npx wrangler secret put LAVA_WEBHOOK_SECRET` |
+| `LAVA_OFFERS` (JSON `{тариф: {дни: offerId}}`, 11 офферов) | `[vars]` в `wrangler.toml` (не секрет) |
+
+Вебхук в lava.top: `https://billing.vetrostudio.bid/v1/billing/webhook/lava`. Нужны события «Успешная оплата» (`payment.success`), желательно «Неуспешная оплата» (`payment.failed`), возврат (`refund.success`) и чарджбек (`chargeback.initiated`).
+
+- **Basic на 30 дней** в lava.top не продаётся (минимальная цена выше $3): `checkout` отвечает `400 bad_method`, сайт должен скрыть эту кнопку.
+- В `payment.success` у lava.top нет `offerId` и нашего номера заказа, только `contractId`. Поэтому id инвойса запоминается при создании заказа (`web_orders.session_ref`, миграция `schema/billing-002-session-ref.sql`), а номер заказа дополнительно лежит в `clientUtm.utm_content`.
+  Тариф в событии не указан: его берёт заказ, правильность цены подтверждает сверка суммы и валюты (счёт выставляется в USD).
+- Возврат и чарджбек находят заказ по `parent_invoice_id` (= тот же id инвойса) и отзывают ключ; для заказа-продления отнимается только его период.
+- Ответ 4xx/5xx lava.top повторяет до 19 раз: неверный `X-Api-Key` даёт 401, неизвестные события подтверждаются 200.
+- Если покупатель оплатит в другой валюте и lava.top пришлёт сумму не в USD, заказ закроется как `failed` с `note = mismatch_currency` (деньги нужно вернуть вручную), ключ не выдаётся.
+
+## Состояние подключения (на 04.12.2026)
+
+Задеплоено в `BILLING_MODE=test`: деньги не принимаются, карта и lava ведут на страницу mock. Заданы: Polar (токен, секрет вебхука, ID Basic/Pro/Ultra), lava.top (ключ, секрет вебхука, 11 офферов), Resend. Боевой режим включается заменой `BILLING_MODE`.
+Перед включением: в Polar и lava.top проверить, что цена каждого товара совпадает с серверной сеткой (`src/pricing.js`), и прогнать по одному платежу.
