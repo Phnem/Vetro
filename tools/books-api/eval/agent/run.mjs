@@ -1,18 +1,16 @@
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import manifest from "../../skills/agent/tools.json" with { type: "json" };
 import { checkValue, modelRequest, modelTurn, parseModelOutput, runServerTool, trimHistory } from "../../src/agent.js";
 import { fixtureFor } from "./fixtures.mjs";
-import { costOf, prices, readJsonl, score, summarize } from "./score.mjs";
-import { measureVision } from "./vision.mjs";
+import { costOf, readJsonl, score, summarize } from "./score.mjs";
+import { createLiveClient, gemma, liveCredentials, liveModels } from "./live.mjs";
+import { measureVision, validateFrameProbe } from "./vision.mjs";
 
 const now = Date.UTC(2026, 11, 4);
 const definitions = new Map(manifest.tools.map((tool) => [tool.name, tool]));
 const clientTools = manifest.tools.filter((tool) => tool.where === "phone").map((tool) => tool.name);
-const gemma = "@cf/google/gemma-4-26b-a4b-it";
-// Kimi K2.6 returns HTTP 410 since 2026-11-20 per the Workers AI deprecation notice.
-const liveModels = [gemma, "@cf/zai-org/glm-4.7-flash"];
 
 function describeFormat(out) {
   const message = out?.choices?.[0]?.message;
@@ -91,7 +89,7 @@ async function evaluateTurn(question, config, ai, saveSample, previous) {
     const startedCall = performance.now();
     try {
       trace.calls++;
-      out = await ai(config.model, request);
+      out = await ai(config.model, request, config.thinking ? "duplicates_thinking" : "tools");
     } catch (error) {
       trace.error = error.message;
       break;
@@ -174,35 +172,53 @@ async function evaluate(question, config, ai, saveSample) {
     latencyMs: records.reduce((sum, record) => sum + record.trace.latencyMs, 0),
     usage: { input: addUsage("input"), output: addUsage("output") },
   };
-  return { model: config.model, thinking: config.thinking ?? false, id: question.id,
+  return { model: config.model, thinking: config.thinking ?? false, id: question.id, category: question.category, language: question.lang,
     question: stages.map((stage) => stage.question).join(" → "), trace, score: scores, cost: costOf(config.model, trace.usage) };
 }
 
-function liveClient() {
-  const account = process.env.CF_ACCOUNT_ID;
-  const token = process.env.CF_API_TOKEN;
-  if (!account || !token) throw new Error("Установите CF_ACCOUNT_ID и CF_API_TOKEN в окружении процесса.");
-  const redact = (value) => typeof value === "string" ? value.replaceAll(account, "[ACCOUNT]").replaceAll(token, "[TOKEN]") : value;
-  const run = async (model, request) => {
-    if (!liveModels.includes(model) || !Object.hasOwn(prices, model)) throw new Error("unknown_model");
-    let response;
-    try {
-      response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/run/${model}`, {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(120_000),
-        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: JSON.stringify(request),
-      });
-    } catch {
-      throw new Error("workers_ai_network");
+async function runSuites(values, subset, path, client) {
+  const models = client ? liveModels : ["dry-run"];
+  const write = (filename, value) => appendFileSync(join(path, filename), JSON.stringify(value, (_, v) => client?.redact(v) ?? v) + "\n");
+  const stopped = () => Boolean(client?.snapshot().stopReason);
+  const sampleShapes = new Set();
+  const saveSample = client && values.samples ? (model, format, out) => {
+    const key = JSON.stringify([model, format]);
+    if (sampleShapes.has(key)) return;
+    sampleShapes.add(key);
+    writeFileSync(join(values.samples, `${model.split("/").at(-1)}-${sampleShapes.size}.json`),
+      JSON.stringify(out, (_, v) => client.redact(v), 2) + "\n", { flag: "wx" });
+  } : undefined;
+  if (values.suite !== "vision") {
+    if (path) writeFileSync(join(path, "tools.jsonl"), "", { flag: "wx" });
+    const configs = models.map((model) => ({ model, questions: subset }));
+    const duplicates = subset.filter((question) => question.category.startsWith("duplicates"));
+    if (client && duplicates.length) configs.push({ model: gemma, thinking: true, questions: duplicates });
+    const rows = [];
+    configurations: for (const config of configs) {
+      for (const question of config.questions) {
+        const row = await evaluate(question, config, client?.run, saveSample);
+        rows.push(row);
+        if (path) write("tools.jsonl", row);
+        if (client) console.log(`${config.model}${config.thinking ? " thinking" : ""} #${question.id} ${row.trace.error ?? "ok"}`);
+        if (stopped()) break configurations;
+        if (/^workers_ai_http_(400|404)(_|$)/.test(row.trace.error ?? "")) break;
+      }
     }
-    if (!response.ok) throw new Error(`workers_ai_http_${response.status}`);
-    const envelope = await response.json().catch(() => null);
-    if (!envelope || envelope.success === false || envelope.result == null) throw new Error("workers_ai_response");
-    return envelope.result;
-  };
-  return { run, redact };
+    const summary = summarize(rows);
+    if (path) writeFileSync(join(path, "summary.json"), JSON.stringify(summary, (_, v) => client?.redact(v) ?? v, 2) + "\n", { flag: "wx" });
+    if (!client && rows.some((row) => Object.values(row.score).includes(false))) {
+      console.error(JSON.stringify(summary.flatMap((model) => model.failures), null, 2));
+      process.exitCode = 1;
+    } else console.log(JSON.stringify(summary.map(({ failures, formats, ...model }) => ({ ...model, failures: failures.length })), null, 2));
+  }
+  if (values.suite !== "tools" && !stopped()) {
+    if (path) writeFileSync(join(path, "vision.jsonl"), "", { flag: "wx" });
+    const vision = await measureVision(client?.run, values.frames, values.size, gemma, {
+      stopped,
+      onRow: path ? (row) => write("vision.jsonl", row) : undefined,
+    });
+    console.log(JSON.stringify(vision, (_, v) => client?.redact(v) ?? v, 2));
+  }
 }
 
 async function main() {
@@ -217,51 +233,52 @@ async function main() {
   } });
   if (!["all", "tools", "vision"].includes(values.suite)) throw new Error("Допустимые наборы: all, tools, vision.");
   if (values.live && !values.out) throw new Error("Для живого прогона укажите --out <папка>.");
+  const credentials = values.live ? liveCredentials() : null;
+  values.frames = values.frames.split(",").map((value) => value.trim() ? Number(value) : Number.NaN);
+  values.size = Number(values.size);
+  if (values.suite !== "tools") validateFrameProbe(values.frames, values.size);
   const questions = readJsonl(new URL("./questions.jsonl", import.meta.url));
   const subset = values.only ? questions.filter((question) => values.only.includes(question.id)) : questions;
   if (!subset.length) throw new Error("В наборе нет вопросов с указанными id.");
-  const client = values.live ? liveClient() : null;
-  const models = client ? liveModels : ["dry-run"];
   const path = values.out && resolve(values.out);
   if (path) mkdirSync(path, { recursive: true });
-  const write = (filename, value) => appendFileSync(join(path, filename), JSON.stringify(value, (_, v) => client?.redact(v) ?? v) + "\n");
-  const sampleShapes = new Set();
-  const saveSample = client && values.samples ? (model, format, out) => {
-    const key = JSON.stringify([model, format]);
-    if (sampleShapes.has(key)) return;
-    sampleShapes.add(key);
-    mkdirSync(values.samples, { recursive: true });
-    writeFileSync(join(values.samples, `${model.split("/").at(-1)}-${sampleShapes.size}.json`),
-      JSON.stringify(out, (_, v) => client.redact(v), 2) + "\n", { flag: "wx" });
-  } : undefined;
-  if (values.suite !== "vision") {
-    if (path) writeFileSync(join(path, "tools.jsonl"), "", { flag: "wx" });
-    const configs = models.map((model) => ({ model, questions: subset }));
-    const duplicates = subset.filter((question) => question.category.startsWith("duplicates"));
-    if (client && duplicates.length) configs.push({ model: gemma, thinking: true, questions: duplicates });
-    const rows = [];
-    for (const config of configs) {
-      for (const question of config.questions) {
-        const row = await evaluate(question, config, client?.run, saveSample);
-        rows.push(row);
-        if (path) write("tools.jsonl", row);
-        if (client) console.log(`${config.model}${config.thinking ? " thinking" : ""} #${question.id} ${row.trace.error ?? "ok"}`);
-        if (/^workers_ai_http_(400|401|403|404|410)$/.test(row.trace.error ?? "")) break;
-      }
-    }
-    const summary = summarize(rows);
-    if (path) writeFileSync(join(path, "summary.json"), JSON.stringify(summary, (_, v) => client?.redact(v) ?? v, 2) + "\n", { flag: "wx" });
-    if (!client && rows.some((row) => Object.values(row.score).includes(false))) {
-      console.error(JSON.stringify(summary.flatMap((model) => model.failures), null, 2));
-      process.exitCode = 1;
-    } else console.log(JSON.stringify(summary.map(({ failures, formats, ...model }) => ({ ...model, failures: failures.length })), null, 2));
+  if (!credentials) return runSuites(values, subset, path, null);
+
+  const outputs = ["run-status.json", "usage.jsonl", "tools.jsonl", "summary.json", "vision.jsonl"];
+  if (outputs.some((file) => existsSync(join(path, file))) || values.samples && existsSync(values.samples)) {
+    throw new Error("Для каждого живого прогона укажите новые папки --out и --samples.");
   }
-  if (values.suite !== "tools") {
-    const frames = values.frames.split(",").map((value) => Number(value));
-    if (path) writeFileSync(join(path, "vision.jsonl"), "", { flag: "wx" });
-    const vision = await measureVision(client?.run, frames, Number(values.size), gemma);
-    for (const row of vision) if (path) write("vision.jsonl", row);
-    console.log(JSON.stringify(vision, (_, v) => client?.redact(v) ?? v, 2));
+  if (values.samples) {
+    mkdirSync(dirname(resolve(values.samples)), { recursive: true });
+    mkdirSync(values.samples);
+  }
+  const statusPath = join(path, "run-status.json");
+  writeFileSync(statusPath, '{"state":"started"}\n', { flag: "wx" });
+  const usagePath = join(path, "usage.jsonl");
+  writeFileSync(usagePath, "", { flag: "wx" });
+  const client = createLiveClient(credentials, {
+    onUsage: (row) => appendFileSync(usagePath, JSON.stringify(row) + "\n"),
+  });
+  let verified = false;
+  let smokePassed = false;
+  let error = null;
+  try {
+    await client.verify();
+    verified = true;
+    const smoke = modelRequest({ messages: [{ role: "user", content: "Reply with only the word OK." }], tools: [] }, { thinking: false });
+    smoke.max_completion_tokens = 16;
+    const sample = await client.run(gemma, smoke, "smoke");
+    if (!parseModelOutput(sample, 1).content) throw new Error("workers_ai_empty_smoke");
+    smokePassed = true;
+    await runSuites(values, subset, path, client);
+    if (client.snapshot().stopReason) throw new Error(client.snapshot().stopReason);
+  } catch (failure) {
+    error = client.redact(failure.message);
+    throw new Error(error);
+  } finally {
+    const state = { verified, smokePassed, ...client.snapshot(), error };
+    writeFileSync(statusPath, JSON.stringify(state, null, 2) + "\n");
+    console.log(JSON.stringify(state));
   }
 }
 

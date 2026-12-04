@@ -45,16 +45,20 @@ function frame(index, width, height) {
     chunk("IDAT", deflateSync(pixels)), chunk("IEND", Buffer.alloc(0))]);
 }
 
-export async function measureVision(ai, counts, width, model) {
+export function validateFrameProbe(counts, width) {
   if (!Number.isInteger(width) || width < 64 || width > 2048 ||
       !counts.length || counts.some((count) => !Number.isInteger(count) || count < 0 || count > 32)) {
     throw new Error("Кадры: от 0 до 32 в одном запросе. Длинная сторона: от 64 до 2048 px.");
   }
+}
+
+export async function measureVision(ai, counts, width, model, { stopped = () => false, onRow } = {}) {
+  validateFrameProbe(counts, width);
   const height = Math.round(width * 9 / 16);
   const images = Array.from({ length: Math.max(...counts) }, (_, n) => frame(n, width, height));
   let baseline = null;
   const stats = [];
-  for (const count of [...new Set(counts)].sort((a, b) => a - b)) {
+  const probe = async (count, boundary = false) => {
     const frames = images.slice(0, count);
     const parts = [{ type: "text", text: "List the dominant background color of each image in input order. Reply with just comma-separated English color names, or 'none' if there are no images." }];
     for (const png of frames) parts.push({ type: "image_url", image_url: { url: `data:image/png;base64,${png.toString("base64")}` } });
@@ -62,10 +66,11 @@ export async function measureVision(ai, counts, width, model) {
     request.max_completion_tokens = 192;
     const row = { count, width, height, imageBytes: frames.reduce((total, png) => total + png.length, 0),
       requestBytes: Buffer.byteLength(JSON.stringify(request)), expectedColors: frames.map((_, i) => colors[i % colors.length][0]) };
+    if (boundary) row.boundaryProbe = true;
     if (ai) {
       const start = performance.now();
       try {
-        const { content, usage } = parseModelOutput(await ai(model, request), 1);
+        const { content, usage } = parseModelOutput(await ai(model, request, boundary ? "vision_boundary" : "vision"), 1);
         row.usage = usage;
         row.response = content;
         row.colorOrderMatches = content.trim().toLowerCase().replace(/[.!]$/, "") === (row.expectedColors.join(", ") || "none");
@@ -78,6 +83,25 @@ export async function measureVision(ai, counts, width, model) {
       row.latencyMs = Math.round(performance.now() - start);
     }
     stats.push(row);
+    onRow?.(row);
+    return row;
+  };
+  for (const count of [...new Set(counts)].sort((a, b) => a - b)) {
+    if (stopped()) break;
+    await probe(count);
+  }
+  if (ai && !stopped()) {
+    const rejected = (row) => /^workers_ai_http_(400|413|422)(_|$)/.test(row.error ?? "");
+    let accepted = stats.findLast((row) => !row.error)?.count;
+    let refused = stats.find((row) => row.count > accepted && rejected(row))?.count;
+    if (accepted === undefined || refused === undefined) return stats;
+    while (refused - accepted > 1 && !stopped()) {
+      const count = Math.floor((accepted + refused) / 2);
+      const row = await probe(count, true);
+      if (!row.error) accepted = count;
+      else if (rejected(row)) refused = count;
+      else break;
+    }
   }
   return stats;
 }
