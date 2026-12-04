@@ -3,6 +3,7 @@ package com.example.myapplication.media.subtitles
 import com.example.myapplication.localplayer.ui.PackBadge
 import com.example.myapplication.localplayer.ui.PackBadgeKind
 import com.example.myapplication.localplayer.ui.SubtitleOption
+import com.example.myapplication.media.subtitles.cloud.cloudTrackKey
 import com.example.myapplication.media.subtitles.whisper.ModelFailure
 import com.example.myapplication.media.subtitles.whisper.ModelState
 import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
@@ -11,11 +12,11 @@ import com.example.myapplication.media.subtitles.whisper.WhisperProgress
 import com.example.myapplication.media.subtitles.whisper.WhisperStatus
 import java.util.Locale
 
-/** Раздел меню «Субтитры». [WHISPER] — «Генерация субтитров», [TRANSLATE] — список языков перевода. */
-enum class SubtitlePage { ROOT, EMBEDDED, OPENSUBTITLES, WHISPER, TRANSLATE }
+/** Раздел меню «Субтитры». [WHISPER] — «Генерация субтитров», [TRANSLATE] — список языков перевода, [CLOUD] — «Перевод ИИ» (по подписке). */
+enum class SubtitlePage { ROOT, EMBEDDED, OPENSUBTITLES, WHISPER, TRANSLATE, CLOUD }
 
 /** Откуда сейчас идут субтитры. Активен ровно один источник: выбор одного выключает остальные. */
-enum class SubtitleSource { OFF, EMBEDDED, OPENSUBTITLES, GENERATED }
+enum class SubtitleSource { OFF, EMBEDDED, OPENSUBTITLES, GENERATED, CLOUD }
 
 data class OpenSubtitlesUi(
     /** Учётка с ключом добавлена в «Источниках». */
@@ -24,7 +25,21 @@ data class OpenSubtitlesUi(
     val searching: Boolean,
     /** Включена подгруженная с OpenSubtitles дорожка. */
     val active: Boolean = false,
+    /** Облачный перевод ИИ; null — не показывать раздел вовсе (нет подписки или сервер выключен). */
+    val cloud: CloudUi? = null,
 )
+
+/** Состояние раздела «Перевод ИИ». */
+data class CloudUi(
+    /** Идёт перевод серии: повторный запуск не нужен. */
+    val busy: Boolean = false,
+    /** Включена дорожка облачного перевода. */
+    val active: Boolean = false,
+)
+
+/** Файл, который уходит на облачный перевод: английский (самый полный), иначе первый найденный. */
+fun cloudSourceOffer(offers: List<SubtitleOffer>): SubtitleOffer? =
+    offers.firstOrNull { it.language == "en" } ?: offers.firstOrNull()
 
 data class WhisperUi(
     /** Нативный движок есть в сборке. */
@@ -69,6 +84,8 @@ sealed interface SubtitleMenuAction {
     /** Скачать языковой пакет переводчика для языка [code]. */
     data class DownloadPack(val code: String) : SubtitleMenuAction
     data class CancelPack(val code: String) : SubtitleMenuAction
+    /** Перевести файл субтитров серии на язык [code] облаком (по подписке). */
+    data class CloudTranslate(val code: String) : SubtitleMenuAction
     data object Stop : SubtitleMenuAction
     data object Show : SubtitleMenuAction
     data object CycleLanguage : SubtitleMenuAction
@@ -84,6 +101,7 @@ sealed interface SubtitleMenuAction {
             action.startsWith("translate:") -> Translate(action.removePrefix("translate:"))
             action.startsWith("pack:") -> DownloadPack(action.removePrefix("pack:"))
             action.startsWith("packcancel:") -> CancelPack(action.removePrefix("packcancel:"))
+            action.startsWith("cloud:") -> CloudTranslate(action.removePrefix("cloud:"))
             action == "cancel" -> CancelDownload
             action == "generate" -> Generate
             action == "stop" -> Stop
@@ -99,6 +117,7 @@ sealed interface SubtitleMenuAction {
 fun activeSubtitleSource(embedded: List<SubtitleOption>, openSubtitles: OpenSubtitlesUi, whisper: WhisperUi): SubtitleSource = when {
     whisper.showing -> SubtitleSource.GENERATED
     embedded.any { it.isSelected } -> SubtitleSource.EMBEDDED
+    openSubtitles.cloud?.active == true -> SubtitleSource.CLOUD
     openSubtitles.active -> SubtitleSource.OPENSUBTITLES
     else -> SubtitleSource.OFF
 }
@@ -118,6 +137,7 @@ fun subtitleParents(page: SubtitlePage, embeddedCount: Int, ru: Boolean): List<S
         SubtitlePage.OPENSUBTITLES -> listOf(parent("os", "OpenSubtitles", SubtitlePage.ROOT))
         SubtitlePage.WHISPER -> listOf(generation)
         SubtitlePage.TRANSLATE -> listOf(generation, parent("w-translate", translationLabel(ru), SubtitlePage.WHISPER))
+        SubtitlePage.CLOUD -> listOf(parent("cloud", cloudLabel(ru), SubtitlePage.ROOT))
     }
 }
 
@@ -148,6 +168,25 @@ fun subtitleMenu(
             }
             add(section("os", "OpenSubtitles", SubtitlePage.OPENSUBTITLES, active == SubtitleSource.OPENSUBTITLES))
             add(section("whisper", generationLabel(ru), SubtitlePage.WHISPER, active == SubtitleSource.GENERATED))
+            if (openSubtitles.cloud != null) add(section("cloud", cloudLabel(ru), SubtitlePage.CLOUD, active == SubtitleSource.CLOUD))
+        }
+        SubtitlePage.CLOUD -> buildList {
+            val source = cloudSourceOffer(openSubtitles.offers)
+            when {
+                !openSubtitles.configured -> add(info("cloud-key", if (ru) "Нужен ключ OpenSubtitles в «Источниках»" else "Needs an OpenSubtitles key in Sources"))
+                openSubtitles.searching -> add(info("cloud-search", if (ru) "Поиск субтитров…" else "Searching subtitles…"))
+                source == null -> add(info("cloud-none", if (ru) "Для этой серии нет файла субтитров" else "No subtitle file for this episode"))
+                openSubtitles.cloud?.busy == true -> add(info("cloud-busy", if (ru) "Переводим серию…" else "Translating the episode…"))
+                else -> SubtitleLanguages.all.sortedBy { it.label(ru) }.forEach { language ->
+                    // Уже переведённая серия включается как дорожка плеера (externalKey), без нового запроса.
+                    add(
+                        SubtitleOption(
+                            "cl:${language.code}", language.label(ru), false, keepsMenuOpen = false,
+                            action = "cloud:${language.code}", externalKey = cloudTrackKey(source.fileId, language.code).toString(),
+                        ),
+                    )
+                }
+            }
         }
         SubtitlePage.EMBEDDED -> embedded
         SubtitlePage.OPENSUBTITLES -> buildList {
@@ -252,6 +291,8 @@ private fun embeddedLabel(count: Int, ru: Boolean) = (if (ru) "Встроенн�
 private fun generationLabel(ru: Boolean) = if (ru) "Генерация субтитров" else "Generate subtitles"
 
 private fun translationLabel(ru: Boolean) = if (ru) "Перевод" else "Translation"
+
+private fun cloudLabel(ru: Boolean) = if (ru) "Перевод ИИ" else "AI translation"
 
 private fun percent(p: WhisperProgress): Int = if (p.durationMs > 0) (p.coveredMs * 100 / p.durationMs).toInt().coerceIn(0, 100) else 0
 

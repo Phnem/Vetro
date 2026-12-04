@@ -144,7 +144,14 @@ import androidx.compose.runtime.produceState
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import android.widget.Toast
+import com.example.myapplication.media.subtitles.CloudUi
 import com.example.myapplication.media.subtitles.ExternalSubtitleService
+import com.example.myapplication.media.subtitles.cloud.CloudFailure
+import com.example.myapplication.media.subtitles.cloud.CloudMeta
+import com.example.myapplication.media.subtitles.cloud.CloudResult
+import com.example.myapplication.media.subtitles.cloud.CloudStatus
+import com.example.myapplication.media.subtitles.cloud.CloudSubtitleService
+import com.example.myapplication.media.subtitles.cloudSourceOffer
 import com.example.myapplication.media.subtitles.SubtitleLoad
 import com.example.myapplication.media.subtitles.SubtitleOffer
 import com.example.myapplication.network.AppLanguage
@@ -175,6 +182,7 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
     private val playbackStore: EpisodePlaybackStore by inject()
     private val titleTrackingRecorder: com.example.myapplication.media.progress.TitleTrackingRecorder by inject()
     private val externalSubtitles: ExternalSubtitleService by inject()
+    private val cloudSubtitles: CloudSubtitleService by inject()
     private val whisperModels: WhisperModelStore by inject()
     private val translationPacks: TranslationPackStore by inject()
     private val subtitleTranslation: SubtitleTranslationService by inject()
@@ -340,6 +348,10 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                         }.getOrDefault(emptyList())
                         openSubtitlesSearching = false
                     }
+                    // Перевод ИИ (подписка): пункт меню виден, только если сервер подтвердил права этой установки.
+                    var cloudStatus by remember { mutableStateOf<CloudStatus>(CloudStatus.Unavailable) }
+                    var cloudBusy by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) { cloudStatus = runSuspendCatching { cloudSubtitles.status() }.getOrDefault(CloudStatus.Unavailable) }
                     // Whisper: модель по силам устройства, язык — вручную или «определить».
                     val recommendedModel = remember { recommendedWhisperModel() }
                     val modelStates by whisperModels.states.collectAsState()
@@ -1236,6 +1248,7 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 configured = externalSubtitles.isAvailable,
                                 offers = subtitleOffers,
                                 searching = openSubtitlesSearching,
+                                cloud = CloudUi(busy = cloudBusy).takeIf { cloudStatus is CloudStatus.Entitled },
                             ),
                             whisper = WhisperUi(
                                 engineAvailable = speechRouter.onDeviceAvailable,
@@ -1274,6 +1287,46 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                         translationPacks.refOf(action.code)?.let { translationPacks.download(it.pack) }
                                     is SubtitleMenuAction.CancelPack ->
                                         translationPacks.refOf(action.code)?.let { translationPacks.cancel(it.pack) }
+                                    // VETRO-TAIL[subtitle-sources]: файл для перевода — лучшее предложение OpenSubtitles (cloudSourceOffer);
+                                    // другие источники (Wyzie, Jimaku) отдают файл через loadSource у CloudSubtitleService.
+                                    is SubtitleMenuAction.CloudTranslate -> {
+                                        val offer = cloudSourceOffer(subtitleOffers)
+                                        if (offer != null && !cloudBusy) {
+                                            cloudBusy = true
+                                            val ru = uiLanguage == AppLanguage.RU
+                                            scope.launch {
+                                                val result = runSuspendCatching {
+                                                    cloudSubtitles.translate(
+                                                        offer = offer,
+                                                        target = action.code,
+                                                        meta = CloudMeta(
+                                                            title = playbackIdentity.titleEn ?: playbackIdentity.title,
+                                                            titleRu = playbackIdentity.titleRu,
+                                                            type = if (playbackIdentity.mediaType == MediaType.MOVIE) "movie" else "series",
+                                                            season = season.takeIf { playbackIdentity.mediaType != MediaType.MOVIE },
+                                                            episode = episode.takeIf { playbackIdentity.mediaType != MediaType.MOVIE },
+                                                        ),
+                                                        fromMs = player.currentPosition.coerceAtLeast(0L),
+                                                        ru = ru,
+                                                    )
+                                                }.getOrNull()
+                                                cloudBusy = false
+                                                when (result) {
+                                                    is CloudResult.Loaded -> {
+                                                        resumePosition = player.currentPosition.coerceAtLeast(0L)
+                                                        pendingSubtitleId = result.track.id
+                                                        current = current.copy(
+                                                            subtitles = current.subtitles.filterNot { it.id == result.track.id } + result.track,
+                                                            resolvedAt = System.currentTimeMillis(),
+                                                        )
+                                                    }
+                                                    else -> Toast.makeText(
+                                                        this@StreamPlayerActivity, cloudMessage(result, ru), Toast.LENGTH_LONG,
+                                                    ).show()
+                                                }
+                                            }
+                                        }
+                                    }
                                     SubtitleMenuAction.Stop -> whisperSubtitles.stop(whisperKey)
                                     SubtitleMenuAction.Show -> {
                                         if (whisperTranslateTo != null) whisperSubtitles.stop(whisperKey)
@@ -1737,6 +1790,25 @@ private fun subtitleLoadMessage(result: SubtitleLoad, ru: Boolean): String = whe
         "OpenSubtitles daily download limit reached"
     }
     else -> if (ru) "Не удалось загрузить субтитры" else "Couldn't load subtitles"
+}
+
+private fun cloudMessage(result: CloudResult?, ru: Boolean): String = when (result) {
+    is CloudResult.SourceFailed -> subtitleLoadMessage(result.load, ru)
+    CloudResult.SameLanguage -> if (ru) "Субтитры уже на этом языке" else "The subtitles are already in this language"
+    is CloudResult.Cloud -> when (result.failure.reason) {
+        CloudFailure.SUBSCRIPTION_REQUIRED -> if (ru) "Перевод ИИ — по подписке" else "AI translation needs a subscription"
+        CloudFailure.QUOTA_EXCEEDED -> {
+            val (used, limit) = result.failure.used to result.failure.limit
+            if (ru) "Лимит переводов за месяц исчерпан ($used из $limit)" else "Monthly translation limit reached ($used of $limit)"
+        }
+        CloudFailure.DISABLED -> if (ru) "Перевод ИИ пока недоступен" else "AI translation is not available yet"
+        CloudFailure.RATE_LIMITED -> if (ru) "Слишком много запросов — подождите минуту" else "Too many requests — wait a minute"
+        CloudFailure.TOO_LARGE -> if (ru) "Файл субтитров слишком большой" else "The subtitle file is too large"
+        CloudFailure.NO_CUES -> if (ru) "В файле нет реплик для перевода" else "No lines to translate in the file"
+        CloudFailure.NETWORK -> if (ru) "Нет связи — перевод прервался" else "Connection lost — translation interrupted"
+        CloudFailure.SERVER -> if (ru) "Не удалось перевести субтитры" else "Couldn't translate the subtitles"
+    }
+    is CloudResult.Loaded, null -> if (ru) "Не удалось перевести субтитры" else "Couldn't translate the subtitles"
 }
 
 /** Капсульная кнопка на экране «озвучки ещё нет»: цвет задаёт вызывающий, текст всегда белый. */

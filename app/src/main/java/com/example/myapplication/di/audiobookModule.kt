@@ -115,6 +115,16 @@ val audiobookModule = module {
     single<com.example.myapplication.mediacatalog.VetroCatalog> {
         com.example.myapplication.mediacatalog.HttpVetroCatalog(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
     }
+    // Облачный перевод субтитров ИИ (по подписке): исходный файл берётся тем же ExternalSubtitleService, перевод делает Worker api.vetrostudio.bid/v1/subs.
+    single<com.example.myapplication.media.subtitles.cloud.CloudSubtitleApi> {
+        com.example.myapplication.media.subtitles.cloud.HttpCloudSubtitleApi(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
+    }
+    single {
+        val source = get<com.example.myapplication.media.subtitles.ExternalSubtitleService>()
+        com.example.myapplication.media.subtitles.cloud.CloudSubtitleService(
+            api = get(), loadSource = { source.load(it) }, dir = File(androidContext().cacheDir, "subtitles"),
+        )
+    }
     single<com.example.myapplication.data.local.VetroLinks> { com.example.myapplication.data.local.VetroLinkStore(get()) }
     single<com.example.myapplication.mediacatalog.VetroLibrary> { com.example.myapplication.mediacatalog.AnimeVetroLibrary(get(), get()) }
     // Обложка каталога приходит байтами (AVIF): во временный файл и дальше обычным путём сохранения обложки тайтла.

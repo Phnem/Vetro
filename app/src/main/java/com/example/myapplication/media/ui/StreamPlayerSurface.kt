@@ -12,6 +12,7 @@ import com.example.myapplication.media.subtitles.SubtitleMenuAction
 import com.example.myapplication.media.subtitles.SubtitlePage
 import com.example.myapplication.media.subtitles.WhisperUi
 import com.example.myapplication.media.subtitles.subtitleMenu
+import com.example.myapplication.media.subtitles.cloud.isCloudTrackKey
 import com.example.myapplication.media.subtitles.subtitleParents
 import com.example.myapplication.media.subtitles.whisper.ModelState
 import com.example.myapplication.media.subtitles.whisper.SubtitleCue
@@ -205,7 +206,9 @@ fun StreamPlayerSurface(
     )
     // Дорожка OpenSubtitles включена — это отдельный источник, не «встроенная»: выбран ровно один.
     val openSubtitlesUi = remember(openSubtitles, textTracks) {
-        openSubtitles.copy(active = textTracks.userAdded.values.any { it.isSelected })
+        val cloudOn = textTracks.userAdded.any { (key, option) -> isCloudTrackKey(key) && option.isSelected }
+        val osOn = textTracks.userAdded.any { (key, option) -> !isCloudTrackKey(key) && option.isSelected }
+        openSubtitles.copy(active = osOn, cloud = openSubtitles.cloud?.copy(active = cloudOn))
     }
     val subtitleOptions = remember(subtitlePage, textTracks, openSubtitlesUi, whisperUi, ru) {
         subtitleMenu(subtitlePage, textTracks.embedded, openSubtitlesUi, whisperUi, ru).map { option ->
