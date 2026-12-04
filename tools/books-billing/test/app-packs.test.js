@@ -426,6 +426,34 @@ test("before the migration the pack table is missing: API-key flows and the orde
   assert.equal((await call(env, "/v1/billing/app/order/aso_" + "d".repeat(32))).status, 404);
 });
 
+test("two orders of different plans made before the first payment cannot stack: the second payment is held for a refund", async () => {
+  const env = packEnv();
+  const pro = await lavaBuy(env, "pro", 30, {}, { fetchHandler: lavaOk(INVOICE) });
+  const ultra = await lavaBuy(env, "ultra", 30, {}, { fetchHandler: lavaOk(INVOICE_2) });
+  assert.equal(pro.res.status, 200);
+  assert.equal(ultra.res.status, 200, "no term exists yet, so checkout lets both through");
+  assert.equal((await lavaHook(env, lavaPaid(pro.res.data.orderId, { amount: 5 }))).data.result, "activated");
+  const second = await lavaHook(env, lavaPaid(ultra.res.data.orderId, { contractId: INVOICE_2, amount: 10 }));
+  assert.equal(second.data.result, "rejected");
+  assert.deepEqual([entitlement(env).plan, entitlement(env).expires_at], ["pro", T0 + 30 * DAY], "the running Pro term is untouched");
+  const held = packRow(env, ultra.res.data.orderId);
+  assert.deepEqual([held.status, held.note, held.applied_at], ["paid", "plan_conflict", null]);
+  // повтор доставки и возврат такого заказа ничего не меняют в правах
+  assert.equal((await lavaHook(env, lavaPaid(ultra.res.data.orderId, { contractId: INVOICE_2, amount: 10 }))).data.result, "duplicate");
+  assert.equal((await lavaHook(env, lavaRefund(INVOICE_2))).data.result, "ignored");
+  assert.equal(entitlement(env).expires_at, T0 + 30 * DAY);
+});
+
+test("a second payment of another plan is applied once the first term has ended", async () => {
+  const env = packEnv();
+  const pro = await lavaBuy(env, "pro", 30, {}, { fetchHandler: lavaOk(INVOICE) });
+  const ultra = await lavaBuy(env, "ultra", 30, {}, { fetchHandler: lavaOk(INVOICE_2) });
+  await lavaHook(env, lavaPaid(pro.res.data.orderId, { amount: 5 }));
+  const later = await lavaHook(env, lavaPaid(ultra.res.data.orderId, { contractId: INVOICE_2, amount: 10 }), LAVA_SECRET, T0 + 31 * DAY);
+  assert.equal(later.data.result, "activated");
+  assert.deepEqual([entitlement(env).plan, entitlement(env).expires_at], ["ultra", T0 + 61 * DAY]);
+});
+
 test("events of API-key orders are not taken over by the pack handler", async () => {
   const env = packEnv();
   const out = await lavaHook(env, lavaPaid("ord_" + "e".repeat(32), { contractId: INVOICE_2 }));

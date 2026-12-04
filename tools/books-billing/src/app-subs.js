@@ -277,20 +277,31 @@ async function applyPackPaid(env, order, event, now) {
         .prepare(
           "INSERT INTO subs_entitlements (install_id, plan, expires_at, source, created_at) SELECT ?1, ?2, ?3, ?4, ?5 " +
             "WHERE EXISTS (SELECT 1 FROM app_pack_orders WHERE order_ref = ?6 AND status = 'paid' AND provider_ref = ?7 AND applied_at IS NULL) " +
+            // Тариф проверяется ещё раз здесь: два заказа разных тарифов могли быть созданы до первой оплаты (проверка в checkoutPack их не видит).
+            // Другой тариф поверх ещё идущего срока не складывается: срок не меняется, заказ уходит на ручной разбор (возврат).
             "ON CONFLICT(install_id) DO UPDATE SET plan = excluded.plan, expires_at = MAX(?5, subs_entitlements.expires_at) + ?8, source = excluded.source " +
-            "WHERE subs_entitlements.expires_at IS NOT NULL",
+            "WHERE subs_entitlements.expires_at IS NOT NULL AND (subs_entitlements.plan = excluded.plan OR subs_entitlements.expires_at <= ?5)",
         )
         .bind(order.install_id, order.plan, now + period, order.provider, now, order.order_ref, event.providerRef, period),
+      // applied_at ставится, только если права теперь этого тарифа (записаны сейчас или это строка владельца того же тарифа без срока).
       db
-        .prepare("UPDATE app_pack_orders SET applied_at = ?1 WHERE order_ref = ?2 AND status = 'paid' AND provider_ref = ?3 AND applied_at IS NULL")
-        .bind(now, order.order_ref, event.providerRef),
+        .prepare(
+          "UPDATE app_pack_orders SET applied_at = ?1 WHERE order_ref = ?2 AND status = 'paid' AND provider_ref = ?3 AND applied_at IS NULL " +
+            "AND EXISTS (SELECT 1 FROM subs_entitlements WHERE install_id = ?4 AND plan = ?5)",
+        )
+        .bind(now, order.order_ref, event.providerRef, order.install_id, order.plan),
+      db
+        .prepare("UPDATE app_pack_orders SET note = 'plan_conflict' WHERE order_ref = ?1 AND status = 'paid' AND provider_ref = ?2 AND applied_at IS NULL")
+        .bind(order.order_ref, event.providerRef),
     ]);
   } catch (e) {
     // UNIQUE(provider_ref): тот же платёж провайдера уже привязан к другому заказу. Права не выдаём, владелец разбирается руками.
     if (/UNIQUE|constraint/i.test(String(e?.message))) return rejectPack(db, order, event, "duplicate_payment_ref");
     throw e;
   }
-  return { result: Number(res[0]?.meta?.changes ?? 0) === 1 ? "activated" : "duplicate" };
+  if (Number(res[0]?.meta?.changes ?? 0) !== 1) return { result: "duplicate" };
+  // Деньги получены, а срок не записан (другой тариф поверх идущего срока): заказ остаётся paid с пометкой, владелец возвращает платёж у провайдера.
+  return Number(res[2]?.meta?.changes ?? 0) === 1 ? { result: "activated" } : { result: "rejected", note: "plan_conflict" };
 }
 
 async function rejectPack(db, order, event, note) {
