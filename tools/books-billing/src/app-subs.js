@@ -187,14 +187,20 @@ async function applyRefund(env, pay, now) {
   if (pay.status === "refunded") return { result: "duplicate" };
   const order = await one(db, "SELECT * FROM app_sub_orders WHERE id = ?1", pay.order_id);
   await run(db, "UPDATE app_sub_payments SET status = 'refunded' WHERE id = ?1", pay.id);
-  // Права = самый поздний конец периода среди ещё оплаченных платежей установки; их нет — доступ закрывается сейчас. Строки не из Polar не трогаем.
+  // Права пересобираются по ещё оплаченному платежу с самым поздним концом периода: и срок, и тариф берутся оттуда (иначе после возврата
+  // Ultra остался бы Ultra на оплаченный период Pro). Платежей не осталось — доступ закрывается сейчас. Строки не из Polar не трогаем.
   const left = await one(
     db,
-    "SELECT MAX(p.access_until) AS until FROM app_sub_payments p JOIN app_sub_orders o ON o.id = p.order_id WHERE o.install_id = ?1 AND p.status = 'paid'",
+    "SELECT p.access_until AS until, o.plan AS plan FROM app_sub_payments p JOIN app_sub_orders o ON o.id = p.order_id " +
+      "WHERE o.install_id = ?1 AND p.status = 'paid' ORDER BY p.access_until DESC LIMIT 1",
     order.install_id,
   );
   const until = Number(left?.until ?? 0);
-  await run(db, "UPDATE subs_entitlements SET expires_at = ?1 WHERE install_id = ?2 AND source = 'polar' AND expires_at IS NOT NULL", until > now ? until : now, order.install_id);
+  if (left && until > now) {
+    await run(db, "UPDATE subs_entitlements SET plan = ?1, expires_at = ?2 WHERE install_id = ?3 AND source = 'polar' AND expires_at IS NOT NULL", left.plan, until, order.install_id);
+  } else {
+    await run(db, "UPDATE subs_entitlements SET expires_at = ?1 WHERE install_id = ?2 AND source = 'polar' AND expires_at IS NOT NULL", now, order.install_id);
+  }
   await run(db, "UPDATE app_sub_orders SET status = CASE WHEN status IN ('revoked', 'failed') THEN status ELSE 'canceled' END, canceled_at = COALESCE(canceled_at, ?1), note = 'refunded' WHERE id = ?2", now, order.id);
   try {
     if (order.sub_ref) await polar.cancelSubscription(env, order.sub_ref);

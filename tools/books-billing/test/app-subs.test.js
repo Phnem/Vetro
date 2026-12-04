@@ -293,6 +293,27 @@ test("a refund of a renewal takes back only that period", async () => {
   assert.equal(entitlement(env).expires_at, firstEnd);
 });
 
+test("a refund of an Ultra payment falls back to the Pro period that is still paid, not Ultra rights", async () => {
+  const env = appEnv();
+  const pro = await subscribed(env, "pro");
+  const proEnd = entitlement(env).expires_at;
+  await hook(env, { type: "subscription.canceled", data: { id: "sub_app_1" } }, { id: "m_c" });
+  const { res } = await startCheckout(env, "ultra");
+  assert.equal(res.status, 200);
+  const ultra = res.data.orderId;
+  const sub2 = { id: "sub_app_2", current_period_end: iso(T0 + 90 * DAY), metadata: meta(ultra, "ultra") };
+  const paid = await hook(env, orderPaid(ultra, { id: "po_u", subscription_id: "sub_app_2", product_id: "app_ultra", net_amount: 1000, metadata: meta(ultra, "ultra"), subscription: sub2 }), { id: "m_u" });
+  assert.equal(paid.data.result, "activated", JSON.stringify(paid.data));
+  assert.equal(entitlement(env).plan, "ultra");
+  await withFetch(() => new Response(null, { status: 200 }), async () => {
+    const out = await hook(env, { type: "order.refunded", data: { id: "po_u" } }, { id: "m_ur" });
+    assert.equal(out.data.result, "refunded");
+  });
+  assert.equal(entitlement(env).plan, "pro");
+  assert.equal(entitlement(env).expires_at, proEnd);
+  assert.ok(pro);
+});
+
 test("a failed cancel at Polar after a refund is flagged for the owner", async () => {
   const env = appEnv();
   const ref = await subscribed(env);
