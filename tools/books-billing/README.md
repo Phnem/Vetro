@@ -166,9 +166,19 @@ Endpoint вебхуков в Polar: `https://billing.vetrostudio.bid/v1/billing/
 |---|---|
 | `LAVA_API_KEY` | `npx wrangler secret put LAVA_API_KEY` |
 | `LAVA_WEBHOOK_SECRET` (то же значение, что в настройках вебхука lava.top «API-ключ вашего сервиса», приходит в `X-Api-Key`) | `npx wrangler secret put LAVA_WEBHOOK_SECRET` |
+| `LAVA_WEBHOOK_SECRET_FAILED` (ключ вебхука «Неудачная оплата») | `npx wrangler secret put LAVA_WEBHOOK_SECRET_FAILED` |
+| `LAVA_WEBHOOK_SECRET_REFUND` (ключ вебхука «Получен запрос на возврат платежа»; годится и для `chargeback.initiated`) | `npx wrangler secret put LAVA_WEBHOOK_SECRET_REFUND` |
 | `LAVA_OFFERS` (JSON `{тариф: {дни: offerId}}`, 11 офферов) | `[vars]` в `wrangler.toml` (не секрет) |
 
-Вебхук в lava.top: `https://billing.vetrostudio.bid/v1/billing/webhook/lava`. Нужны события «Успешная оплата» (`payment.success`), желательно «Неуспешная оплата» (`payment.failed`), возврат (`refund.success`) и чарджбек (`chargeback.initiated`).
+Вебхуки в lava.top (все три на один адрес `https://billing.vetrostudio.bid/v1/billing/webhook/lava`, у каждого свой «API-ключ вашего сервиса»):
+
+| Событие в lava.top | Тип в теле | Какой ключ принимается |
+|---|---|---|
+| Успешная оплата | `payment.success` (и всё прочее) | `LAVA_WEBHOOK_SECRET` |
+| Неудачная оплата | `payment.failed` | `LAVA_WEBHOOK_SECRET_FAILED` |
+| Запрос на возврат платежа | `refund.success`, `chargeback.initiated` | `LAVA_WEBHOOK_SECRET_REFUND` |
+
+Ключ действует только для своего типа события: ключ вебхука «неудачной оплаты» не может подделать «успешную». Если отдельный ключ не задан, событие принимается основным (`LAVA_WEBHOOK_SECRET`). События других типов безопасно подтверждаются 200 и игнорируются.
 
 - **Basic на 30 дней** в lava.top не продаётся (минимальная цена выше $3): `checkout` отвечает `400 bad_method`, сайт должен скрыть эту кнопку.
 - В `payment.success` у lava.top нет `offerId` и нашего номера заказа, только `contractId`. Поэтому id инвойса запоминается при создании заказа (`web_orders.session_ref`, миграция `schema/billing-002-session-ref.sql`), а номер заказа дополнительно лежит в `clientUtm.utm_content`.

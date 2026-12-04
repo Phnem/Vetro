@@ -4,9 +4,11 @@
 //
 // Настройка:
 //   LAVA_API_KEY          ключ API lava.top                                      (секрет)
-//   LAVA_WEBHOOK_SECRET   значение, которое lava.top присылает в X-Api-Key        (секрет)
+//   LAVA_WEBHOOK_SECRET   значение, которое lava.top присылает в X-Api-Key (вебхук «Успешная оплата»)  (секрет)
+//   LAVA_WEBHOOK_SECRET_FAILED  то же для вебхука «Неудачная оплата»                  (секрет, необязательно)
+//   LAVA_WEBHOOK_SECRET_REFUND  то же для вебхука «Запрос на возврат платежа»         (секрет, необязательно)
 //   LAVA_OFFERS           JSON {"basic":{"90":"<offerId>",...},"pro":{...},"ultra":{...}}  (не секрет, [vars])
-// Вебхук в lava.top: https://billing.vetrostudio.bid/v1/billing/webhook/lava, событие «Успешная оплата» (лучше и неуспешная, и возвраты).
+// Вебхуки в lava.top (три, на один адрес): https://billing.vetrostudio.bid/v1/billing/webhook/lava, у каждого свой ключ.
 //
 // Особенности lava.top, из-за которых адаптер устроен так:
 //  • В payment.success нет offerId и нашего номера заказа, только contractId (= id инвойса) и сумма. Поэтому id инвойса запоминается при создании
@@ -18,6 +20,13 @@
 import { timingSafeEqualStr } from "../signing.js";
 
 const API = "https://gate.lava.top/api/v3/invoice";
+
+/** Какой секрет вебхука относится к какому событию. Остальные события (успешная оплата и прочее) подписаны LAVA_WEBHOOK_SECRET. */
+const EVENT_SECRET = {
+  "payment.failed": "LAVA_WEBHOOK_SECRET_FAILED",
+  "refund.success": "LAVA_WEBHOOK_SECRET_REFUND",
+  "chargeback.initiated": "LAVA_WEBHOOK_SECRET_REFUND",
+};
 
 /** Карта офферов из переменной LAVA_OFFERS: { tier: { days: offerId } }. Битый JSON = пустая карта (провайдер не настроен). */
 export function parseOffers(env) {
@@ -104,10 +113,21 @@ export function makeLava(fetchImpl = (...args) => globalThis.fetch(...args)) {
       return { url: data.paymentUrl, sessionRef: data.id };
     },
 
-    /** Подлинность: X-Api-Key совпадает с LAVA_WEBHOOK_SECRET (сравнение за постоянное время). null = не наш запрос. */
+    /**
+     * Подлинность: у каждого вебхука в lava.top свой ключ, и он приходит в X-Api-Key. Ключ действует только для своего типа события:
+     * успешная оплата (и всё остальное) — LAVA_WEBHOOK_SECRET, неудачная — LAVA_WEBHOOK_SECRET_FAILED, возврат и чарджбек — LAVA_WEBHOOK_SECRET_REFUND.
+     * Если отдельный ключ не задан, событие принимается с основным. Так ключ вебхука «неудачной оплаты» не может подделать «успешную».
+     * Сравнение за постоянное время. null = не наш запрос.
+     */
     async parseWebhook(request, rawBody, env) {
-      if (!env.LAVA_WEBHOOK_SECRET || !timingSafeEqualStr(request.headers.get("x-api-key"), env.LAVA_WEBHOOK_SECRET)) return null;
-      return mapEvent(JSON.parse(rawBody));
+      const given = request.headers.get("x-api-key");
+      const configured = [env.LAVA_WEBHOOK_SECRET, env.LAVA_WEBHOOK_SECRET_FAILED, env.LAVA_WEBHOOK_SECRET_REFUND].filter(Boolean);
+      if (!configured.some((s) => timingSafeEqualStr(given, s))) return null;
+      const body = JSON.parse(rawBody);
+      const own = env[EVENT_SECRET[body?.eventType ?? body?.event_type]];
+      const allowed = own ? [own] : [env.LAVA_WEBHOOK_SECRET].filter(Boolean);
+      if (!allowed.some((s) => timingSafeEqualStr(given, s))) return null;
+      return mapEvent(body);
     },
   };
 }

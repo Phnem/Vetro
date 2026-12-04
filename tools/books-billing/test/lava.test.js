@@ -141,6 +141,36 @@ test("webhook authorization: only the right X-Api-Key passes; a provider without
   assert.equal((await hook(lavaEnv({ LAVA_WEBHOOK_SECRET: undefined }), ping)).status, 404);
 });
 
+test("per-event webhook keys: each key authorizes only its own event type; the success key cannot forge failed/refund and vice versa", async () => {
+  const FAILED = "lava_whsec_failed_key";
+  const REFUND = "lava_whsec_refund_key";
+  const env = lavaEnv({ LAVA_WEBHOOK_SECRET_FAILED: FAILED, LAVA_WEBHOOK_SECRET_REFUND: REFUND });
+  const id = invoice();
+  const failed = { eventType: "payment.failed", contractId: id, status: "failed" };
+  // own keys pass
+  assert.equal((await hook(env, failed, FAILED)).status, 200);
+  assert.equal((await hook(env, refund(id), REFUND)).status, 200);
+  assert.equal((await hook(env, { eventType: "chargeback.initiated", data: { parent_invoice_id: id } }, REFUND)).status, 200);
+  assert.equal((await hook(env, success(id), WEBHOOK_SECRET)).status, 200);
+  // foreign keys do not
+  assert.equal((await hook(env, failed, WEBHOOK_SECRET)).status, 401, "success key must not authorize payment.failed");
+  assert.equal((await hook(env, failed, REFUND)).status, 401);
+  assert.equal((await hook(env, refund(id), WEBHOOK_SECRET)).status, 401, "success key must not authorize refunds");
+  assert.equal((await hook(env, refund(id), FAILED)).status, 401);
+  assert.equal((await hook(env, success(id), FAILED)).status, 401, "failed key must not forge payment.success");
+  assert.equal((await hook(env, success(id), REFUND)).status, 401, "refund key must not forge payment.success");
+  assert.equal((await hook(env, { eventType: "something.else" }, FAILED)).status, 401, "unknown events are confirmed only with the main key");
+  assert.equal((await hook(env, failed, "wrong")).status, 401);
+  assert.equal((await hook(env, failed, null)).status, 401);
+});
+
+test("without per-event keys everything is authorized by the main key (backward compatible)", async () => {
+  const env = lavaEnv();
+  const id = invoice();
+  assert.equal((await hook(env, { eventType: "payment.failed", contractId: id })).status, 200);
+  assert.equal((await hook(env, refund(id))).status, 200);
+});
+
 test("payment.success issues the key for the paid period; the order is found by the invoice id, the tier comes from the order", async () => {
   const env = lavaEnv();
   const { order, id } = await placed(env, { plan: "pro", days: 90 });

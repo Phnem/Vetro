@@ -58,7 +58,8 @@ POLAR_PRODUCT_ULTRA = "94dc031c-2afa-453e-b716-00e86c824447"   # Vetro API, $12 
 # POLAR_SERVER = "sandbox"   # репетиция на sandbox.polar.sh; по умолчанию production
 # lava.top (lava): разовые пакеты. Здесь ID ЦЕНЫ (offers[].id из GET /api/v2/products), не ID товара из кабинета; все цены сверены с сеткой.
 # Basic на 30 дней в lava.top не продаётся (минимальная цена выше $3).
-# Секреты LAVA_API_KEY и LAVA_WEBHOOK_SECRET (значение X-Api-Key вебхука) только через `wrangler secret put`.
+# Секреты LAVA_API_KEY, LAVA_WEBHOOK_SECRET (X-Api-Key вебхука «Успешная оплата»), LAVA_WEBHOOK_SECRET_FAILED («Неудачная оплата»)
+# и LAVA_WEBHOOK_SECRET_REFUND («Запрос на возврат») только через `wrangler secret put`.
 LAVA_OFFERS = '''{"basic":{"90":"c42b8f51-1082-48d6-ad45-b878460bc3bc","180":"45efd802-3e94-4831-bcdd-3f0e89ef57a5","365":"36a2044e-3a94-473f-b67a-72854a980985"},"pro":{"30":"f7ed806f-ae12-45fa-b41e-726fa824ed0b","90":"c67e29e4-fe61-48ef-af8c-e04a73470691","180":"b0e23b97-c3ed-4865-8150-ff1b9858a796","365":"e01a67a5-f662-42a3-b7a5-80e78d2b5de9"},"ultra":{"30":"6d4519b4-3bde-4719-b174-8ef9bf02b0ce","90":"321282ba-81c2-4e07-b568-80dc44b80dbb","180":"6cbfc219-a835-4b74-83cf-2640d3df6eed","365":"e4a67fa4-bbb5-46fe-814c-65c578c84c4b"}}'''
 # Крипта (usdt): NOWPayments, монета USDT в сети Solana. Секреты NOWPAYMENTS_API_KEY и NOWPAYMENTS_IPN_SECRET только через `wrangler secret put`.
 NOWPAYMENTS_PAY_CURRENCY = "usdtsol"
