@@ -2,22 +2,22 @@
 //
 //   GET  /v1/agent/status   → {enabled, entitled, plan, expires_at, used, limit, skill}
 //   GET  /v1/agent/tools    → {skill, tools:[{name, where, write, description, parameters}]}     манифест для приложения (skills/agent/tools.json)
-//   POST /v1/agent/chat     {messages:[…], client_tools?:["search_collection",…], lang?:"ru"|"en"}
+//   POST /v1/agent/chat     {messages:[…], client_tools?:["search_collection",…], lang?:"ru"|"en", question_id?}
 //                           → application/x-ndjson, по строке на событие:
-//                             {"t":"meta","skill","model","used","limit","question":true|false}
+//                             {"t":"meta","skill","model","used","limit","question":true|false,"question_id"}
 //                             {"t":"step","tool","args"}                                  сервер выполняет инструмент каталога
 //                             {"t":"tool_call","id","name","args","write","confirm"}     это выполняет телефон (write → карточка подтверждения)
-//                             {"t":"need_tools","append":[…],"pending":[id…]}           конец потока: приложение дописывает append в историю,
+//                             {"t":"need_tools","append":[…],"pending":[id…],"question_id"} конец потока: приложение дописывает append в историю,
 //                                                                                        добавляет по сообщению {role:"tool",tool_call_id,content} на каждый id
-//                                                                                        из pending и шлёт запрос снова
+//                                                                                        из pending и шлёт запрос снова с question_id
 //                             {"t":"message","content"}                                   ответ пользователю
 //                             {"t":"done","append":[…],"steps","usage":{input,output},"model"}
-//                             {"t":"error","error"}   model_error | empty_response | internal   (вопрос в квоте не остаётся)
+//                             {"t":"error","error"}   model_error | empty_response | internal | step_limit
 //
-// Состояния на сервере нет: история лежит в запросе, как у перевода. Сообщения — как в OpenAI chat: user, assistant (content, tool_calls:
+// История лежит в запросе. Сообщения — как в OpenAI chat: user, assistant (content, tool_calls:
 // [{id,type:"function",function:{name,arguments:"<json>"}}]), tool ({tool_call_id, content}). Вопросом считается запрос, где последнее
-// сообщение от пользователя; продолжение после результатов инструментов (последнее — tool) квоту не тратит, но шаги считаются по истории:
-// не больше `limits.steps` обращений к модели на вопрос.
+// сообщение от пользователя. Продолжение (последнее — tool) требует question_id: 400 без него, 409 unknown_question для чужого,
+// неизвестного или просроченного. D1 считает до `limits.steps` обращений к модели на вопрос, последний вызов идёт без инструментов.
 //
 // Доступ: токен установки (va_…). AGENT_MODE=on включает маршрут, по умолчанию off → 503. Нужны строки в D1 из schema/agent.sql.
 // VETRO-TAIL[agent-tool]: новый инструмент = запись в skills/agent/tools.json; для where:"server" ещё ветка в runServerTool() ниже,
@@ -52,20 +52,35 @@ async function usedThisMonth(env, installId, now) {
 /** Занять место в месячной квоте вопросов: проверка лимита и запись — один оператор, параллельные запросы не пройдут сверх лимита. */
 export async function claimQuestion(env, installId, plan, now) {
   const limit = questionLimit(plan);
-  if (!env.DB) return { ok: true, used: 0, limit };
+  const qid = crypto.randomUUID();
   const res = await env.DB.prepare(
-    "INSERT INTO agent_questions (install_id, month, kind, at) SELECT ?1, ?2, 'question', ?3 " +
+    "INSERT INTO agent_questions (install_id, month, kind, at, qid) SELECT ?1, ?2, 'question', ?3, ?5 " +
       "WHERE (SELECT COUNT(*) FROM agent_questions WHERE install_id = ?1 AND month = ?2 AND kind = 'question') < ?4",
-  ).bind(installId, monthOf(now), now, limit).run();
-  return { ok: (res?.meta?.changes ?? 0) > 0, used: await usedThisMonth(env, installId, now), limit };
+  ).bind(installId, monthOf(now), now, limit, qid).run();
+  const ok = (res?.meta?.changes ?? 0) > 0;
+  return { ok, used: await usedThisMonth(env, installId, now), limit, qid: ok ? qid : null };
 }
 
-/** Вернуть место: ответа пользователь не получил. Замок гарантирует, что строка с этим временем у установки одна. */
-async function refundQuestion(env, installId, now) {
-  if (!env.DB) return;
+/** Вернуть место за вопрос, на который не удалось ответить. */
+async function refundQuestion(env, installId, qid) {
   await env.DB.prepare(
-    "DELETE FROM agent_questions WHERE id = (SELECT MAX(id) FROM agent_questions WHERE install_id = ?1 AND month = ?2 AND kind = 'question' AND at = ?3)",
-  ).bind(installId, monthOf(now), now).run().catch(() => {});
+    "DELETE FROM agent_questions WHERE install_id = ?1 AND qid = ?2 AND kind = 'question'",
+  ).bind(installId, qid).run().catch(() => {});
+}
+
+const questionFloor = (now) => now - L.questionSeconds * 1000;
+
+async function findQuestion(env, installId, qid, now) {
+  return env.DB.prepare("SELECT qid FROM agent_questions WHERE install_id = ?1 AND qid = ?2 AND kind = 'question' AND at > ?3")
+    .bind(installId, qid, questionFloor(now)).first();
+}
+
+async function claimStep(env, installId, qid, now) {
+  const row = await env.DB.prepare(
+    "UPDATE agent_questions SET steps = steps + 1 " +
+    "WHERE install_id = ?1 AND qid = ?2 AND kind = 'question' AND steps < ?3 AND at > ?4 RETURNING steps",
+  ).bind(installId, qid, L.steps, questionFloor(now)).first();
+  return row?.steps;
 }
 
 /** Не больше `questionsPerWindow` вопросов за окно; иначе — через сколько секунд освободится место. */
@@ -86,7 +101,8 @@ async function acquireLock(env, installId, now) {
   return (res?.meta?.changes ?? 0) > 0;
 }
 
-const releaseLock = (env, installId) => env.DB?.prepare("UPDATE agent_lock SET busy_until = 0 WHERE install_id = ?1").bind(installId).run().catch(() => {});
+const releaseLock = (env, installId, now) => env.DB.prepare("UPDATE agent_lock SET busy_until = 0 WHERE install_id = ?1 AND busy_until = ?2")
+  .bind(installId, now + L.lockSeconds * 1000).run().catch(() => {});
 
 // --- история от приложения ---------------------------------------------------------------------------------------------
 
@@ -266,23 +282,27 @@ export function parseModelOutput(out, round, usedIds = new Set()) {
   return { content, calls, usage: { input: out?.usage?.prompt_tokens, output: out?.usage?.completion_tokens } };
 }
 
-async function askModel(deps, messages, tools) {
+async function askModel(deps, prepareStep) {
   const p = manifest.params;
   const attempt = async (model, fallback) => {
+    const { messages, tools, step, toolsAllowed } = await prepareStep();
     const request = { messages, stream: false, temperature: p.temperature };
     if (tools.length) request.tools = tools;
     if (fallback) request.max_tokens = p.maxCompletion;
     else Object.assign(request, { top_p: p.top_p, max_completion_tokens: p.maxCompletion, chat_template_kwargs: p.chat_template_kwargs });
-    const out = await deps.ai(model, request);
-    const parsed = parseModelOutput(out, 0);
-    if (!parsed.content && !parsed.calls.length) throw new Error("empty");
-    return { out, model };
+    try {
+      const out = await deps.ai(model, request);
+      const parsed = parseModelOutput(out, 0);
+      if (parsed.content || parsed.calls.length) return { out, model, messages, step, toolsAllowed };
+    } catch {
+      // Запасная модель занимает отдельный шаг даже после сбоя основной.
+    }
+    if (step === L.steps) throw new Error("model_error");
+    return null;
   };
-  try {
-    return await attempt(manifest.model, false);
-  } catch {
-    return attempt(manifest.fallback, true);
-  }
+  const answer = await attempt(manifest.model, false) ?? await attempt(manifest.fallback, true);
+  if (!answer) throw new Error("model_error");
+  return answer;
 }
 
 // --- инструменты сервера -----------------------------------------------------------------------------------------------
@@ -320,7 +340,8 @@ async function runServerTool(name, args, deps) {
 
 export async function handleAgent(request, env, ctx, principal, deps = {}) {
   const url = new URL(request.url);
-  const now = (deps.now ?? Date.now)();
+  const clock = deps.now ?? Date.now;
+  const now = clock();
   if (!principal || principal.kind !== "app") return json({ error: "missing_key" }, 401);
   const enabled = (env.AGENT_MODE ?? "off") === "on";
 
@@ -342,7 +363,7 @@ export async function handleAgent(request, env, ctx, principal, deps = {}) {
   if (url.pathname !== "/v1/agent/chat") return json({ error: "not_found" }, 404);
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (!enabled) return json({ error: "agent_disabled" }, 503);
-  if (env.LIMITER && !(await env.LIMITER.limit({ key: `agent:${principal.id}` })).success) return json({ error: "rate_limited" }, 429, { "retry-after": "60" });
+  if (env.LIMITER && !(await env.LIMITER.limit({ key: `agent:${principal.id}` })).success) return json({ error: "rate_limited", retry_after: 60 }, 429, { "retry-after": "60" });
 
   const text = await request.text();
   if (text.length > MAX_BODY_CHARS) return json({ error: "too_large" }, 413);
@@ -354,24 +375,42 @@ export async function handleAgent(request, env, ctx, principal, deps = {}) {
   }
   const read = readMessages(body?.messages);
   if (read.error) return json({ error: "bad_request", reason: read.error }, 400);
+  const newQuestion = read.messages.at(-1).role === "user";
+  if (!newQuestion && (typeof body.question_id !== "string" || !body.question_id.trim())) {
+    return json({ error: "bad_request", reason: "question_id" }, 400);
+  }
 
   const ent = await entitlementOf(env, principal.id, now);
   if (!ent) return json({ error: "subscription_required" }, 402);
+  if (!env.DB) return json({ error: "agent_unavailable" }, 503);
 
   if (!(await acquireLock(env, principal.id, now))) return json({ error: "busy", retry_after: 5 }, 429, { "retry-after": "5" });
-  const newQuestion = read.messages.at(-1).role === "user";
-  let quota = { used: await usedThisMonth(env, principal.id, now), limit: questionLimit(ent.plan) };
-  if (newQuestion) {
-    const wait = await recentFloor(env, principal.id, now);
-    if (wait) {
-      await releaseLock(env, principal.id);
-      return json({ error: "rate_limited", retry_after: wait }, 429, { "retry-after": String(wait) });
+  const unlock = () => releaseLock(env, principal.id, now);
+  let quota;
+  let qid = body.question_id;
+  try {
+    if (newQuestion) {
+      const wait = await recentFloor(env, principal.id, now);
+      if (wait) {
+        await unlock();
+        return json({ error: "rate_limited", retry_after: wait }, 429, { "retry-after": String(wait) });
+      }
+      quota = await claimQuestion(env, principal.id, ent.plan, now);
+      if (!quota.ok) {
+        await unlock();
+        return json({ error: "quota_exceeded", used: quota.used, limit: quota.limit }, 429);
+      }
+      qid = quota.qid;
+    } else {
+      if (!(await findQuestion(env, principal.id, qid, now))) {
+        await unlock();
+        return json({ error: "unknown_question" }, 409);
+      }
+      quota = { used: await usedThisMonth(env, principal.id, now), limit: questionLimit(ent.plan) };
     }
-    quota = await claimQuestion(env, principal.id, ent.plan, now);
-    if (!quota.ok) {
-      await releaseLock(env, principal.id);
-      return json({ error: "quota_exceeded", used: quota.used, limit: quota.limit }, 429);
-    }
+  } catch (e) {
+    await unlock();
+    throw e;
   }
 
   const history = trimHistory(read.messages);
@@ -398,32 +437,41 @@ export async function handleAgent(request, env, ctx, principal, deps = {}) {
     const produced = [];
     const turn = history.slice(history.findLastIndex((m) => m.role === "user"));
     const usedIds = new Set(history.flatMap((m) => (m.tool_calls ?? []).map((c) => c.id)));
-    let rounds = turn.filter((m) => m.role === "assistant").length;
+    // Клиент может изменить историю; запись всё равно проходит через подтверждение на телефоне.
     let writes = turn.flatMap((m) => m.tool_calls ?? []).filter((c) => TOOL_BY_NAME.get(c.function.name)?.write).length;
     let input = 0;
     let output = 0;
     let model = manifest.model;
     let delivered = false;
-    await emit({ t: "meta", skill: manifest.version, model: manifest.model, used: quota.used, limit: quota.limit, question: newQuestion });
+    await emit({ t: "meta", skill: manifest.version, model: manifest.model, used: quota.used, limit: quota.limit, question: newQuestion, question_id: qid });
 
     try {
       while (open) {
-        const toolsAllowed = rounds < L.steps && input < L.inputTokens;
-        const messages = [{ role: "system", content: systemPrompt(lang, now, toolsAllowed) }, ...conv.map(toModelMessage)];
-        const answer = await askModel(aiDeps, messages, toolsAllowed ? tools.map(toolDef) : []);
+        const answer = await askModel(aiDeps, async () => {
+          if (!open) throw new Error("closed");
+          const step = await claimStep(env, principal.id, qid, clock());
+          if (step === undefined) throw Object.assign(new Error("step_limit"), { code: "step_limit" });
+          const toolsAllowed = step < L.steps && input < L.inputTokens;
+          return {
+            step,
+            toolsAllowed,
+            messages: [{ role: "system", content: systemPrompt(lang, now, toolsAllowed) }, ...conv.map(toModelMessage)],
+            tools: toolsAllowed ? tools.map(toolDef) : [],
+          };
+        });
         model = answer.model;
-        const parsed = parseModelOutput(answer.out, rounds, usedIds);
-        input += parsed.usage.input ?? Math.ceil(JSON.stringify(messages).length / 3);
+        const parsed = parseModelOutput(answer.out, answer.step, usedIds);
+        input += parsed.usage.input ?? Math.ceil(JSON.stringify(answer.messages).length / 3);
         output += parsed.usage.output ?? Math.ceil(parsed.content.length / 3);
 
-        const calls = toolsAllowed ? parsed.calls : [];
+        const calls = answer.toolsAllowed ? parsed.calls : [];
         if (!calls.length) {
           if (!parsed.content) throw Object.assign(new Error("empty"), { code: "empty_response" });
           const final = { role: "assistant", content: parsed.content };
           produced.push(final);
           delivered = true;
           await emit({ t: "message", content: parsed.content });
-          await emit({ t: "done", append: produced, steps: rounds + 1, usage: { input, output }, model });
+          await emit({ t: "done", append: produced, steps: answer.step, usage: { input, output }, model });
           return;
         }
 
@@ -443,7 +491,6 @@ export async function handleAgent(request, env, ctx, principal, deps = {}) {
         const assistant = { role: "assistant", content: parsed.content || null, tool_calls: planned.map((p) => wireCall({ ...p.c, args: p.args })) };
         produced.push(assistant);
         conv.push(assistant);
-        rounds++;
 
         const pending = [];
         for (const p of planned) {
@@ -462,13 +509,13 @@ export async function handleAgent(request, env, ctx, principal, deps = {}) {
         if (pending.length) {
           for (const p of pending) await emit({ t: "tool_call", id: p.c.id, name: p.c.name, args: p.args, write: p.def.write, confirm: p.def.write });
           delivered = true;
-          await emit({ t: "need_tools", append: produced, pending: pending.map((p) => p.c.id) });
+          await emit({ t: "need_tools", append: produced, pending: pending.map((p) => p.c.id), question_id: qid });
           return;
         }
       }
     } catch (e) {
       // Возврат только за сбой на нашей стороне. Оборванное приложением соединение вопрос не освобождает: модель уже работала.
-      if (!delivered && newQuestion) await refundQuestion(env, principal.id, now);
+      if (open && !delivered && newQuestion && e?.code !== "step_limit") await refundQuestion(env, principal.id, qid);
       await emit({ t: "error", error: e?.code ?? "model_error" });
     }
   };
@@ -476,7 +523,7 @@ export async function handleAgent(request, env, ctx, principal, deps = {}) {
   const finished = run()
     .catch(() => emit({ t: "error", error: "internal" }))
     .finally(async () => {
-      await releaseLock(env, principal.id);
+      await unlock();
       await writer.close().catch(() => {});
     });
   ctx?.waitUntil?.(finished);

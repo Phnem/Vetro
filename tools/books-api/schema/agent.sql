@@ -9,8 +9,11 @@ CREATE TABLE IF NOT EXISTS agent_questions (
   install_id TEXT NOT NULL,                  -- installs.id (токен установки va_…)
   month      TEXT NOT NULL,                  -- YYYY-MM, UTC
   kind       TEXT NOT NULL DEFAULT 'question',
-  at         INTEGER NOT NULL                -- мс
+  at         INTEGER NOT NULL,               -- мс
+  qid        TEXT NOT NULL,
+  steps      INTEGER NOT NULL DEFAULT 0
 );
+CREATE UNIQUE INDEX IF NOT EXISTS agent_questions_by_qid ON agent_questions (install_id, qid);
 CREATE INDEX IF NOT EXISTS agent_questions_by_install ON agent_questions (install_id, month, kind);
 CREATE INDEX IF NOT EXISTS agent_questions_by_time ON agent_questions (install_id, at);
 

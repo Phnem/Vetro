@@ -1,6 +1,6 @@
 {
   "id": "agent",
-  "version": 1,
+  "version": 2,
   "model": "@cf/google/gemma-4-26b-a4b-it",
   "fallback": "@cf/zai-org/glm-4.7-flash",
   "params": {
@@ -11,6 +11,7 @@
   },
   "limits": {
     "steps": 6,
+    "questionSeconds": 900,
     "inputTokens": 100000,
     "historyMessages": 10,
     "historyChars": 48000,
@@ -70,10 +71,10 @@
       "name": "get_collection_item",
       "where": "phone",
       "write": false,
-      "description": "One entry of the user's collection by local id with every field the app stores.",
+      "description": "One entry of the user's collection by local id, with title, type, status, rating and progress.",
       "parameters": {
         "type": "object",
-        "properties": { "id": { "type": "integer" } },
+        "properties": { "id": { "type": "string" } },
         "required": ["id"]
       }
     },
@@ -101,7 +102,7 @@
       "description": "Legal places to watch or read an entry of the user's collection (links the app already resolved).",
       "parameters": {
         "type": "object",
-        "properties": { "id": { "type": "integer" } },
+        "properties": { "id": { "type": "string" } },
         "required": ["id"]
       }
     },
@@ -136,7 +137,7 @@
         "type": "object",
         "properties": {
           "action_id": { "type": "string" },
-          "id": { "type": "integer" },
+          "id": { "type": "string" },
           "status": { "type": "string", "enum": ["planned", "watching", "completed", "dropped", "on_hold"] }
         },
         "required": ["action_id", "id", "status"]
@@ -151,7 +152,7 @@
         "type": "object",
         "properties": {
           "action_id": { "type": "string" },
-          "id": { "type": "integer" },
+          "id": { "type": "string" },
           "rating": { "type": "number", "minimum": 0, "maximum": 10 }
         },
         "required": ["action_id", "id", "rating"]
@@ -166,8 +167,8 @@
         "type": "object",
         "properties": {
           "action_id": { "type": "string" },
-          "keep_id": { "type": "integer" },
-          "drop_ids": { "type": "array", "items": { "type": "integer" }, "minItems": 1, "maxItems": 10 }
+          "keep_id": { "type": "string" },
+          "drop_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 10 }
         },
         "required": ["action_id", "keep_id", "drop_ids"]
       }
