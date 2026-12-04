@@ -1,6 +1,5 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import manifest from "../../skills/agent/tools.json" with { type: "json" };
 import { checkValue, modelRequest, modelTurn, parseModelOutput, runServerTool, trimHistory } from "../../src/agent.js";
@@ -12,7 +11,8 @@ const now = Date.UTC(2026, 11, 4);
 const definitions = new Map(manifest.tools.map((tool) => [tool.name, tool]));
 const clientTools = manifest.tools.filter((tool) => tool.where === "phone").map((tool) => tool.name);
 const gemma = "@cf/google/gemma-4-26b-a4b-it";
-const kimi = "@cf/moonshotai/kimi-k2.6";
+// Kimi K2.6 returns HTTP 410 since 2026-11-20 per the Workers AI deprecation notice.
+const liveModels = [gemma, "@cf/zai-org/glm-4.7-flash"];
 
 function describeFormat(out) {
   const message = out?.choices?.[0]?.message;
@@ -182,13 +182,9 @@ function liveClient() {
   const account = process.env.CF_ACCOUNT_ID;
   const token = process.env.CF_API_TOKEN;
   if (!account || !token) throw new Error("Установите CF_ACCOUNT_ID и CF_API_TOKEN в окружении процесса.");
-  const nextAllowed = new Map();
   const redact = (value) => typeof value === "string" ? value.replaceAll(account, "[ACCOUNT]").replaceAll(token, "[TOKEN]") : value;
   const run = async (model, request) => {
-    if (!Object.hasOwn(prices, model)) throw new Error("unknown_model");
-    const wait = (nextAllowed.get(model) ?? 0) - Date.now();
-    if (wait > 0) await delay(wait);
-    if (model === kimi) nextAllowed.set(model, Date.now() + 3100);
+    if (!liveModels.includes(model) || !Object.hasOwn(prices, model)) throw new Error("unknown_model");
     let response;
     try {
       response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/run/${model}`, {
@@ -225,7 +221,7 @@ async function main() {
   const subset = values.only ? questions.filter((question) => values.only.includes(question.id)) : questions;
   if (!subset.length) throw new Error("В наборе нет вопросов с указанными id.");
   const client = values.live ? liveClient() : null;
-  const models = client ? Object.keys(prices) : ["dry-run"];
+  const models = client ? liveModels : ["dry-run"];
   const path = values.out && resolve(values.out);
   if (path) mkdirSync(path, { recursive: true });
   const write = (filename, value) => appendFileSync(join(path, filename), JSON.stringify(value, (_, v) => client?.redact(v) ?? v) + "\n");
@@ -250,7 +246,7 @@ async function main() {
         rows.push(row);
         if (path) write("tools.jsonl", row);
         if (client) console.log(`${config.model}${config.thinking ? " thinking" : ""} #${question.id} ${row.trace.error ?? "ok"}`);
-        if (/^workers_ai_http_(400|401|403|404)$/.test(row.trace.error ?? "")) break;
+        if (/^workers_ai_http_(400|401|403|404|410)$/.test(row.trace.error ?? "")) break;
       }
     }
     const summary = summarize(rows);
