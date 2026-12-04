@@ -221,7 +221,7 @@ test("квота: серия считается один раз, сверх ли
     const parallel = await Promise.all([1, 2, 3].map((n) => call(SRT.replace("Привет", `Привет${n}`))));
     assert.deepEqual(parallel, [429, 429, 429]);
     const status = await handleSubs(new Request("https://api.test/v1/subs/status"), env, null, principal, { now: NOW });
-    assert.deepEqual(await status.json(), { enabled: true, entitled: true, plan: "pro", expires_at: null, used: 1, limit: 1 });
+    assert.deepEqual(await status.json(), { enabled: true, entitled: true, plan: "pro", expires_at: null, used: 1, limit: 1, sources: false });
   } finally {
     PLAN_QUOTAS.pro = saved;
   }

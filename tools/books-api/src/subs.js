@@ -8,6 +8,8 @@
 //                               {"t":"done","src","target","skill_version","model","fallback_used","failed","quality"}
 //                               {"t":"same_language"} | {"t":"error","error"}
 //                             Если язык файла равен целевому, вместо потока приходит JSON {"same_language":true,"src"}.
+//                             Вместо `srt` можно передать `source_ref` из /v1/subs/sources: файл тогда скачивает Worker.
+//   GET  /v1/subs/sources?imdb=|tmdb=&season=&episode=&languages=en,ru   → {items:[{ref,lang,release,hi,src,n}]}   файлы Wyzie (src/subs-sources.js)
 //
 // Доступ: только токен установки (va_…). Права на перевод — строка в D1 `subs_entitlements` (её пишет платёжный Worker) или id установки
 // в SUBS_FREE_INSTALLS (владелец, проверка). SUBS_MODE=on включает маршрут; по умолчанию off → 503.
@@ -18,6 +20,7 @@ import { buildRequest, chooseSource, normalizeContext, normalizeLanguage, valida
 import { sha256Hex } from "./access.js";
 import { formatCue } from "./subs-format.js";
 import { prepareCues } from "./subs-parse.js";
+import { fetchSourceText, parseSourceQuery, searchSources, sourcesConfigured } from "./subs-sources.js";
 
 /** Переводов (серий) в месяц по тарифу. Серия считается один раз: повторный запрос того же файла квоту не тратит. */
 export const PLAN_QUOTAS = { pro: 60, ultra: 200 };
@@ -193,7 +196,20 @@ export async function handleSubs(request, env, ctx, principal, deps = {}) {
     if (!enabled) return json({ enabled: false });
     const ent = await entitlementOf(env, principal.id, now);
     if (!ent) return json({ enabled: true, entitled: false });
-    return json({ enabled: true, entitled: true, plan: ent.plan, expires_at: ent.expiresAt, used: await usedThisMonth(env, principal.id, now), limit: PLAN_QUOTAS[ent.plan] });
+    return json({
+      enabled: true, entitled: true, plan: ent.plan, expires_at: ent.expiresAt, used: await usedThisMonth(env, principal.id, now),
+      limit: PLAN_QUOTAS[ent.plan], sources: sourcesConfigured(env),
+    });
+  }
+  if (url.pathname === "/v1/subs/sources") {
+    if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
+    if (!enabled) return json({ error: "subs_disabled" }, 503);
+    if (!(await entitlementOf(env, principal.id, now))) return json({ error: "subscription_required" }, 402);
+    if (env.LIMITER && !(await env.LIMITER.limit({ key: `subs:${principal.id}` })).success) return json({ error: "rate_limited" }, 429, { "retry-after": "60" });
+    const query = parseSourceQuery(url.searchParams);
+    if (!query) return json({ error: "bad_request", reason: "id_or_episode" }, 400);
+    const found = await searchSources(env, query, deps);
+    return found.ok ? json({ items: found.items }) : json({ error: found.error }, found.status);
   }
   if (url.pathname !== "/v1/subs/translate") return json({ error: "not_found" }, 404);
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -209,15 +225,29 @@ export async function handleSubs(request, env, ctx, principal, deps = {}) {
     return json({ error: "bad_request", reason: "not_json" }, 400);
   }
   const target = normalizeLanguage(body?.target);
-  if (typeof body?.srt !== "string" || !target || target === "und") return json({ error: "bad_request", reason: "srt_or_target" }, 400);
+  const byRef = typeof body?.srt !== "string" && typeof body?.source_ref === "string";
+  if ((typeof body?.srt !== "string" && !byRef) || !target || target === "und") return json({ error: "bad_request", reason: "srt_or_target" }, 400);
 
-  const cues = prepareCues(body.srt);
+  let ent = null;
+  let srt = body.srt;
+  let providerLanguage = body.provider_language;
+  if (byRef) {
+    // Файл скачивается за счёт нашего ключа Wyzie: сначала права, потом загрузка.
+    ent = await entitlementOf(env, principal.id, now);
+    if (!ent) return json({ error: "subscription_required" }, 402);
+    const file = await fetchSourceText(env, body.source_ref, deps);
+    if (!file.ok) return json({ error: file.error }, file.status);
+    srt = file.text;
+    providerLanguage ??= file.lang;
+  }
+
+  const cues = prepareCues(srt);
   if (!cues.length) return json({ error: "no_cues" }, 422);
   if (cues.length > MAX_CUES) return json({ error: "too_large" }, 413);
-  const src = chooseSource({ src: body.src, providerLanguage: body.provider_language, cues });
+  const src = chooseSource({ src: body.src, providerLanguage, cues });
   if (src === target) return json({ same_language: true, src });
 
-  const ent = await entitlementOf(env, principal.id, now);
+  ent ??= await entitlementOf(env, principal.id, now);
   if (!ent) return json({ error: "subscription_required" }, 402);
   const context = { title: body.title, titleRu: body.titleRu, year: body.year, type: body.type, season: body.season, episode: body.episode, synopsis: body.synopsis };
   // Серия = тексты реплик + язык + контекст тайтла: тот же файл с другим описанием даёт другие промпты (промахи кэша), поэтому занимает новое место в квоте.
