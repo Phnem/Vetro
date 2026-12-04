@@ -34,3 +34,7 @@ code { word-break: break-all; }
 @media (max-width: 640px) { main { padding: 10px; } }
 
 .sig{display:block;margin-top:.5rem;max-width:360px;background:#fff;border:1px solid #ccc;border-radius:6px}
+.chart { width: 100%; height: auto; display: block; }
+.chart .bar { fill: var(--line); }
+.chart .bar.on { fill: var(--brand); }
+.chart .axis { fill: var(--mute); font-size: 10px; }

@@ -321,3 +321,64 @@ test("обзор: доход сайта включает продления по
   await call(env, "/api/web-orders/1/refund", { method: "POST", body: {} });
   assert.equal(sqlite.prepare("SELECT status FROM web_subscriptions").get().status, "canceled", "ручной возврат гасит подписку в учёте");
 });
+
+// --- dashboard «Продажи» ---------------------------------------------------------------------------------------------
+
+test("продажи: доход за 30 дней по дням, способам и тарифам; mock и возвраты не считаются", async () => {
+  const { env, sqlite } = freshEnv();
+  seedWeb(sqlite);
+  sqlite.exec(`INSERT INTO web_orders (checkout_ref, customer_id, tier, provider, method, billing, days, amount_minor, status, project_name, project_type, project_description, created_at, paid_at, policies_accepted_at)
+    VALUES ('ord_c', 1, 'basic', 'lava', 'lava', 'one_time', 90, 900, 'paid', 'P', 'other', 'description 10 chars', ${NOW - 3 * 86_400_000}, ${NOW - 3 * 86_400_000}, 5),
+           ('ord_d', 1, 'ultra', 'usdt', 'usdt', 'one_time', 30, 1200, 'refunded', 'P', 'other', 'description 10 chars', ${NOW - 2 * 86_400_000}, ${NOW - 2 * 86_400_000}, 5),
+           ('ord_e', 1, 'pro', 'lava', 'lava', 'one_time', 30, 700, 'paid', 'P', 'other', 'description 10 chars', ${NOW - 40 * 86_400_000}, ${NOW - 40 * 86_400_000}, 5)`);
+  sqlite.exec("INSERT INTO web_subscriptions (id, sub_ref, provider, order_id, status, created_at) VALUES (1, 'sub_1', 'paddle', 1, 'active', 1)");
+  sqlite.exec(`INSERT INTO web_renewals (subscription_id, provider_ref, amount_minor, status, paid_at) VALUES (1, 'i1', 700, 'paid', ${NOW - 86_400_000}), (1, 'i2', 700, 'refunded', ${NOW - 86_400_000})`);
+  const r = await call(env, "/api/sales");
+  assert.equal(r.status, 200);
+  const s = r.data;
+  assert.equal(s.totals.usd_minor, 700 + 900 + 700, "заказ paddle + пакет lava + продление; mock, refunded и старше 30 дней не входят");
+  assert.equal(s.totals.payments, 3);
+  assert.equal(s.days.length, 30);
+  assert.equal(s.days.reduce((a, d) => a + d.usd_minor, 0), s.totals.usd_minor);
+  assert.equal(s.days.at(-1).day, new Date(NOW).toISOString().slice(0, 10));
+  assert.deepEqual(s.by_provider.map((x) => [x.provider, x.usd_minor, x.n]), [["paddle", 1400, 2], ["lava", 900, 1]], "по убыванию дохода");
+  assert.deepEqual(s.by_tier.map((x) => x.tier).sort(), ["basic", "pro"]);
+  assert.equal(s.totals.orders_created, 3, "paddle, lava и usdt за 30 дней: mock не в счёт, заказ 40-дневной давности не входит");
+  assert.equal(s.totals.orders_paid, 3, "оплаченные и возвращённые: все три были оплачены");
+  assert.deepEqual(s.subscriptions, [{ status: "active", n: 1 }]);
+});
+
+test("продажи: проблемные заказы, ключи сайта и истекающие; тестовые ключи не считаются", async () => {
+  const { env, sqlite } = freshEnv();
+  seedWeb(sqlite);
+  sqlite.exec(`INSERT INTO web_orders (checkout_ref, customer_id, tier, provider, method, billing, days, amount_minor, status, note, project_name, project_type, project_description, created_at, policies_accepted_at)
+    VALUES ('ord_f', 1, 'pro', 'usdt', 'usdt', 'one_time', 90, 2000, 'pending', 'partially_paid', 'P', 'other', 'description 10 chars', ${NOW - 1000}, 5),
+           ('ord_g', 1, 'pro', 'lava', 'lava', 'one_time', 90, 2000, 'failed', 'provider_failed', 'P', 'other', 'description 10 chars', ${NOW - 1000}, 5),
+           ('ord_h', 1, 'pro', 'lava', 'lava', 'one_time', 90, 2000, 'refunded', 'refunded', 'P', 'other', 'description 10 chars', ${NOW - 1000}, 5)`);
+  sqlite.exec(`UPDATE api_keys SET expires_at = ${NOW + 2 * 86_400_000} WHERE id = 'k_111111111111'`);
+  sqlite.exec(`UPDATE api_keys SET expires_at = ${NOW + 2 * 86_400_000} WHERE id = 'k_222222222222'`);
+  const s = (await call(env, "/api/sales")).data;
+  const notes = s.attention.map((o) => o.note ?? "email");
+  assert.ok(notes.includes("partially_paid"), "недоплата видна");
+  assert.ok(!notes.includes("provider_failed") && !notes.includes("refunded"), "обычный провал оплаты и возврат шумом не считаются");
+  assert.ok(s.attention.some((o) => o.email_failed === 1), "письмо не ушло");
+  assert.deepEqual(s.active_keys, [{ tier: "pro", n: 1 }], "web:test не считается");
+  assert.equal(s.expiring.length, 1);
+  assert.equal(s.expiring[0].id, "k_111111111111");
+  assert.equal(s.expiring[0].billing, "subscription");
+});
+
+test("продажи: пустая база и база без таблиц сайта дают нули, а не ошибку; вкладка есть в странице", async () => {
+  const { env, sqlite } = freshEnv();
+  const s = (await call(env, "/api/sales")).data;
+  assert.deepEqual(s.totals, { usd_minor: 0, payments: 0, orders_created: 0, orders_paid: 0 });
+  assert.equal(s.days.length, 30);
+  sqlite.exec("DROP TABLE web_renewals; DROP TABLE web_subscriptions; DROP TABLE contract_signatures; DROP TABLE web_orders; DROP TABLE web_customers;");
+  const empty = await call(env, "/api/sales");
+  assert.equal(empty.status, 200);
+  assert.equal(empty.data.totals.usd_minor, 0);
+  assert.match(APP_JS, /"Продажи"/);
+  assert.match(APP_JS, /\/api\/sales/);
+  assert.equal(APP_JS.includes("innerHTML"), false);
+  assert.equal(APP_JS.includes("setAttribute(\"style\""), false, "inline-стили запрещены CSP");
+});

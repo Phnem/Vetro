@@ -309,6 +309,65 @@ async function patchTier(env, actor, name, body, now) {
   return { ok: true, note: "API подхватит новые лимиты в течение минуты (кэш тарифа 60 с)." };
 }
 
+// --- продажи: простой dashboard ------------------------------------------------------------------------------------
+
+/**
+ * Сводка продаж сайта за 30 дней. Тестовые заказы (provider = mock) не считаются; возвращённые заказы (refunded) в доход не входят.
+ * Доход = оплаченные заказы + оплаченные продления подписок, в центах США. Таблиц сайта может ещё не быть: тогда всё пусто.
+ */
+async function sales(env, now) {
+  const since = now - 30 * DAY;
+  const q = (fn) => withoutWebTables(fn, []);
+  const [orders, renewals, statuses, attention, subs, keys, expiring] = await Promise.all([
+    q(() => all(env.DB, "SELECT date(paid_at / 1000, 'unixepoch') AS day, provider, tier, COUNT(*) AS n, SUM(amount_minor) AS usd FROM web_orders WHERE status = 'paid' AND provider != 'mock' AND paid_at >= ? GROUP BY day, provider, tier", since)),
+    q(() => all(env.DB, "SELECT date(r.paid_at / 1000, 'unixepoch') AS day, s.provider AS provider, o.tier AS tier, COUNT(*) AS n, SUM(r.amount_minor) AS usd FROM web_renewals r JOIN web_subscriptions s ON s.id = r.subscription_id JOIN web_orders o ON o.id = s.order_id WHERE r.status = 'paid' AND s.provider != 'mock' AND r.paid_at >= ? GROUP BY 1, 2, 3", since)),
+    q(() => all(env.DB, "SELECT status, COUNT(*) AS n FROM web_orders WHERE provider != 'mock' AND created_at >= ? GROUP BY status", since)),
+    q(() => all(env.DB, "SELECT id, provider, tier, status, note, email_failed, created_at FROM web_orders WHERE provider != 'mock' AND created_at >= ? AND ((note IS NOT NULL AND note NOT IN ('refunded', 'refunded_renewal', 'refunded_manual', 'refunded_renewal_manual', 'provider_failed')) OR email_failed = 1) ORDER BY created_at DESC LIMIT 30", now - 14 * DAY)),
+    q(() => all(env.DB, "SELECT status, COUNT(*) AS n FROM web_subscriptions WHERE provider != 'mock' GROUP BY status")),
+    q(() => all(env.DB, "SELECT tier, COUNT(*) AS n FROM api_keys WHERE status = 'active' AND (expires_at IS NULL OR expires_at > ?) AND owner LIKE 'web:%' AND owner != 'web:test' GROUP BY tier", now)),
+    q(() => all(env.DB, "SELECT k.id, k.label, k.tier, k.expires_at, (SELECT o.billing FROM web_orders o WHERE o.key_id = k.id ORDER BY o.id DESC LIMIT 1) AS billing FROM api_keys k WHERE k.status = 'active' AND k.expires_at > ?1 AND k.expires_at <= ?2 AND k.owner LIKE 'web:%' AND k.owner != 'web:test' ORDER BY k.expires_at LIMIT 20", now, now + 7 * DAY)),
+  ]);
+
+  const rows = [...orders, ...renewals];
+  const byDay = new Map();
+  const byProvider = new Map();
+  const byTier = new Map();
+  const add = (m, k, r) => {
+    const cur = m.get(k) ?? { usd_minor: 0, n: 0 };
+    cur.usd_minor += Number(r.usd ?? 0);
+    cur.n += Number(r.n ?? 0);
+    m.set(k, cur);
+  };
+  let usd = 0;
+  let n = 0;
+  for (const r of rows) {
+    add(byDay, r.day, r);
+    add(byProvider, r.provider, r);
+    add(byTier, r.tier, r);
+    usd += Number(r.usd ?? 0);
+    n += Number(r.n ?? 0);
+  }
+  const days = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = day(now - i * DAY);
+    days.push({ day: d, usd_minor: byDay.get(d)?.usd_minor ?? 0, n: byDay.get(d)?.n ?? 0 });
+  }
+  const list = (m, key) => [...m.entries()].map(([k, v]) => ({ [key]: k, ...v })).sort((a, b) => b.usd_minor - a.usd_minor);
+  const created = statuses.reduce((s, r) => s + Number(r.n), 0);
+  const paid = statuses.filter((r) => r.status === "paid" || r.status === "refunded").reduce((s, r) => s + Number(r.n), 0);
+  return {
+    totals: { usd_minor: usd, payments: n, orders_created: created, orders_paid: paid },
+    days,
+    by_provider: list(byProvider, "provider"),
+    by_tier: list(byTier, "tier"),
+    statuses,
+    subscriptions: subs,
+    active_keys: keys,
+    expiring,
+    attention,
+  };
+}
+
 // --- маршрутизация -------------------------------------------------------------------------------------------------
 
 /** Возвращает [status, data]. Исключения HttpError превращаются в ответ с кодом, остальные — в 500 без подробностей. */
@@ -339,6 +398,7 @@ export async function handleApi(request, env, actor, now = Date.now()) {
       if (path === "/api/signatures") return [200, { signatures: await all(env.DB, "SELECT package, sha256, label, enabled FROM app_signatures ORDER BY package, label") }];
       if (path === "/api/tiers") return [200, { tiers: await all(env.DB, "SELECT * FROM tiers ORDER BY sort, name") }];
       if (path === "/api/orders") return [200, { orders: await all(env.DB, "SELECT o.id, o.application_id, a.app_name, o.tier, o.kind, o.stars, o.status, o.key_id, o.created_at, o.paid_at FROM orders o JOIN applications a ON a.id = o.application_id ORDER BY o.created_at DESC LIMIT 300") }];
+      if (path === "/api/sales") return [200, await sales(env, now)];
       if (path === "/api/web-orders") return [200, { orders: await webOrders(env) }];
       if ((seg = path.match(/^\/api\/web-orders\/(\d+)\/signature$/))) return [200, await webSignature(env, Number(seg[1]))];
       if (path === "/api/log") return [200, { log: await all(env.DB, "SELECT id, at, actor, action, target, detail FROM admin_log ORDER BY id DESC LIMIT 200") }];

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   var root = document.getElementById("view");
-  var tabs = ["Обзор", "Ключи", "Заявки", "Установки", "Тарифы", "Журнал"];
+  var tabs = ["Обзор", "Продажи", "Ключи", "Заявки", "Установки", "Тарифы", "Журнал"];
   var current = 0;
 
   // Все данные (названия проектов, описания, заметки) приходят от покупателей: в DOM они попадают только как текст.
@@ -74,6 +74,91 @@
       var apps = o.applications.map(function (a) { return h("span", null, badge(a.status), " " + a.n + "  "); });
       return h("div", null, cards, h("h3", null, "Запросы за 14 дней"), usage, h("h3", null, "Самые активные ключи сегодня"), top,
         h("h3", null, "Заявки"), h("p", null, apps.length ? apps : "Пока нет"));
+    });
+  }
+
+  // --- продажи: простой dashboard (данные /api/sales; график на SVG, без inline-стилей из-за CSP панели) ---
+  var PROVIDERS = { polar: "Карта (Polar)", lava: "lava.top", usdt: "USDT (Solana)" };
+  var NOTE_TEXT = {
+    partially_paid: "недоплата: ключ не выдан, решить вручную",
+    mismatch_amount: "сумма платежа не совпала: ключ не выдан, вернуть деньги",
+    mismatch_currency: "валюта платежа не совпала: ключ не выдан, вернуть деньги",
+    mismatch_tier: "тариф не совпал: ключ не выдан, вернуть деньги",
+    duplicate_payment_ref: "повтор платежа: ключ не выдан",
+    renew_target_revoked: "продлеваемый ключ отозван: вернуть деньги",
+    no_contract: "нет принятых условий: ключ не выдан",
+    banned: "покупатель забанен: ключ не выдан",
+    refunded_cancel_failed: "возврат сделан, но подписку надо отменить у провайдера вручную"
+  };
+  function noteText(o) {
+    var n = o.note || "";
+    if (!n && o.email_failed) return "письмо с ключом не ушло: отправьте ключ вручную";
+    var t = n.indexOf("provider_error") === 0 ? "ошибка при создании оплаты у провайдера: " + n.slice(16, 140) : (NOTE_TEXT[n] || n);
+    return t + (o.email_failed ? "; письмо с ключом не ушло" : "");
+  }
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  function svgEl(name, attrs) {
+    var el = document.createElementNS(SVG_NS, name);
+    for (var k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function chart(days) {
+    var W = 720, H = 140, pad = 4, max = 1;
+    days.forEach(function (d) { if (d.usd_minor > max) max = d.usd_minor; });
+    var bw = (W - pad * 2) / days.length;
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + (H + 18), "class": "chart", role: "img", "aria-label": "Доход по дням за 30 дней" });
+    days.forEach(function (d, i) {
+      var hh = Math.max(d.usd_minor > 0 ? 2 : 0, Math.round(d.usd_minor / max * H));
+      var r = svgEl("rect", { x: pad + i * bw + 1, y: H - hh, width: Math.max(1, bw - 2), height: hh, rx: 2, "class": d.usd_minor > 0 ? "bar on" : "bar" });
+      var t = svgEl("title", {});
+      t.textContent = d.day + ": " + usd(d.usd_minor) + " (платежей: " + d.n + ")";
+      r.appendChild(t);
+      svg.appendChild(r);
+    });
+    [[0, "start"], [days.length - 1, "end"]].forEach(function (p) {
+      var tx = svgEl("text", { x: p[1] === "start" ? pad : W - pad, y: H + 14, "text-anchor": p[1], "class": "axis" });
+      tx.textContent = days[p[0]].day.slice(5);
+      svg.appendChild(tx);
+    });
+    var top = svgEl("text", { x: W - pad, y: 11, "text-anchor": "end", "class": "axis" });
+    top.textContent = "макс. " + usd(max);
+    svg.appendChild(top);
+    return svg;
+  }
+  function viewSales() {
+    return api("/api/sales").then(function (s) {
+      var t = s.totals;
+      var conv = t.orders_created ? Math.round(t.orders_paid / t.orders_created * 100) + "%" : "—";
+      var subsActive = 0; s.subscriptions.forEach(function (x) { if (x.status === "active") subsActive += x.n; });
+      var keysActive = 0; s.active_keys.forEach(function (x) { keysActive += x.n; });
+      var cards = h("div", { class: "cards" },
+        stat("Доход за 30 дней", usd(t.usd_minor)),
+        stat("Платежей", num(t.payments)),
+        stat("Оплачено / создано заказов", num(t.orders_paid) + " / " + num(t.orders_created) + " (" + conv + ")"),
+        stat("Активных ключей с сайта", num(keysActive)),
+        stat("Активных подписок", num(subsActive)),
+        stat("Истекают за 7 дней", num(s.expiring.length)),
+        stat("Требуют внимания", num(s.attention.length)));
+      var money = function (k, names) {
+        return function (r) { return tr([td(names[r[k]] || r[k]), td(num(r.n)), td(usd(r.usd_minor))]); };
+      };
+      var byProvider = table(["Способ оплаты", "Платежей", "Доход"], s.by_provider.map(money("provider", PROVIDERS)));
+      var byTier = table(["Тариф", "Платежей", "Доход"], s.by_tier.map(money("tier", {})));
+      var statuses = h("p", null, s.statuses.length ? s.statuses.map(function (x) { return h("span", null, badge(x.status), " " + x.n + "  "); }) : "Заказов за 30 дней нет");
+      var attention = s.attention.length ? table(["Заказ", "Способ", "Тариф", "Статус", "Что случилось", "Создан"], s.attention.map(function (o) {
+        return tr([td("#" + o.id), td(PROVIDERS[o.provider] || o.provider), td(o.tier), td(badge(o.status)), td(h("span", { class: "note" }, noteText(o))), td(when(o.created_at))]);
+      })) : h("p", { class: "mute" }, "Всё в порядке: заказов с проблемами за 14 дней нет.");
+      var expiring = s.expiring.length ? table(["Ключ", "Тариф", "Тип", "Истекает"], s.expiring.map(function (k) {
+        return tr([td(k.label || k.id, h("div", { class: "mute" }, k.id)), td(k.tier), td(k.billing === "subscription" ? "подписка (продлится сама)" : "пакет (сам не продлится)"), td(when(k.expires_at))]);
+      })) : h("p", { class: "mute" }, "В ближайшие 7 дней ничего не истекает.");
+      return h("div", null, cards,
+        h("h3", null, "Доход по дням (30 дней)"), h("div", { class: "box" }, chart(s.days)),
+        h("h3", null, "По способам оплаты"), byProvider,
+        h("h3", null, "По тарифам"), byTier,
+        h("h3", null, "Статусы заказов"), statuses,
+        h("h3", null, "Требуют внимания"), attention,
+        h("h3", null, "Скоро истекают"), expiring,
+        h("p", { class: "mute" }, "Тестовые заказы (mock) и возвращённые платежи в доход не входят. Подробности по каждому заказу: вкладка «Заявки»."));
     });
   }
 
@@ -244,7 +329,7 @@
     });
   }
 
-  var views = [viewOverview, viewKeys, viewApplications, viewInstalls, viewTiers, viewLog];
+  var views = [viewOverview, viewSales, viewKeys, viewApplications, viewInstalls, viewTiers, viewLog];
   function load() {
     root.textContent = "Загрузка…";
     views[current]().then(function (el) { root.textContent = ""; root.appendChild(el); }).catch(function (e) { root.textContent = "Ошибка: " + e.message; });
