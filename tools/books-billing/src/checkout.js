@@ -115,7 +115,7 @@ export async function handleCheckout(request, env, deps = {}) {
     if (typeof sessionRef === "string" && sessionRef) await run(db, "UPDATE web_orders SET session_ref = ?1 WHERE id = ?2", sessionRef, order.id);
   } catch (e) {
     // Причина (код HTTP и начало ответа провайдера, без ключей) остаётся в пометке заказа: владелец видит в панели, что не так с настройкой.
-    const note = ("provider_error: " + String(e?.message ?? "")).slice(0, 200);
+    const note = ("provider_error: " + String(e?.message ?? "")).slice(0, 600);
     await run(db, "UPDATE web_orders SET status = 'failed', note = ?1 WHERE id = ?2 AND status = 'pending'", note, order.id);
     throw new ApiError(502, "provider_error");
   }

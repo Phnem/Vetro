@@ -109,19 +109,30 @@ export function makePolar(fetchImpl = (...args) => globalThis.fetch(...args)) {
     async createCheckout(env, { order, customer, returnUrl }) {
       const product = productFor(env, order.tier);
       if (!product) throw new Error("polar_no_product");
-      const res = await fetchImpl(`${base(env)}/v1/checkouts/`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${env.POLAR_ACCESS_TOKEN}`, "content-type": "application/json" },
-        body: JSON.stringify({
-          products: [product],
-          success_url: returnUrl,
-          return_url: RETURN_BASE,
-          customer_email: customer.email,
-          allow_discount_codes: false,
-          metadata: { order_ref: order.checkout_ref, tier: order.tier },
-        }),
-      });
-      if (!res.ok) throw new Error(`polar_http_${res.status}: ${(await res.text().catch(() => "")).slice(0, 160)}`);
+      const create = (email) =>
+        fetchImpl(`${base(env)}/v1/checkouts/`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${env.POLAR_ACCESS_TOKEN}`, "content-type": "application/json" },
+          body: JSON.stringify({
+            products: [product],
+            success_url: returnUrl,
+            return_url: RETURN_BASE,
+            ...(email ? { customer_email: email } : {}),
+            allow_discount_codes: false,
+            metadata: { order_ref: order.checkout_ref, tier: order.tier },
+          }),
+        });
+      let res = await create(customer.email);
+      let failure = null;
+      if (!res.ok) {
+        failure = `polar_http_${res.status}: ${(await res.text().catch(() => "")).slice(0, 500)}`;
+        // Polar проверяет, что домен e-mail принимает почту. Если отклонён только адрес, оформляем без него: Polar спросит адрес на странице оплаты.
+        if (res.status === 422 && /customer_email/.test(failure)) {
+          res = await create(null);
+          failure = res.ok ? null : `polar_http_${res.status}: ${(await res.text().catch(() => "")).slice(0, 500)}`;
+        }
+      }
+      if (failure) throw new Error(failure);
       const data = await res.json();
       if (typeof data?.url !== "string") throw new Error("polar_no_url");
       return { url: data.url };

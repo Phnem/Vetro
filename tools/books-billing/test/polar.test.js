@@ -327,6 +327,31 @@ test("the reason of a provider failure (HTTP code and the start of the reply) is
   });
   const note = env.sqlite.prepare("SELECT note FROM web_orders").get().note;
   assert.match(note, /^provider_error: polar_http_422: .*Product not found/);
-  assert.ok(note.length <= 200);
+  assert.ok(note.length <= 600);
   assert.ok(!note.includes("polar_oat_test"), "the access token is not in the note");
+});
+
+test("if Polar rejects only the buyer's e-mail address, the session is created without it", async () => {
+  const env = polarEnv();
+  let n = 0;
+  await withFetch((_u, init) => {
+    n += 1;
+    const body = JSON.parse(init.body);
+    return body.customer_email ? json({ detail: [{ loc: ["body", "x", "customer_email"], msg: "domain does not accept email" }] }, 422) : json({ url: "https://polar.sh/checkout/ok" });
+  }, async (calls) => {
+    const res = await checkout(env, { email: "someone@odd-domain.example" });
+    assert.equal(res.status, 200);
+    assert.equal(res.data.url, "https://polar.sh/checkout/ok");
+    assert.equal(calls.length, 2);
+    assert.ok(!("customer_email" in calls[1].body));
+    assert.deepEqual(calls[1].body.products, calls[0].body.products, "same product and metadata on the retry");
+    assert.equal(calls[1].body.metadata.order_ref, calls[0].body.metadata.order_ref);
+  });
+  assert.equal(n, 2);
+  // другая 422 не повторяется
+  const env2 = polarEnv();
+  await withFetch(() => json({ detail: "Product not found" }, 422), async (calls) => {
+    assert.equal((await checkout(env2)).status, 502);
+    assert.equal(calls.length, 1);
+  });
 });
