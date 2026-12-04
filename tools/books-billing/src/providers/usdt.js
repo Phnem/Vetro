@@ -87,7 +87,7 @@ export function makeUsdt(fetchImpl = (...args) => globalThis.fetch(...args)) {
           is_fee_paid_by_user: true,
         }),
       });
-      if (!res.ok) throw new Error("nowpayments_http_" + res.status);
+      if (!res.ok) throw new Error(`nowpayments_http_${res.status}: ${(await res.text().catch(() => "")).slice(0, 160)}`);
       const data = await res.json();
       if (typeof data?.invoice_url !== "string") throw new Error("nowpayments_no_url");
       return { url: data.invoice_url, sessionRef: data.id != null ? String(data.id) : undefined };

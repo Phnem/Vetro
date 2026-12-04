@@ -121,7 +121,7 @@ export function makePolar(fetchImpl = (...args) => globalThis.fetch(...args)) {
           metadata: { order_ref: order.checkout_ref, tier: order.tier },
         }),
       });
-      if (!res.ok) throw new Error("polar_http_" + res.status);
+      if (!res.ok) throw new Error(`polar_http_${res.status}: ${(await res.text().catch(() => "")).slice(0, 160)}`);
       const data = await res.json();
       if (typeof data?.url !== "string") throw new Error("polar_no_url");
       return { url: data.url };

@@ -129,7 +129,7 @@ test("a lava.top error or a reply without paymentUrl is 502 and the order is clo
     });
     const row = env.sqlite.prepare("SELECT status, note FROM web_orders").get();
     assert.equal(row.status, "failed");
-    assert.equal(row.note, "provider_error");
+    assert.match(row.note, /^provider_error: /);
   }
 });
 

@@ -98,7 +98,7 @@ export function makeLava(fetchImpl = (...args) => globalThis.fetch(...args)) {
           cancel_return_url: returnUrl,
         }),
       });
-      if (!res.ok) throw new Error("lava_http_" + res.status);
+      if (!res.ok) throw new Error(`lava_http_${res.status}: ${(await res.text().catch(() => "")).slice(0, 160)}`);
       const data = await res.json();
       if (typeof data?.paymentUrl !== "string" || typeof data?.id !== "string") throw new Error("lava_no_url");
       return { url: data.paymentUrl, sessionRef: data.id };

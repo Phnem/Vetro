@@ -122,7 +122,7 @@ test("a Polar failure or a reply without an https url is 502 and the order is cl
     });
     const row = env.sqlite.prepare("SELECT status, note FROM web_orders").get();
     assert.equal(row.status, "failed");
-    assert.equal(row.note, "provider_error");
+    assert.match(row.note, /^provider_error: /);
   }
 });
 
@@ -318,4 +318,15 @@ test("the tier of the first payment follows the product that was actually paid, 
     assert.equal(res.data.result, expected, productId);
     if (expected === "rejected") assert.equal(getOrderRow(env, order.checkout_ref).note, "mismatch_tier");
   }
+});
+
+test("the reason of a provider failure (HTTP code and the start of the reply) is kept in the order note, never the keys", async () => {
+  const env = polarEnv();
+  await withFetch(() => json({ detail: [{ msg: "Product not found" }] }, 422), async () => {
+    assert.equal((await checkout(env)).status, 502);
+  });
+  const note = env.sqlite.prepare("SELECT note FROM web_orders").get().note;
+  assert.match(note, /^provider_error: polar_http_422: .*Product not found/);
+  assert.ok(note.length <= 200);
+  assert.ok(!note.includes("polar_oat_test"), "the access token is not in the note");
 });

@@ -44,10 +44,10 @@ enabled = false
 [triggers]
 crons = ["17 * * * *"]
 
-# test = переходник mock, страница «Оплатить (тест)», ключи на сутки с меткой TEST. Любое другое значение = боевой режим.
+# test = переходник mock, страница «Оплатить (тест)», ключи на сутки с меткой TEST. live (любое другое значение) = боевой режим: реальные Polar, lava.top, NOWPayments.
 # Боевой режим включать только по слову владельца и после чтения условий на сайте.
 [vars]
-BILLING_MODE = "test"
+BILLING_MODE = "live"
 # Письма через Resend (домен vetrostudio.bid, регион eu-west-1). Секрет MAIL_API_KEY (ключ только на отправку, привязан к домену) лежит в secret.
 MAIL_TRANSPORT = "resend"
 MAIL_FROM = "Vetro Studio <keys@vetrostudio.bid>"
