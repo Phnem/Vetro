@@ -1,13 +1,28 @@
 {
   "id": "agent",
-  "version": 3,
+  "version": 4,
   "model": "@cf/google/gemma-4-26b-a4b-it",
   "fallback": "@cf/zai-org/glm-4.7-flash",
   "params": {
     "temperature": 0.2,
     "top_p": 0.9,
     "maxCompletion": 2000,
+    "quickMaxCompletion": 700,
+    "thinkingMaxCompletion": 4000,
     "chat_template_kwargs": { "enable_thinking": false }
+  },
+  "modes": {
+    "quick": { "userChars": 600 },
+    "full": { "userChars": 50000, "thinkingWeight": 3 }
+  },
+  "attachments": {
+    "max": 4,
+    "images": 2,
+    "imageBase64Chars": 600000,
+    "imageMime": ["image/jpeg", "image/png", "image/webp"],
+    "fileChars": 20000,
+    "titleChars": 200,
+    "surfaceItems": 5
   },
   "limits": {
     "steps": 6,

@@ -11,7 +11,10 @@ CREATE TABLE IF NOT EXISTS agent_questions (
   kind       TEXT NOT NULL DEFAULT 'question',
   at         INTEGER NOT NULL,               -- мс
   qid        TEXT NOT NULL,
-  steps      INTEGER NOT NULL DEFAULT 0
+  steps      INTEGER NOT NULL DEFAULT 0,
+  -- Сколько мест месячной квоты занял вопрос: 1 обычный, thinkingWeight с включённым рассуждением (skills/agent/tools.json, modes.full).
+  -- Схема в облаке ещё не применялась; если таблица уже есть без weight: ALTER TABLE agent_questions ADD COLUMN weight INTEGER NOT NULL DEFAULT 1;
+  weight     INTEGER NOT NULL DEFAULT 1
 );
 CREATE UNIQUE INDEX IF NOT EXISTS agent_questions_by_qid ON agent_questions (install_id, qid);
 CREATE INDEX IF NOT EXISTS agent_questions_by_install ON agent_questions (install_id, month, kind);
