@@ -320,7 +320,7 @@ private fun AgentChatContent(
 }
 
 @Composable
-private fun AgentConfirmation(
+internal fun AgentConfirmation(
     card: AgentCard,
     strings: AgentStrings,
     text: Color,

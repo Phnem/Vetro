@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -66,6 +68,7 @@ internal fun AgentComposer(
     thinking: Boolean? = null,
     onThinking: (Boolean) -> Unit = {},
     maxLines: Int = 4,
+    focusRequester: FocusRequester? = null,
 ) {
     val text = if (dark) Color(0xFFF3F3F3) else Color(0xFF191919)
     val secondary = if (dark) Color(0xFFB9B9B9) else Color(0xFF555555)
@@ -120,7 +123,7 @@ internal fun AgentComposer(
                 TextField(
                     value = draft,
                     onValueChange = { onDraft(it.take(maxChars)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
                     placeholder = { Text(strings.prompt) },
                     maxLines = maxLines,
                     shape = RoundedCornerShape(20.dp),

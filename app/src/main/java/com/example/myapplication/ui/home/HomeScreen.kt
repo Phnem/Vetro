@@ -122,6 +122,9 @@ import com.example.myapplication.domain.seasons.ongoingSeason
 import com.example.myapplication.domain.seasons.regularSeasons
 import com.example.myapplication.network.ApiSearchResult
 import com.example.myapplication.network.AppLanguage
+import com.example.myapplication.agent.AgentQuickBubble
+import com.example.myapplication.agent.rememberAgentQuick
+import com.example.myapplication.agent.rememberAgentQuickQuota
 import com.example.myapplication.sync.ExternalListSyncCoordinator
 import com.example.myapplication.sync.supabase.CollectionImageRestoreCoordinator
 import com.example.myapplication.sync.supabase.SupabaseSyncCoordinator
@@ -336,6 +339,8 @@ fun HomeScreen(
     val recsStrings = getRecommendationsStrings(currentLanguage)
     // Saveable: запрос переживает пересоздание экрана, и открытая строка поиска должна тоже.
     var isSearchVisible by rememberSaveable { mutableStateOf(false) }
+    // Быстрый режим ИИ: заменяет строку поиска полем вопроса. Не saveable: после восстановления поле поиска снова на месте.
+    var quickOpen by remember { mutableStateOf(false) }
     var showNotificationsOverlay by remember { mutableStateOf(false) }
     var notificationsBlockingChildDialog by remember { mutableStateOf(false) }
     val notifVisibleState = remember { MutableTransitionState(false) }
@@ -500,6 +505,17 @@ fun HomeScreen(
         focusManager.clearFocus()
         kbd?.hide()
     }
+
+    val agentQuota = if (hostedInWorkspace) rememberAgentQuickQuota() else null
+    val agentQuick = rememberAgentQuick(currentLanguage == AppLanguage.RU, agentQuota)
+    LaunchedEffect(isSearchVisible, agentQuota == null) { if (!isSearchVisible || agentQuota == null) quickOpen = false }
+    // Зарегистрирован после обработчика поиска, поэтому «назад» сначала закрывает быстрый вопрос, потом сам поиск.
+    BackHandler(enabled = quickOpen) { quickOpen = false }
+    val quickHide by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (quickOpen) 1f else 0f,
+        animationSpec = MotionTokens.standard(),
+        label = "agentQuickHidesTopDock",
+    )
 
     val listState = rememberLazyListState()
     // Флаг скролла читается подпиской, а не в композиции: иначе начало и конец каждого жеста
@@ -1182,6 +1198,9 @@ fun HomeScreen(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp).windowInsetsPadding(WindowInsets.ime).padding(bottom = 16.dp).zIndex(10f)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    if (quickOpen && agentQuota != null) {
+                        agentQuick.Panel(backdrop = backdrop, onClose = { quickOpen = false })
+                    } else {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1235,7 +1254,8 @@ fun HomeScreen(
                             }
                         }
                     }
-                    SimpGlassCard(backdrop = backdrop, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    SimpGlassCard(backdrop = backdrop, shape = RoundedCornerShape(28.dp), modifier = Modifier.weight(1f).height(56.dp)) {
                         SpringyBasicTextField(
                             value = uiState.searchQuery,
                             onValueChange = {
@@ -1265,11 +1285,30 @@ fun HomeScreen(
                             })
                         )
                     }
+                    if (hostedInWorkspace && agentQuota != null) {
+                        Spacer(Modifier.width(10.dp))
+                        AgentQuickBubble(
+                            backdrop = backdrop,
+                            contentDescription = agentQuick.strings.quickOpen,
+                            onClick = {
+                                performHaptic(view, Haptic.Light)
+                                viewModel.updateSearchQuery("")
+                                quickOpen = true
+                            },
+                        )
+                    }
+                    }
+                    }
                 }
                 LaunchedEffect(Unit) {
                     searchFocusRequester.requestFocus()
                     kbd?.show()
                 }
+            }
+
+            // Меню вложений быстрого вопроса: поверх панели, на весь экран, чтобы было куда вырасти.
+            if (hostedInWorkspace && agentQuota != null) {
+                Box(Modifier.fillMaxSize().zIndex(11f)) { agentQuick.Overlay(backdrop) }
             }
 
             // Скрим только для пустого поиска: у остальных оверлеев из shouldBlur есть свой.
@@ -1391,7 +1430,8 @@ fun HomeScreen(
             }
 
             // Поверх scrim/blur оверлеев: TopBar-кнопки и Glass dock остаются чёткими
-            Box(modifier = Modifier.fillMaxSize().zIndex(30f)) {
+            // Быстрый вопрос уводит верхний док за край: смещением, а не снятием узла, иначе стекло под ним потеряет запись фона.
+            Box(modifier = Modifier.fillMaxSize().zIndex(30f).offset { IntOffset(0, -(quickHide * 260.dp.toPx()).roundToInt()) }) {
                 RecomposeIsolation {
                 if (!isHeaderFloating) {
                     Box(
