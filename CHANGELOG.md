@@ -1,5 +1,22 @@
 # Vetro changelog
 
+## v3.7.8-Alpha — December 6, 2026
+
+App version: `v3.7.8-Alpha`. Android version code: `378`.
+
+### Changed
+
+- The full AI chat is a window of its own, like a title's details page: it slides in from the right, goes back with the same swipe, and no longer sits on top of the home screen as a pop-up. It has its own header with a back button, conversation history and a new-chat button.
+- The quick question from the search bar opens full screen too, instead of a small panel. Neither chat is glass any more: solid backgrounds in the style of the details page, which is also lighter on slower phones. Only the round button next to the search field keeps its glass.
+- Every time you open the quick chat it starts clean. The previous question is already saved in the history of the full chat, and the "Full chat" button in the header continues the current conversation there.
+- Choosing a title to attach is now a proper sheet: a search field in the style of the app, filter chips by type, and rows with the cover, the title and "type · year · status".
+
+### Fixed
+
+- The "+" attach menu was drawn on a baked background and did not look like glass or like the rest of the app; it is now a plain solid menu.
+- An attached title showed up in the sent message as bare text in square brackets. It now appears as a chip with an icon, also in conversations restored from the history.
+- Once a title was attached, the text you typed no longer fitted into the input field. The text now takes the whole width of the field, with the chips above it and the buttons below.
+
 ## v3.7.7-Alpha — December 5, 2026
 
 App version: `v3.7.7-Alpha`. Android version code: `377`.
