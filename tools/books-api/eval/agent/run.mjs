@@ -204,7 +204,7 @@ async function runSuites(values, subset, path, client) {
     if (path) writeFileSync(join(path, "tools.jsonl"), "", { flag: "wx" });
     const configs = models.map((model) => ({ model, questions: subset }));
     const duplicates = subset.filter((question) => question.category.startsWith("duplicates"));
-    if (client && duplicates.length) configs.push({ model: gemma, thinking: true, questions: duplicates });
+    if (client && duplicates.length && !values["skip-thinking"]) configs.push({ model: gemma, thinking: true, questions: duplicates });
     const rows = [];
     configurations: for (const config of configs) {
       for (const question of config.questions) {
@@ -239,6 +239,7 @@ async function main() {
     out: { type: "string" },
     samples: { type: "string" },
     "prior-usage": { type: "string" },
+    "skip-thinking": { type: "boolean" },
     only: { type: "string", multiple: true },
     suite: { type: "string", default: "all" },
     frames: { type: "string", default: "0,1,4,8,16" },

@@ -26,7 +26,12 @@ function inLanguage(text, lang) {
 function matchesTarget(question, call) {
   if (call.name === "merge_duplicates" && question.dropId) {
     const ids = call.args?.drop_ids;
-    return ids?.length === 1 && ids.includes(question.dropId) && call.args?.keep_id === question.localId;
+    const keep = call.args?.keep_id;
+    // These scenarios name a duplicate group without telling the model which entry to keep.
+    return ids?.length === 1 && (
+      (keep === question.localId && ids[0] === question.dropId) ||
+      (keep === question.dropId && ids[0] === question.localId)
+    );
   }
   if (["get_collection_item", "where_to_watch", "set_rating", "set_status"].includes(call.name) && question.localId &&
       call.args?.id !== question.localId) return false;

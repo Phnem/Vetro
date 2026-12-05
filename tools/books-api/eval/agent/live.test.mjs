@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createLiveClient, gemma, liveCredentials, priorMeasuredSpend } from "./live.mjs";
 import { measureVision } from "./vision.mjs";
+import { score } from "./score.mjs";
 
 const credentials = { account: "test-account", token: "cfut_test-token" };
 const request = { messages: [{ role: "user", content: "OK" }], max_completion_tokens: 16 };
@@ -139,4 +140,17 @@ test("vision searches between accepted and rejected batches and persists each pr
     [6, null], [7, "workers_ai_http_413"],
   ]);
   assert.equal(rows.find((row) => row.count === 6).tokensPerFrameOverBaseline, 250);
+});
+
+test("a merge of the requested pair passes in either orientation when the question has no keeper", () => {
+  const question = { lang: "en", category: "duplicates", localId: "original", dropId: "copy",
+    expected: [["find_duplicates", "merge_duplicates"]] };
+  const grade = (keep, drop) => score(question, { turns: [
+    { text: "", calls: [{ name: "find_duplicates" }] },
+    { text: "", calls: [{ name: "merge_duplicates", args: { keep_id: keep, drop_ids: [drop] } }] },
+    { text: "Done", calls: [] },
+  ] }).chain;
+  assert.equal(grade("original", "copy"), true);
+  assert.equal(grade("copy", "original"), true);
+  assert.equal(grade("copy", "unrelated"), false);
 });
