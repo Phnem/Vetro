@@ -54,7 +54,6 @@ import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.ui.shared.theme.sheetPanelShape
 import com.kyant.backdrop.Backdrop
 import com.phnem.vetro.R
-import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -62,7 +61,7 @@ import org.koin.compose.koinInject
 private val orange = Color(0xFFE85002)
 private val green = Color(0xFF34C759)
 
-private fun newChatId() = "chat_" + UUID.randomUUID().toString().replace("-", "").take(16)
+private fun newChatId() = AgentChatHistory.newId()
 
 @Composable
 internal fun AgentSheet(
@@ -72,6 +71,8 @@ internal fun AgentSheet(
     backdrop: Backdrop,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Разговор из истории, который надо открыть сразу (быстрый вопрос переходит сюда кнопкой «Открыть полный чат»). */
+    resumeId: String? = null,
 ) {
     val motion = remember { MutableTransitionState(false) }
     motion.targetState = visible
@@ -104,10 +105,25 @@ internal fun AgentSheet(
     )
     LaunchedEffect(visible) { if (!visible) job?.cancel() }
     LaunchedEffect(showHistory) { if (showHistory) conversations = store.list() }
+    LaunchedEffect(visible, resumeId) {
+        if (visible && resumeId != null) store.load(resumeId)?.let {
+            loop.restore(it)
+            chatId = it.id
+        }
+    }
     DisposableEffect(loop) { onDispose { job?.cancel() } }
     BackHandler(enabled = visible) { if (showHistory) showHistory = false else dismiss() }
     val swipe = rememberIosSheetSwipe(onDismiss = dismiss)
     val dark = isAppInDarkTheme()
+    val submit: (String, List<AgentAttachment>, Boolean) -> Unit = { query, sent, deep ->
+        if (visible && !state.running && job?.isActive != true && (query.isNotBlank() || sent.isNotEmpty())) {
+            notice = null
+            job = scope.launch {
+                loop.send(query, if (ru) "ru" else "en", AgentMode.FULL, deep, sent)
+                loop.snapshot(chatId, AgentMode.FULL, System.currentTimeMillis())?.let { runCatching { store.save(it) } }
+            }
+        }
+    }
     MotionBottomSheet(
         visibleState = motion,
         onDismiss = dismiss,
@@ -133,18 +149,15 @@ internal fun AgentSheet(
                 onRemoveAttachment = { index -> attachments = attachments.filterIndexed { i, _ -> i != index } },
                 onAttach = attach::open,
                 onSend = { query ->
-                    if (visible && !state.running && job?.isActive != true && (query.isNotBlank() || attachments.isNotEmpty())) {
+                    if (!state.running && (query.isNotBlank() || attachments.isNotEmpty())) {
                         val sent = attachments
-                        val deep = thinking
                         draft = ""
                         attachments = emptyList()
-                        notice = null
-                        job = scope.launch {
-                            loop.send(query, if (ru) "ru" else "en", AgentMode.FULL, deep, sent)
-                            loop.snapshot(chatId, AgentMode.FULL, System.currentTimeMillis())?.let { runCatching { store.save(it) } }
-                        }
+                        submit(query, sent, thinking)
                     }
                 },
+                // Кнопка на карточке: текст уходит следующим вопросом, вложения из поля ввода остаются при нём.
+                onAction = { action -> action.context["text"]?.takeIf { action.name == SurfaceAction.ASK }?.let { submit(it, emptyList(), false) } },
                 onDecision = loop::decide,
                 onDismiss = dismiss,
                 onHistory = { if (!state.running) showHistory = !showHistory },
@@ -198,6 +211,7 @@ private fun AgentChatContent(
     onRemoveAttachment: (Int) -> Unit,
     onAttach: (Rect) -> Unit,
     onSend: (String) -> Unit,
+    onAction: (SurfaceAction) -> Unit,
     onDecision: (String, Boolean) -> Unit,
     onDismiss: () -> Unit,
     onHistory: () -> Unit,
@@ -286,7 +300,9 @@ private fun AgentChatContent(
                     }
                     for (card in turn.cards) AgentConfirmation(card, strings, text, secondary, bubble, onDecision)
                     turn.answer?.let { Text(it, color = text) }
-                    turn.surface?.let(AgentSurface::parse)?.let { AgentSurfaceView(it, dark) }
+                    turn.surface?.let(AgentSurface::parse)?.let {
+                        AgentSurfaceView(it, dark, enabled = !state.running && turn === state.turns.lastOrNull(), onAction = onAction)
+                    }
                     turn.problem?.let { Text(strings.problem(it), color = secondary) }
                 }
             }

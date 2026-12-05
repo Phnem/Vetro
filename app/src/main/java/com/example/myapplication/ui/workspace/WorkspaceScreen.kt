@@ -136,6 +136,7 @@ fun WorkspaceScreen(
         agentEnabled && it.enabled && it.entitled && (it.skill ?: 0) >= 2
     }
     var showAgent by remember { mutableStateOf(false) }
+    var agentResume by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(agentEnabled, menuOpen) {
         if (agentEnabled && (menuOpen || agentStatus == null)) agentPreferences.refresh()
     }
@@ -262,7 +263,10 @@ fun WorkspaceScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize().drawBehind { backdropRedraw.intValue }.layerBackdrop(backdrop)) {
-        CompositionLocalProvider(LocalBackdropPinned provides pinnedDuringSwipe) {
+        CompositionLocalProvider(
+            LocalBackdropPinned provides pinnedDuringSwipe,
+            com.example.myapplication.agent.LocalAgentOpener provides if (availableAgent != null) { id: String? -> agentResume = id; showAgent = true } else null,
+        ) {
         HorizontalPager(
             flingBehavior = IosScroll.pagerFlingBehavior(pagerState),
             // Резинка на краях у «наезда» страниц читается как дёрганье (см. IosScroll.pagerFlingBehavior).
@@ -385,7 +389,7 @@ fun WorkspaceScreen(
                         context.startActivity(Intent(Intent.ACTION_VIEW, DONATION_URL.toUri()))
                     }
                 },
-                onAgent = if (availableAgent != null) ({ showAgent = true }) else null,
+                onAgent = if (availableAgent != null) ({ agentResume = null; showAgent = true }) else null,
             ) },
         )
 
@@ -394,8 +398,9 @@ fun WorkspaceScreen(
             quota = availableAgent?.quota,
             ru = language == AppLanguage.RU,
             backdrop = backdrop,
-            onDismiss = { showAgent = false },
+            onDismiss = { showAgent = false; agentResume = null },
             modifier = Modifier.zIndex(9f),
+            resumeId = agentResume,
         )
 
         // Секретная папка накрывает всё, включая док.

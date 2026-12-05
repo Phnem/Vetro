@@ -77,6 +77,8 @@ internal class AgentChatHistory(private val dir: File) {
 
     companion object {
         const val MAX_CONVERSATIONS = 50
+
+        fun newId(): String = "chat_" + java.util.UUID.randomUUID().toString().replace("-", "").take(16)
         private val VALID_ID = Regex("^[A-Za-z0-9_-]{6,64}$")
 
         fun titleOf(question: String, note: String): String =

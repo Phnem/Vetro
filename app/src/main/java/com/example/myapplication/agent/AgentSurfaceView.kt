@@ -1,7 +1,9 @@
 package com.example.myapplication.agent
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -33,17 +36,29 @@ internal fun AgentSurfaceView(
     node: SurfaceNode,
     dark: Boolean,
     modifier: Modifier = Modifier,
+    /** Кнопки нажимаются только у последней поверхности и пока агент не занят. */
+    enabled: Boolean = true,
+    onAction: (SurfaceAction) -> Unit = {},
 ) {
     val palette = SurfacePalette(
         text = if (dark) Color(0xFFF3F3F3) else Color(0xFF191919),
         secondary = if (dark) Color(0xFFB9B9B9) else Color(0xFF555555),
         card = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.07f),
         placeholder = if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f),
+        enabled = enabled,
+        onAction = onAction,
     )
     Node(node, palette, modifier)
 }
 
-private data class SurfacePalette(val text: Color, val secondary: Color, val card: Color, val placeholder: Color)
+private data class SurfacePalette(
+    val text: Color,
+    val secondary: Color,
+    val card: Color,
+    val placeholder: Color,
+    val enabled: Boolean,
+    val onAction: (SurfaceAction) -> Unit,
+)
 
 @Composable
 private fun Node(node: SurfaceNode, palette: SurfacePalette, modifier: Modifier = Modifier) {
@@ -78,6 +93,21 @@ private fun Node(node: SurfaceNode, palette: SurfacePalette, modifier: Modifier 
                 .background(palette.placeholder),
             contentScale = ContentScale.Crop,
         )
+        is SurfaceNode.Button -> Box(
+            modifier
+                .clip(CircleShape)
+                .background(if (node.primary) Color(0xFFE85002).copy(alpha = if (palette.enabled) 1f else 0.35f) else palette.placeholder)
+                .clickable(enabled = palette.enabled) { palette.onAction(node.action) }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        ) {
+            Text(
+                node.label,
+                color = if (node.primary) Color.Black else palette.text.copy(alpha = if (palette.enabled) 1f else 0.5f),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
         SurfaceNode.Divider -> HorizontalDivider(modifier.padding(vertical = 4.dp), color = palette.placeholder)
     }
 }

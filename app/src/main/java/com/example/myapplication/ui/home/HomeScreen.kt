@@ -1199,7 +1199,12 @@ fun HomeScreen(
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (quickOpen && agentQuota != null) {
-                        agentQuick.Panel(backdrop = backdrop, onClose = { quickOpen = false })
+                        val openAgent = com.example.myapplication.agent.LocalAgentOpener.current
+                        agentQuick.Panel(
+                            backdrop = backdrop,
+                            onClose = { quickOpen = false },
+                            onOpenFull = openAgent?.let { open -> { id: String? -> quickOpen = false; open(id) } },
+                        )
                     } else {
                     Row(
                         modifier = Modifier
