@@ -434,6 +434,17 @@ export async function runServerTool(name, args, deps) {
 
 // --- поверхность A2UI --------------------------------------------------------------------------------------------------
 
+// Кнопки карточки. Нажатие шлёт приложению событие ask: оно отправляет текст как следующий вопрос, и агент делает следующий шаг сам
+// (get_catalog_item, add_to_collection с карточкой подтверждения). Так цепочка действий идёт через обычный разговор, без новых маршрутов.
+const ACTION_LABEL = {
+  ru: { details: "Подробнее", add: "В коллекцию" },
+  en: { details: "Details", add: "Add" },
+};
+const ASK_TEXT = {
+  ru: { details: (t, id) => `Расскажи подробнее про «${t}» (${id})`, add: (t, id) => `Добавь «${t}» (${id}) в мою коллекцию` },
+  en: { details: (t, id) => `Tell me more about "${t}" (${id})`, add: (t, id) => `Add "${t}" (${id}) to my collection` },
+};
+
 const KIND_LABEL = {
   ru: { anime: "Аниме", movie: "Фильм", tv: "Сериал", book: "Книга" },
   en: { anime: "Anime", movie: "Film", tv: "Series", book: "Book" },
@@ -450,8 +461,10 @@ function surfaceItems(messages) {
     } catch {
       continue; // результат обрезан по resultChars
     }
+    const single = !Array.isArray(data?.items);
     for (const it of Array.isArray(data?.items) ? data.items : data?.id ? [data] : []) {
-      if (typeof it?.id === "string" && CATALOG_ID.test(it.id) && !items.has(it.id)) items.set(it.id, it);
+      // detailed: карточка целиком (get_catalog_item), кнопка «Подробнее» ей уже не нужна.
+      if (typeof it?.id === "string" && CATALOG_ID.test(it.id) && !items.has(it.id)) items.set(it.id, single ? { ...it, detailed: true } : it);
     }
   }
   return [...items.values()].slice(0, A.surfaceItems);
@@ -478,6 +491,20 @@ export function buildSurface(messages, { origin, lang, surfaceId }) {
       { id: `title${n}`, component: "Text", text: clip(title, 200), variant: "h5" },
       { id: `meta${n}`, component: "Text", text: meta, variant: "caption" },
     );
+    const lg = lang === "en" ? "en" : "ru";
+    const steps = it.detailed ? ["add"] : ["details", "add"];
+    const ask = clip(title, 120).replaceAll(/["«»]/g, "'");
+    components.find((c) => c.id === `card${n}`).child = `body${n}`;
+    components.push(
+      { id: `body${n}`, component: "Column", children: [`row${n}`, `acts${n}`] },
+      { id: `acts${n}`, component: "Row", children: steps.map((s) => `${s}${n}`), align: "center" },
+    );
+    for (const s of steps) {
+      components.push(
+        { id: `${s}${n}`, component: "Button", child: `${s}${n}t`, variant: s === "add" ? "primary" : "borderless", action: { event: { name: "ask", context: { text: ASK_TEXT[lg][s](ask, it.id) } } } },
+        { id: `${s}${n}t`, component: "Text", text: ACTION_LABEL[lg][s] },
+      );
+    }
   }
   return {
     id: surfaceId,
