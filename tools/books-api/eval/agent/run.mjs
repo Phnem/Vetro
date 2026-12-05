@@ -5,27 +5,39 @@ import manifest from "../../skills/agent/tools.json" with { type: "json" };
 import { checkValue, modelRequest, modelTurn, parseModelOutput, runServerTool, trimHistory } from "../../src/agent.js";
 import { fixtureFor } from "./fixtures.mjs";
 import { costOf, readJsonl, score, summarize } from "./score.mjs";
-import { createLiveClient, gemma, liveCredentials, liveModels } from "./live.mjs";
+import { createLiveClient, gemma, liveCredentials, liveModels, priorMeasuredSpend } from "./live.mjs";
 import { measureVision, validateFrameProbe } from "./vision.mjs";
 
 const now = Date.UTC(2026, 11, 4);
 const definitions = new Map(manifest.tools.map((tool) => [tool.name, tool]));
 const clientTools = manifest.tools.filter((tool) => tool.where === "phone").map((tool) => tool.name);
 
+function argumentJson(raw) {
+  if (typeof raw !== "string") return raw === null ? "null" : Array.isArray(raw) ? "array" : typeof raw;
+  try {
+    const decoded = JSON.parse(raw);
+    return decoded === null ? "null" : Array.isArray(decoded) ? "array" : typeof decoded;
+  } catch {
+    return "invalid_json";
+  }
+}
+
 function describeFormat(out) {
   const message = out?.choices?.[0]?.message;
   const calls = message?.tool_calls ?? out?.tool_calls ?? [];
-  const content = message?.content ?? out?.response;
+  const content = message && Object.hasOwn(message, "content") ? message.content : out?.response;
+  const args = (Array.isArray(calls) ? calls : []).map((call) => {
+    const fn = call?.function ?? call;
+    return fn && Object.hasOwn(fn, "arguments") ? fn.arguments : fn?.parameters;
+  });
   return {
     layout: Array.isArray(message?.tool_calls) ? "choices" : Array.isArray(out?.tool_calls) ? "top-level" :
       message ? "choices" : typeof out?.response === "string" ? "top-level" : "unexpected",
     content: Array.isArray(content) ? "parts" : typeof content === "string" && content.trim() ? "text" : "empty",
+    contentType: content === null ? "null" : Array.isArray(content) ? "array" : typeof content,
     toolCalls: Array.isArray(calls) ? calls.length : null,
-    arguments: Array.isArray(calls) ? [...new Set(calls.map((call) => {
-      const fn = call?.function ?? call;
-      const args = fn?.arguments ?? fn?.parameters;
-      return args === null ? "null" : Array.isArray(args) ? "array" : typeof args;
-    }))] : [],
+    arguments: [...new Set(args.map((value) => value === null ? "null" : Array.isArray(value) ? "array" : typeof value))],
+    argumentJson: [...new Set(args.map(argumentJson))],
     ids: Array.isArray(calls) ? calls.filter((call) => typeof call?.id === "string" && call.id).length : null,
   };
 }
@@ -226,6 +238,7 @@ async function main() {
     live: { type: "boolean" },
     out: { type: "string" },
     samples: { type: "string" },
+    "prior-usage": { type: "string" },
     only: { type: "string", multiple: true },
     suite: { type: "string", default: "all" },
     frames: { type: "string", default: "0,1,4,8,16" },
@@ -234,6 +247,7 @@ async function main() {
   if (!["all", "tools", "vision"].includes(values.suite)) throw new Error("Допустимые наборы: all, tools, vision.");
   if (values.live && !values.out) throw new Error("Для живого прогона укажите --out <папка>.");
   const credentials = values.live ? liveCredentials() : null;
+  const priorUsd = credentials && values["prior-usage"] ? priorMeasuredSpend(readJsonl(values["prior-usage"])) : 0;
   values.frames = values.frames.split(",").map((value) => value.trim() ? Number(value) : Number.NaN);
   values.size = Number(values.size);
   if (values.suite !== "tools") validateFrameProbe(values.frames, values.size);
@@ -257,6 +271,7 @@ async function main() {
   const usagePath = join(path, "usage.jsonl");
   writeFileSync(usagePath, "", { flag: "wx" });
   const client = createLiveClient(credentials, {
+    priorUsd,
     onUsage: (row) => appendFileSync(usagePath, JSON.stringify(row) + "\n"),
   });
   let verified = false;

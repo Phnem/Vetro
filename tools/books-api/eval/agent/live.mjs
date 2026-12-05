@@ -17,6 +17,22 @@ export function liveCredentials(env = process.env) {
   return { account, token };
 }
 
+export function priorMeasuredSpend(rows) {
+  let previous = null;
+  for (const row of rows) {
+    const { input, output, costUsd, spentUsd } = row;
+    const cost = costOf(row.model, { input, output });
+    if (!Number.isSafeInteger(input) || input < 0 || !Number.isSafeInteger(output) || output < 0 ||
+        cost === null || cost !== costUsd || !Number.isFinite(spentUsd) || spentUsd < costUsd ||
+        (previous !== null && Math.abs(previous + costUsd - spentUsd) > 1e-12)) {
+      throw new Error("В предыдущем прогоне есть обращение с расходом, который нельзя подтвердить по usage.");
+    }
+    previous = spentUsd;
+  }
+  if (previous === null) throw new Error("В предыдущем usage.jsonl нет измеренных обращений.");
+  return previous;
+}
+
 function errorCode(envelope) {
   const codes = Array.isArray(envelope?.errors) ? envelope.errors.map((entry) => entry?.code) : [];
   if (codes.some((code) => code === 5028 || code === "5028")) return 5028;
@@ -32,13 +48,13 @@ function waitMs(response, attempt) {
   return 1000 * 2 ** (attempt - 1);
 }
 
-export function createLiveClient({ account, token }, { onUsage, fetchImpl = globalThis.fetch, sleep = delay } = {}) {
-  let spentUsd = 0;
+export function createLiveClient({ account, token }, { onUsage, fetchImpl = globalThis.fetch, sleep = delay, priorUsd = 0 } = {}) {
+  let spentUsd = priorUsd;
   let measuredCalls = 0;
   let stopReason = null;
   const accountPath = `/accounts/${encodeURIComponent(account)}`;
   const redact = (value) => typeof value === "string" ? value.replaceAll(account, "[ACCOUNT]").replaceAll(token, "[TOKEN]") : value;
-  const snapshot = () => ({ spentUsd, measuredCalls, stopReason, hardLimitUsd: hardLimit, pauseAtUsd: pauseAt });
+  const snapshot = () => ({ spentUsd, priorUsd, measuredCalls, stopReason, hardLimitUsd: hardLimit, pauseAtUsd: pauseAt });
   const stop = (reason) => {
     stopReason ??= reason;
     throw new Error(stopReason);

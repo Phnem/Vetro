@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createLiveClient, gemma, liveCredentials } from "./live.mjs";
+import { createLiveClient, gemma, liveCredentials, priorMeasuredSpend } from "./live.mjs";
 import { measureVision } from "./vision.mjs";
 
 const credentials = { account: "test-account", token: "cfut_test-token" };
@@ -112,6 +112,19 @@ test("missing or unexpected usage stops instead of estimating or continuing", as
     await assert.rejects(client.run(gemma, request), expected);
     assert.equal(usage.length, 1);
   }
+});
+
+test("a follow-up run carries forward measured usage and rejects unknown costs", async () => {
+  const recorded = { model: gemma, input: 10, output: 1, costUsd: 0.0000013, spentUsd: 0.51 };
+  assert.equal(priorMeasuredSpend([recorded]), 0.51);
+  assert.throws(() => priorMeasuredSpend([recorded, { ...recorded, costUsd: null }]), /нельзя подтвердить/);
+  assert.throws(() => priorMeasuredSpend([recorded, { ...recorded, spentUsd: 0.52 }]), /нельзя подтвердить/);
+  const client = createLiveClient(credentials, {
+    priorUsd: priorMeasuredSpend([recorded]),
+    fetchImpl: async () => { throw new Error("Budget should prevent the request"); },
+  });
+  await assert.rejects(client.run(gemma, request), /budget_review_0.50_usd/);
+  assert.equal(client.snapshot().measuredCalls, 0);
 });
 
 test("vision searches between accepted and rejected batches and persists each probe", async () => {
