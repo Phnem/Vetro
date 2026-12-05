@@ -1,0 +1,442 @@
+package com.example.myapplication.agent
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.myapplication.ui.shared.mascot.MascotEmptyState
+import com.example.myapplication.ui.shared.mascot.MascotScene
+import com.example.myapplication.ui.shared.theme.BrandOrange
+import com.example.myapplication.ui.shared.theme.IosDesign
+import com.example.myapplication.ui.shared.theme.MotionTokens
+import com.example.myapplication.ui.shared.theme.StatusSuccess
+import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
+import com.phnem.vetro.R
+
+/**
+ * Палитра экрана ИИ-агента. Экран сплошной, без стекла (как Details): цвета берутся из [IosDesign], а не из прозрачных
+ * белых слоёв, поэтому читаются на любом фоне и не тянут за собой размытие.
+ */
+internal class AgentPalette(val dark: Boolean) {
+    val text: Color = if (dark) Color(0xFFF3F3F3) else Color(0xFF191919)
+    val secondary: Color = if (dark) Color(0xFFB9B9B9) else Color(0xFF555555)
+    val background: Color = IosDesign.groupedBackground(dark)
+    val surface: Color = IosDesign.rowBackground(dark)
+    val raised: Color = IosDesign.elevatedCard(dark)
+    val separator: Color = IosDesign.separator(dark)
+}
+
+@Composable
+internal fun rememberAgentPalette(): AgentPalette {
+    val dark = isAppInDarkTheme()
+    return remember(dark) { AgentPalette(dark) }
+}
+
+/** Сжатие под пальцем: тот же отклик, что у остальных нажимаемых плиток приложения. */
+@Composable
+internal fun Modifier.agentPressable(enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed && enabled) 0.94f else 1f, MotionTokens.press(), label = "agentPress")
+    return this
+        .scale(scale)
+        .clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = onClick)
+}
+
+/** Круглая кнопка шапки и композера: сплошная, не стеклянная. */
+@Composable
+internal fun AgentRoundButton(
+    icon: Int,
+    description: String,
+    palette: AgentPalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color = palette.text,
+    size: Dp = 42.dp,
+    iconSize: Dp = 20.dp,
+    container: Color = palette.surface,
+) {
+    Box(
+        modifier.size(size).clip(CircleShape).background(container).agentPressable(enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), description, Modifier.size(iconSize), if (enabled) tint else tint.copy(alpha = 0.4f))
+    }
+}
+
+/** Искра агента: пока он думает, медленно поворачивается и «дышит». */
+@Composable
+internal fun AgentSparkle(active: Boolean, modifier: Modifier = Modifier, size: Dp = 22.dp) {
+    if (active) {
+        val transition = rememberInfiniteTransition(label = "agentSparkle")
+        val turn by transition.animateFloat(
+            0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "agentSparkleTurn",
+        )
+        val pulse by transition.animateFloat(
+            0.88f, 1.12f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "agentSparklePulse",
+        )
+        Icon(painterResource(R.drawable.ph_sparkle_fill), null, modifier.size(size).rotate(turn).scale(pulse), BrandOrange)
+    } else {
+        Icon(painterResource(R.drawable.ph_sparkle_fill), null, modifier.size(size), BrandOrange)
+    }
+}
+
+/** Три точки ожидания: волна прозрачности со сдвигом. */
+@Composable
+internal fun AgentTypingDots(color: Color, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "agentDots")
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(3) { index ->
+            val level by transition.animateFloat(
+                0.25f, 1f,
+                infiniteRepeatable(
+                    keyframes {
+                        durationMillis = 1200
+                        0.25f at (index * 160)
+                        1f at (index * 160 + 280)
+                        0.25f at (index * 160 + 560)
+                    },
+                ),
+                label = "agentDot$index",
+            )
+            Box(Modifier.size(7.dp).alpha(level).background(color, CircleShape))
+        }
+    }
+}
+
+/**
+ * Каркас экрана агента: тёплая засветка сверху, как у настроек, шапка и содержимое. Поле ввода поднимается над клавиатурой
+ * (`imePadding`), системные панели учтены, так что экран годится и как маршрут, и как полноэкранный оверлей.
+ */
+@Composable
+internal fun AgentPageFrame(
+    palette: AgentPalette,
+    header: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box(modifier.fillMaxSize().background(palette.background).background(IosDesign.screenGradient(palette.dark))) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().navigationBarsPadding()) {
+            header()
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun AgentHeader(
+    palette: AgentPalette,
+    title: String,
+    subtitle: String?,
+    working: Boolean,
+    leading: @Composable () -> Unit,
+    trailing: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        leading()
+        Column(Modifier.weight(1f).padding(start = 2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AgentSparkle(working, size = 20.dp)
+                Text(
+                    title, color = palette.text, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (subtitle != null) Text(subtitle, color = palette.secondary, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        }
+        trailing()
+    }
+}
+
+/** Чип вложения: в поле ввода с крестиком, в отправленном сообщении без него. */
+@Composable
+internal fun AgentChip(
+    icon: Int,
+    label: String,
+    palette: AgentPalette,
+    modifier: Modifier = Modifier,
+    onRemove: (() -> Unit)? = null,
+    removeDescription: String = "",
+) {
+    Row(
+        modifier.clip(CircleShape).background(palette.raised).padding(start = 10.dp, end = if (onRemove != null) 2.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(16.dp), BrandOrange)
+        Text(
+            label.take(30), Modifier.padding(start = 6.dp, end = if (onRemove != null) 2.dp else 0.dp, top = 7.dp, bottom = 7.dp),
+            color = palette.text, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+        )
+        if (onRemove != null) {
+            Box(Modifier.size(30.dp).agentPressable(onClick = onRemove), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ph_x), removeDescription, Modifier.size(13.dp), palette.secondary)
+            }
+        }
+    }
+}
+
+internal fun AgentAttachment.iconRes(): Int = when (this) {
+    is AgentAttachment.Title -> R.drawable.ph_film_slate_fill
+    is AgentAttachment.Image -> R.drawable.ph_image
+    is AgentAttachment.File -> R.drawable.ph_folder_plus
+}
+
+/** Вложения отправленного хода: живые — по типу, восстановленные из истории — по тексту «[название]». */
+private data class SentChip(val icon: Int, val label: String)
+
+private fun sentChips(turn: AgentChatTurn, strings: AgentStrings): List<SentChip> {
+    if (turn.attachments.isNotEmpty()) return turn.attachments.map { SentChip(it.iconRes(), it.label(strings)) }
+    return turn.note.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
+        val name = line.removePrefix("[").removeSuffix("]")
+        val image = name == "image"
+        SentChip(if (image) R.drawable.ph_image else R.drawable.ph_film_slate_fill, if (image) strings.attachImage else name)
+    }
+}
+
+@Composable
+private fun UserBubble(turn: AgentChatTurn, strings: AgentStrings, palette: AgentPalette, modifier: Modifier) {
+    val chips = sentChips(turn, strings)
+    if (turn.question.isBlank() && chips.isEmpty()) return
+    Column(modifier.widthIn(max = 320.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (chip in chips) AgentChip(chip.icon, chip.label, palette)
+        if (turn.question.isNotBlank()) {
+            Box(
+                Modifier.clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp))
+                    .background(palette.surface).padding(horizontal = 14.dp, vertical = 10.dp),
+            ) { Text(turn.question, color = palette.text, style = MaterialTheme.typography.bodyLarge) }
+        }
+    }
+}
+
+@Composable
+internal fun AgentConfirmation(card: AgentCard, strings: AgentStrings, palette: AgentPalette, onDecision: (String, Boolean) -> Unit) {
+    val proposal = card.proposal
+    val outcome = card.outcome
+    if (outcome != null) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val confirmed = outcome == AgentActionOutcome.CONFIRMED
+            Icon(
+                painterResource(if (confirmed) R.drawable.ph_check else R.drawable.ph_x), null,
+                Modifier.size(16.dp), if (confirmed) StatusSuccess else palette.secondary,
+            )
+            Text("${proposal.title} · ${strings.outcome(outcome)}", color = palette.text, style = MaterialTheme.typography.bodySmall)
+        }
+        return
+    }
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(palette.surface)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(proposal.title, color = palette.text, fontWeight = FontWeight.SemiBold)
+            Text(strings.change(proposal.change), color = palette.secondary, style = MaterialTheme.typography.bodyMedium)
+            (proposal.change as? AgentChange.Merge)?.removedTitles?.forEach {
+                Text("• $it", color = palette.text, style = MaterialTheme.typography.bodyMedium)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onDecision(proposal.id, true) },
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandOrange, contentColor = Color.Black),
+                ) { Text(strings.confirm(proposal.change)) }
+                OutlinedButton(onClick = { onDecision(proposal.id, false) }) { Text(strings.reject, color = palette.text) }
+            }
+        }
+    }
+}
+
+/** Ход разговора: вопрос, карточки подтверждения, ответ, поверхность с карточками каталога. Новый ход въезжает пружиной. */
+@Composable
+private fun TurnView(
+    turn: AgentChatTurn,
+    last: Boolean,
+    state: AgentChatState,
+    strings: AgentStrings,
+    palette: AgentPalette,
+    onAction: (SurfaceAction) -> Unit,
+    onDecision: (String, Boolean) -> Unit,
+) {
+    // Анимируется только ход, который только что задан; восстановленный из истории появляется сразу.
+    val visible = remember { MutableTransitionState(turn.answer != null).apply { targetState = true } }
+    AnimatedVisibility(
+        visibleState = visible,
+        enter = fadeIn(tween(220)) + slideInVertically(MotionTokens.sheetPresent()) { it / 6 },
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            UserBubble(turn, strings, palette, Modifier.align(Alignment.End))
+            for (card in turn.cards) AgentConfirmation(card, strings, palette, onDecision)
+            turn.answer?.let { Text(it, color = palette.text, style = MaterialTheme.typography.bodyLarge) }
+            turn.surface?.let(AgentSurface::parse)?.let {
+                AgentSurfaceView(it, palette.dark, enabled = !state.running && last, onAction = onAction)
+            }
+            turn.problem?.let { Text(strings.problem(it), color = palette.secondary) }
+        }
+    }
+}
+
+/** Лента разговора. Пока разговор пуст, показывает маскота и примеры вопросов. */
+@Composable
+internal fun ColumnScope.AgentConversation(
+    palette: AgentPalette,
+    strings: AgentStrings,
+    state: AgentChatState,
+    onExample: (String) -> Unit,
+    onAction: (SurfaceAction) -> Unit,
+    onDecision: (String, Boolean) -> Unit,
+    hint: String? = null,
+) {
+    val list = rememberLazyListState()
+    LaunchedEffect(state.turns.lastOrNull(), state.searching, state.running) {
+        if (state.turns.isNotEmpty()) list.animateScrollToItem(state.turns.size)
+    }
+    LazyColumn(
+        Modifier.fillMaxWidth().weight(1f),
+        state = list,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (state.turns.isEmpty()) item {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                MascotEmptyState(
+                    scene = MascotScene.Question,
+                    title = strings.empty,
+                    modifier = Modifier.fillMaxWidth(),
+                    subtitle = hint.orEmpty(),
+                    illustrationSize = 132.dp,
+                    titleColor = palette.text,
+                    subtitleColor = palette.secondary,
+                    isDark = palette.dark,
+                )
+                Spacer(Modifier.height(6.dp))
+                for (example in strings.examples) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(palette.surface)
+                            .agentPressable(onClick = { onExample(example) }).padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ph_sparkle_fill), null, Modifier.size(16.dp), BrandOrange)
+                        Text(example, color = palette.text, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+        items(state.turns.size) { index ->
+            TurnView(state.turns[index], index == state.turns.lastIndex, state, strings, palette, onAction, onDecision)
+        }
+        item {
+            if (state.running && state.turns.lastOrNull()?.cards?.none { it.outcome == null } == true) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AgentTypingDots(BrandOrange)
+                    Text(
+                        if (state.searching) strings.searching else strings.thinking,
+                        color = palette.secondary, style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+    }
+}
+
+/** Лента, подпись об ошибке и поле ввода: общее тело быстрого и полного чата. */
+@Composable
+internal fun ColumnScope.AgentConversationBody(
+    palette: AgentPalette,
+    strings: AgentStrings,
+    mode: AgentMode,
+    state: AgentChatState,
+    draft: String,
+    attachments: List<AgentAttachment>,
+    notice: String?,
+    attach: AgentAttachController,
+    onDraft: (String) -> Unit,
+    onRemoveAttachment: (Int) -> Unit,
+    onSend: () -> Unit,
+    onExample: (String) -> Unit,
+    onAction: (SurfaceAction) -> Unit,
+    onDecision: (String, Boolean) -> Unit,
+    thinking: Boolean? = null,
+    onThinking: (Boolean) -> Unit = {},
+    focusRequester: FocusRequester? = null,
+    hint: String? = null,
+) {
+    AgentConversation(palette, strings, state, onExample, onAction, onDecision, hint)
+    notice?.let {
+        Text(it, Modifier.padding(horizontal = 22.dp, vertical = 4.dp), color = BrandOrange, style = MaterialTheme.typography.labelMedium)
+    }
+    AgentComposer(
+        palette = palette,
+        draft = draft,
+        maxChars = mode.maxChars,
+        attachments = attachments,
+        running = state.running,
+        strings = strings,
+        attach = attach,
+        onDraft = onDraft,
+        onRemoveAttachment = onRemoveAttachment,
+        onSend = onSend,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        thinking = thinking,
+        onThinking = onThinking,
+        focusRequester = focusRequester,
+    )
+}

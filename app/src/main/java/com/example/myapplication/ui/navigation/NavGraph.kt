@@ -497,6 +497,45 @@ fun AppNavGraph(
                 )
             }
 
+            // Полный чат с ИИ-агентом: тот же push, что у деталей (сдвиг справа, «назад» — вправо), без стекла.
+            composable<AgentDetailsRoute>(
+                enterTransition = {
+                    slideInHorizontally(initialOffsetX = { it }, animationSpec = MotionTokens.sheetOffset)
+                },
+                popExitTransition = {
+                    if (exteraBack()) {
+                        ExitTransition.None
+                    } else if (SwipeBackGesture.active) {
+                        slideOutHorizontally(
+                            targetOffsetX = { it },
+                            animationSpec = MotionTokens.gestureLinear(SWIPE_BACK_LINEAR_MS),
+                        )
+                    } else {
+                        slideOutHorizontally(targetOffsetX = { it }, animationSpec = MotionTokens.tweenStandard())
+                    }
+                },
+            ) { backStackEntry ->
+                val route = backStackEntry.toRoute<AgentDetailsRoute>()
+                val agentLanguage by homeViewModel.uiLanguage.collectAsStateWithLifecycle()
+                val extera = LocalExteraBackEnabled.current
+                val windowCorner = if (extera) null else transition.animateDp(label = "agentWindowCorner") { state ->
+                    if (state == EnterExitState.Visible) 0.dp else 42.dp
+                }
+                com.example.myapplication.agent.AgentScreen(
+                    onBack = { navController.popFrom(backStackEntry) },
+                    resumeId = route.resumeId,
+                    ru = agentLanguage == com.example.myapplication.network.AppLanguage.RU,
+                    modifier = if (extera) {
+                        Modifier.exteraClosingPage(transition, backStackEntry, navController)
+                    } else {
+                        Modifier.graphicsLayer {
+                            shape = RoundedCornerShape(windowCorner!!.value)
+                            clip = true
+                        }
+                    },
+                )
+            }
+
             composable<AddEditRoute>(
                 enterTransition = { if (workspaceModal(targetState)) workspaceModalEnter() else null },
                 popExitTransition = { if (workspaceModal(initialState)) workspaceModalExit() else null },

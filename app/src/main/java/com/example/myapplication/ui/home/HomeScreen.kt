@@ -1198,14 +1198,6 @@ fun HomeScreen(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp).windowInsetsPadding(WindowInsets.ime).padding(bottom = 16.dp).zIndex(10f)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    if (quickOpen && agentQuota != null) {
-                        val openAgent = com.example.myapplication.agent.LocalAgentOpener.current
-                        agentQuick.Panel(
-                            backdrop = backdrop,
-                            onClose = { quickOpen = false },
-                            onOpenFull = openAgent?.let { open -> { id: String? -> quickOpen = false; open(id) } },
-                        )
-                    } else {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1298,10 +1290,11 @@ fun HomeScreen(
                             onClick = {
                                 performHaptic(view, Haptic.Light)
                                 viewModel.updateSearchQuery("")
+                                // Каждое открытие — чистый лист: прежний разговор уже лежит в истории полного чата.
+                                agentQuick.reset()
                                 quickOpen = true
                             },
                         )
-                    }
                     }
                     }
                 }
@@ -1311,9 +1304,29 @@ fun HomeScreen(
                 }
             }
 
-            // Меню вложений быстрого вопроса: поверх панели, на весь экран, чтобы было куда вырасти.
+            // Быстрый вопрос к ИИ: отдельное окно на весь экран (без стекла), въезжает снизу над поиском.
+            // Закрыли поиск — закрылось и оно.
+            LaunchedEffect(isSearchVisible) { if (!isSearchVisible) quickOpen = false }
             if (hostedInWorkspace && agentQuota != null) {
-                Box(Modifier.fillMaxSize().zIndex(11f)) { agentQuick.Overlay(backdrop) }
+                val openAgent = com.example.myapplication.agent.LocalAgentOpener.current
+                AnimatedVisibility(
+                    visible = quickOpen && isSearchVisible,
+                    enter = slideInVertically(MotionTokens.sheetPresent()) { it } + fadeIn(),
+                    exit = slideOutVertically(MotionTokens.sheetDismissForced()) { it } + fadeOut(),
+                    modifier = Modifier.fillMaxSize().zIndex(12f),
+                ) {
+                    agentQuick.Screen(
+                        onClose = { quickOpen = false },
+                        onOpenFull = openAgent?.let { open ->
+                            { id: String? ->
+                                quickOpen = false
+                                isSearchVisible = false
+                                viewModel.updateSearchQuery("")
+                                open(id)
+                            }
+                        },
+                    )
+                }
             }
 
             // Скрим только для пустого поиска: у остальных оверлеев из shouldBlur есть свой.

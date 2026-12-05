@@ -38,6 +38,10 @@ fun NavController.navigateToSearchDetails(key: String) {
     navigate(SearchDetailsRoute(key = key))
 }
 
+fun NavController.navigateToAgent(resumeId: String? = null) {
+    navigate(AgentDetailsRoute(resumeId = resumeId))
+}
+
 fun NavController.navigateToDetails(animeId: String, openEpisodes: Boolean = false) {
     navigate(DetailsRoute(animeId = animeId, openEpisodes = openEpisodes))
 }

@@ -31,6 +31,14 @@ data class BookDetailsRoute(val source: String, val key: String, val title: Stri
 @Serializable
 data class SearchDetailsRoute(val key: String)
 
+/**
+ * Полный чат с ИИ-агентом: отдельное окно, как детали. [resumeId] — сохранённый разговор, который надо продолжить
+ * (быстрый вопрос с главной переходит сюда с ним). «DetailsRoute» в имени — не случайность: [isDetailsDestination] даёт
+ * главной то же «вдавливание» и ту же анимацию «назад», что у деталей аниме.
+ */
+@Serializable
+data class AgentDetailsRoute(val resumeId: String? = null)
+
 @Serializable
 data class AddEditRoute(val animeId: String? = null)
 

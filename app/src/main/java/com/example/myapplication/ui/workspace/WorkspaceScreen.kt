@@ -3,7 +3,6 @@ package com.example.myapplication.ui.workspace
 import com.example.myapplication.ui.shared.PlacedCoordinates
 import com.example.myapplication.agent.AgentPreferences
 import com.example.myapplication.agent.AgentResult
-import com.example.myapplication.agent.AgentSheet
 import com.example.myapplication.network.AppLanguage
 import com.example.myapplication.ui.shared.theme.IosScroll
 import kotlinx.coroutines.flow.first
@@ -62,6 +61,7 @@ import com.example.myapplication.ui.home.StatsOverlay
 import com.example.myapplication.ui.settings.SettingsScreen
 import com.example.myapplication.ui.settings.SettingsViewModel
 import com.example.myapplication.ui.navigation.navigateToAddEdit
+import com.example.myapplication.ui.navigation.navigateToAgent
 import com.example.myapplication.ui.navigation.navigateToDetails
 import com.example.myapplication.ui.navigation.navigateToInspect
 import com.example.myapplication.ui.navigation.navigateToWelcome
@@ -135,13 +135,9 @@ fun WorkspaceScreen(
     val availableAgent = (agentStatus as? AgentResult.Success)?.value?.takeIf {
         agentEnabled && it.enabled && it.entitled && (it.skill ?: 0) >= 2
     }
-    var showAgent by remember { mutableStateOf(false) }
-    var agentResume by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(agentEnabled, menuOpen) {
         if (agentEnabled && (menuOpen || agentStatus == null)) agentPreferences.refresh()
     }
-    LaunchedEffect(availableAgent != null) { if (availableAgent == null) showAgent = false }
-    LaunchedEffect(showAgent) { if (showAgent) agentPreferences.refresh() }
     // Точка, из которой растёт меню: снимается по нажатию на гнездо, а не пишется на каждом
     // кадре, пока док едет (раньше это пересобирало всю рабочую область на кадр).
     var menuOrigin by remember { mutableStateOf<Rect?>(null) }
@@ -169,7 +165,7 @@ fun WorkspaceScreen(
         WorkspacePage.SETTINGS -> settingsDockVisible
         else -> true
     }
-    val dockHidden = homeOverlayVisible || settingsOverlayVisible || booksOverlayVisible || showSyncPanel || showAgent || !pageDockVisible
+    val dockHidden = homeOverlayVisible || settingsOverlayVisible || booksOverlayVisible || showSyncPanel || !pageDockVisible
     // Капсула мини-плеера аудиокниг стоит над доком, пока он на экране (высота капсулы дока + отступ).
     val miniClearanceOwner = remember { Any() }
     SideEffect { MiniPlayerClearance.set(miniClearanceOwner, if (dockHidden) 0.dp else CapsuleDockInset - 12.dp) }
@@ -236,7 +232,7 @@ fun WorkspaceScreen(
     // фона просим узел перезаписать её — тем же приёмом, что в списке главной (см. GlassBackdropRecovery).
     val backdropRedraw = remember { mutableIntStateOf(0) }
     GlassBackdropRecovery(
-        overlayActive = menuOpen || showSyncPanel || showStats || showCalendar || showAgent,
+        overlayActive = menuOpen || showSyncPanel || showStats || showCalendar,
         effectsSettled = true,
         onRedraw = { backdropRedraw.intValue++ },
     )
@@ -266,7 +262,7 @@ fun WorkspaceScreen(
         Box(modifier = Modifier.fillMaxSize().drawBehind { backdropRedraw.intValue }.layerBackdrop(backdrop)) {
         CompositionLocalProvider(
             LocalBackdropPinned provides pinnedDuringSwipe,
-            com.example.myapplication.agent.LocalAgentOpener provides if (availableAgent != null) { id: String? -> agentResume = id; showAgent = true } else null,
+            com.example.myapplication.agent.LocalAgentOpener provides if (availableAgent != null) { id: String? -> navController.navigateToAgent(id) } else null,
         ) {
         HorizontalPager(
             flingBehavior = IosScroll.pagerFlingBehavior(pagerState),
@@ -390,19 +386,10 @@ fun WorkspaceScreen(
                         context.startActivity(Intent(Intent.ACTION_VIEW, DONATION_URL.toUri()))
                     }
                 },
-                onAgent = if (availableAgent != null) ({ agentResume = null; showAgent = true }) else null,
+                onAgent = if (availableAgent != null) ({ navController.navigateToAgent(null) }) else null,
             ) },
         )
 
-        AgentSheet(
-            visible = showAgent && availableAgent != null,
-            quota = availableAgent?.quota,
-            ru = language == AppLanguage.RU,
-            backdrop = backdrop,
-            onDismiss = { showAgent = false; agentResume = null },
-            modifier = Modifier.zIndex(9f),
-            resumeId = agentResume,
-        )
 
         // Секретная папка накрывает всё, включая док.
         SecretFolderOverlay(

@@ -39,6 +39,30 @@ internal class AgentStrings(private val ru: Boolean) {
     val quickOpen get() = text("Быстрый вопрос ИИ", "Ask AI quickly")
     val quickClose get() = text("Закрыть быстрый вопрос", "Close quick question")
     val openFull get() = text("Открыть полный чат", "Open full chat")
+    val back get() = text("Назад", "Back")
+    val fullChat get() = text("Полный чат", "Full chat")
+    val pickTitleAll get() = text("Все", "All")
+    val pickTitleSearch get() = text("Поиск по коллекции", "Search your collection")
+    val clearSearch get() = text("Очистить", "Clear")
+    val quickHint get() = text("Короткий вопрос — короткий ответ", "A short question, a short answer")
+
+    fun typeLabel(type: String) = when (type) {
+        "anime" -> text("Аниме", "Anime")
+        "movie" -> text("Фильм", "Movie")
+        "tv" -> text("Сериал", "Series")
+        "manga" -> text("Манга", "Manga")
+        "book" -> text("Книга", "Book")
+        else -> type
+    }
+
+    fun statusLabel(status: String?) = when (status) {
+        "planned" -> text("В планах", "Planned")
+        "watching" -> text("В процессе", "In progress")
+        "completed" -> text("Завершено", "Completed")
+        "dropped" -> text("Брошено", "Dropped")
+        "on_hold" -> text("Отложено", "On hold")
+        else -> null
+    }
 
     fun counter(used: Int, max: Int) = "$used / $max"
     val examples get() = listOf(
@@ -110,3 +134,6 @@ internal class AgentStrings(private val ru: Boolean) {
 
     private fun text(russian: String, english: String) = if (ru) russian else english
 }
+
+/** Подпись квоты для шапки чата; null, пока сервер не сообщил остаток. */
+internal fun AgentStrings.quotaOrNull(state: AgentChatState): String? = state.quota?.let { quota(it) }
