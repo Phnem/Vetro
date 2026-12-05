@@ -30,7 +30,8 @@ export function corsHeaders(request) {
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "POST, GET, OPTIONS",
-    "access-control-allow-headers": "content-type",
+    // authorization: сайт оформляет подписку приложения с токеном установки (Bearer va_…), без него предзапрос браузера не пройдёт.
+    "access-control-allow-headers": "content-type, authorization",
     "access-control-max-age": "86400",
   };
 }

@@ -142,7 +142,7 @@ test("checkout opens a Polar session on the app product and carries only the ins
   const b = calls[0].body;
   assert.deepEqual(b.products, ["app_ultra"]);
   assert.equal(b.allow_discount_codes, false);
-  assert.equal(b.success_url, `https://vetrostudio.bid/api.html?app_order=${res.data.orderId}`);
+  assert.equal(b.success_url, `https://vetrostudio.bid/subscription.html?app_order=${res.data.orderId}`);
   assert.equal("customer_email" in b, false);
   assert.deepEqual(b.metadata, { kind: "app_sub", order_ref: res.data.orderId, install_id: INSTALL, plan: "ultra" });
   const row = orderRow(env, res.data.orderId);

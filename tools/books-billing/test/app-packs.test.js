@@ -160,7 +160,7 @@ test("a lava.top checkout uses the app offer for that plan and term and remember
     assert.equal(b.periodicity, "ONE_TIME");
     assert.equal(b.buyerLanguage, "RU");
     assert.equal(b.clientUtm.utm_content, res.data.orderId);
-    assert.equal(b.successful_return_url, `https://vetrostudio.bid/api.html?app_order=${res.data.orderId}`);
+    assert.equal(b.successful_return_url, `https://vetrostudio.bid/subscription.html?app_order=${res.data.orderId}`);
     const row = packRow(env, res.data.orderId);
     assert.deepEqual([row.install_id, row.plan, row.days, row.provider, row.amount_minor, row.status, row.session_ref], [INSTALL, plan, days, "lava", appPackPriceMinor(plan, days), "pending", INVOICE]);
     env.sqlite.prepare("UPDATE app_pack_orders SET session_ref = NULL").run(); // фейк lava.top отдаёт один и тот же id инвойса: освобождаем его для следующего заказа

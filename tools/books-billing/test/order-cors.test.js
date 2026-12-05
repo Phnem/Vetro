@@ -136,7 +136,7 @@ test("CORS preflight: 204 with the right methods, headers and max age; a foreign
       assert.equal(res.status, 204, path);
       assert.equal(res.headers.get("access-control-allow-origin"), origin);
       assert.equal(res.headers.get("access-control-allow-methods"), "POST, GET, OPTIONS");
-      assert.equal(res.headers.get("access-control-allow-headers"), "content-type");
+      assert.equal(res.headers.get("access-control-allow-headers"), "content-type, authorization");
       assert.equal(res.headers.get("access-control-max-age"), "86400");
       assert.match(res.headers.get("vary"), /Origin/i);
       assert.equal(await res.text(), "");

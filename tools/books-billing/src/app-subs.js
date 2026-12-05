@@ -41,7 +41,9 @@ const one = (db, sql, ...args) => db.prepare(sql).bind(...args).first();
 const run = (db, sql, ...args) => db.prepare(sql).bind(...args).run();
 const changes = (res) => Number(res?.meta?.changes ?? 0);
 
-export const appReturnUrl = (ref) => `${RETURN_BASE}?app_order=${ref}`;
+// Подписка приложения возвращает на свою страницу сайта, а не на покупку ключей API (api.html).
+export const APP_RETURN_BASE = "https://vetrostudio.bid/subscription.html";
+export const appReturnUrl = (ref) => `${APP_RETURN_BASE}?app_order=${ref}`;
 
 /**
  * Какими способами сейчас можно оплатить подписку приложения: боевой режим, секрет токенов установки и настроенный провайдер.
