@@ -190,6 +190,49 @@ class AgentLoopTest {
         assertTrue(second.none { "attachments" in it })
     }
 
+    @Test fun cardButtonChainContinuesTheSameConversationUpToTheConfirmation() = runBlocking {
+        val call = AgentToolCall("w1", "set_status", json("action_id" to "w1"), write = true, confirm = true)
+        val surface = json("id" to "s_1")
+        val api = FakeAgentApi(
+            flowOf(meta(), AgentEvent.Message("Нашёл."), AgentEvent.Surface(surface), AgentEvent.Done(listOf(json("role" to "assistant", "content" to "Нашёл.")))),
+            answer("Это про героя."),
+            requestTools(call),
+            answer("Добавил."),
+        )
+        val registry = ToolRegistry(mapOf("set_status" to PhoneTool(true) { _, _ ->
+            PreparedTool.Write(AgentProposal(call.id, "Блич", AgentChange.Merge(listOf("Duplicate")))) { json("id" to "x") }
+        }), MemoryJournal())
+        val loop = AgentLoop(api, registry, null)
+
+        loop.send("найди блич", "ru", AgentMode.QUICK)
+        assertEquals("s_1", loop.state.value.turns.last().surface?.string("id"))
+        // Нажатия кнопок идут обычными вопросами: история копится.
+        loop.send("Расскажи про Блич (A00000050)", "ru", AgentMode.QUICK)
+        val job = launch { loop.send("Добавь Блич (A00000050) в мою коллекцию", "ru", AgentMode.QUICK) }
+        withTimeout(5_000) { loop.state.first { it.turns.lastOrNull()?.cards?.isNotEmpty() == true } }
+
+        assertEquals(
+            listOf("user", "assistant", "user", "assistant", "user"),
+            api.requests[2].messages.map { it.string("role") },
+        )
+        assertEquals("Добавь Блич (A00000050) в мою коллекцию", api.requests[2].messages.last().string("content"))
+        assertTrue(loop.state.value.running)
+        assertEquals(3, loop.state.value.turns.size)
+
+        loop.decide(call.id, true)
+        job.join()
+        assertFalse(loop.state.value.running)
+        assertEquals("Добавил.", loop.state.value.turns.last().answer)
+        // Весь разговор сохраняется и возвращается как был, в том числе поверхность первого хода.
+        val saved = loop.snapshot("chat_chain01", AgentMode.QUICK, 1L)!!
+        assertEquals(3, saved.turns.size)
+        assertEquals("s_1", saved.turns.first().surface?.string("id"))
+        val restored = AgentLoop(FakeAgentApi(), ToolRegistry(emptyMap(), MemoryJournal()), null)
+        restored.restore(saved)
+        assertEquals(listOf("найди блич", "Расскажи про Блич (A00000050)", "Добавь Блич (A00000050) в мою коллекцию"), restored.state.value.turns.map { it.question })
+        assertEquals("s_1", restored.state.value.turns.first().surface?.string("id"))
+    }
+
     @Test fun attachmentLimitsMatchTheServerManifest() {
         val image = AgentAttachment.Image("image/png", "AAAA")
         assertTrue(AgentAttachments.canAdd(emptyList(), image))

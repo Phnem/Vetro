@@ -534,3 +534,90 @@ test("поверхность A2UI: карточки каталога собир�
   const empty = await chat({ mode: "full", messages: [user("найди")] }, { ai: fakeAi(reply("", [["c1", "search_catalog", { query: "zzz" }]]), reply("Пусто.")), cat: catalog([]) });
   assert.equal(empty.events.some((e) => e.t === "surface"), false);
 });
+
+// --- кнопки карточек и цепочки действий ----------------------------------------------------------------------------------
+const surfaceOf = (events) => {
+  const ev = events.find((e) => e.t === "surface");
+  return ev ? new Map(ev.surface.messages[1].updateComponents.components.map((c) => [c.id, c])) : null;
+};
+const buttons = (byId) => [...byId.values()].filter((c) => c.component === "Button");
+const askOf = (byId, id) => byId.get(id).action.event.context.text;
+
+test("кнопки: у карточки из поиска «Подробнее» и «В коллекцию», у одиночной карточки только «В коллекцию»", async () => {
+  const search = await chat({ mode: "full", messages: [user("найди ванпанчмен")] }, { ai: fakeAi(reply("", [["c1", "search_catalog", { query: "ванпанчмен" }]]), reply("Нашёл.")) });
+  const list = surfaceOf(search.events);
+  assert.deepEqual(buttons(list).map((b) => b.id), ["details0", "add0"]);
+  assert.equal(list.get("details0").variant, "borderless");
+  assert.equal(list.get("add0").variant, "primary");
+  assert.equal(list.get("details0t").text, "Подробнее");
+  assert.equal(list.get("add0t").text, "В коллекцию");
+  assert.deepEqual(list.get("acts0").children, ["details0", "add0"]);
+  assert.deepEqual(list.get("body0").children, ["row0", "acts0"]);
+  assert.equal(list.get("card0").child, "body0");
+  for (const b of buttons(list)) {
+    assert.equal(b.action.event.name, "ask");
+    assert.match(b.action.event.context.text, /A00000050/, "id тайтла в тексте вопроса");
+  }
+
+  const single = await chat({ mode: "full", messages: [user("расскажи про A00000050")] }, { ai: fakeAi(reply("", [["c1", "get_catalog_item", { vetro_id: "A00000050" }]]), reply("Вот.")) });
+  assert.deepEqual(buttons(surfaceOf(single.events)).map((b) => b.id), ["add0"], "подробности уже показаны");
+
+  const en = await chat({ lang: "en", mode: "full", messages: [user("find one punch man")] }, { ai: fakeAi(reply("", [["c1", "search_catalog", { query: "opm" }]]), reply("Found.")) });
+  const enSurface = surfaceOf(en.events);
+  assert.equal(enSurface.get("details0t").text, "Details");
+  assert.equal(enSurface.get("add0t").text, "Add");
+  assert.match(askOf(enSurface, "add0"), /^Add "One Punch Man" \(A00000050\) to my collection$/);
+});
+
+test("кнопки: текст вопроса короткий, без кавычек-ломателей, названия клиппятся", async () => {
+  const nasty = { id: "A00000077", kind: "anime", ru: `«Эксплойт» "x" ${"очень длинное ".repeat(40)}`, en: "E", y: 2020 };
+  const { events } = await chat({ mode: "full", messages: [user("найди")] }, { ai: fakeAi(reply("", [["c1", "search_catalog", { query: "x" }]]), reply("Ок.")), cat: catalog([nasty]) });
+  const byId = surfaceOf(events);
+  for (const id of ["details0", "add0"]) {
+    const text = askOf(byId, id);
+    assert.ok(text.length <= 300, `${id}: ${text.length}`);
+    const inner = text.match(/«(.*)»/s)?.[1] ?? text.match(/"(.*)"/s)?.[1] ?? "";
+    assert.ok(!/[«»"]/.test(inner), "внутри названия кавычек нет");
+    assert.match(text, /A00000077/);
+  }
+  assert.ok(byId.get("title0").text.length <= 200);
+});
+
+test("кнопки: у каждой карточки свои id, ссылки целы, у пяти карточек десять кнопок", async () => {
+  const items = Array.from({ length: 6 }, (_, n) => ({ id: `A0000010${n}`, kind: "anime", ru: `Т${n}`, en: `T${n}`, y: 2010 + n }));
+  const { events } = await chat({ mode: "full", messages: [user("найди")] }, { ai: fakeAi(reply("", [["c1", "search_catalog", { query: "т" }]]), reply("Ок.")), cat: catalog(items) });
+  const byId = surfaceOf(events);
+  const all = [...byId.values()];
+  assert.equal(new Set(all.map((c) => c.id)).size, all.length);
+  assert.equal(buttons(byId).length, manifest.attachments.surfaceItems * 2);
+  for (const c of all) for (const ref of [...(c.children ?? []), ...(c.child ? [c.child] : [])]) assert.ok(byId.has(ref), `${c.id} → ${ref}`);
+  for (const b of buttons(byId)) assert.equal(byId.get(b.child).component, "Text", "метка кнопки — Text");
+  assert.match(askOf(byId, "add3"), /A00000103/);
+});
+
+test("цепочка: поиск → «Подробнее» → «В коллекцию» через обычные вопросы, до карточки подтверждения", async () => {
+  // Шаг 1: поиск рисует карточки с кнопками.
+  const step1 = await chat({ mode: "full", messages: [user("найди ванпанчмен")] }, { ai: fakeAi(reply("", [["c1", "search_catalog", { query: "ванпанчмен" }]]), reply("Нашёл.")) });
+  const s1 = surfaceOf(step1.events);
+  const detailsText = askOf(s1, "details0");
+  const addText = askOf(s1, "add0");
+  assert.notEqual(detailsText, addText);
+
+  // Шаг 2: текст кнопки «Подробнее» уходит новым вопросом; агент открывает карточку, поверхность без «Подробнее».
+  const history = [user("найди ванпанчмен"), { role: "assistant", content: "Нашёл." }, user(detailsText)];
+  const ai2 = fakeAi(reply("", [["c1", "get_catalog_item", { vetro_id: "A00000050" }]]), reply("Это про героя."));
+  const step2 = await chat({ mode: "full", messages: history }, { ai: ai2 });
+  assert.match(ai2.calls[0].request.messages.at(-1).content, /A00000050/, "id из кнопки дошёл до модели");
+  assert.deepEqual(buttons(surfaceOf(step2.events)).map((b) => b.id), ["add0"]);
+
+  // Шаг 3: «В коллекцию» → модель зовёт add_to_collection, сервер отдаёт его телефону (карточка подтверждения там).
+  const ai3 = fakeAi(reply("", [["w1", "add_to_collection", { action_id: "a-1", vetro_id: "A00000050", status: "planned" }]]));
+  const step3 = await chat({ mode: "full", messages: [...history, { role: "assistant", content: "Это про героя." }, user(askOf(surfaceOf(step2.events), "add0"))] }, { ai: ai3 });
+  assert.deepEqual(step3.events.map((e) => e.t), ["meta", "tool_call", "need_tools"]);
+  const call = step3.events.find((e) => e.t === "tool_call");
+  assert.equal(call.name, "add_to_collection");
+  assert.equal(call.args.vetro_id, "A00000050");
+  assert.equal(call.write, true);
+  assert.equal(call.confirm, true, "запись требует подтверждения на телефоне");
+  assert.equal(step3.events.some((e) => e.t === "surface"), false, "пока ждём телефон, поверхности нет");
+});
