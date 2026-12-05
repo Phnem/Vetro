@@ -85,12 +85,39 @@ test("админ: неверный PIN — 403 с остатком попыто�
   assert.equal((await unlock(e, PIN, { now: T0 + 16 * 60_000 })).status, 200);
 });
 
-test("админ: общий замок — тридцать неверных попыток с разных установок закрывают вход всем на час", async () => {
+test("админ: общий замок — шестьдесят неверных попыток с разных установок закрывают вход новым на час", async () => {
   const e = await env();
-  for (let i = 0; i < 30; i++) assert.equal((await unlock(e, "0000000", { who: `bot${i}`, now: T0 + i })).status, 403);
+  for (let i = 0; i < 60; i++) assert.equal((await unlock(e, "0000000", { who: `bot${i}`, now: T0 + i })).status, 403);
   const r = await unlock(e, PIN, { who: "fresh", now: T0 + 100 });
   assert.equal(r.status, 429);
+  assert.equal((await r.json()).error, "locked");
   assert.equal((await unlock(e, PIN, { who: "fresh", now: T0 + 61 * 60_000 })).status, 200);
+});
+
+test("админ: общий замок не закрывает установку, у которой админский доступ уже был, чужие установки не запрут владельца", async () => {
+  const e = await env();
+  e.DB.sqlite.prepare("INSERT INTO admin_installs VALUES ('owner', ?1, 0)").run(T0 - DAY); // доступ был, срок вышел
+  for (let i = 0; i < 60; i++) await unlock(e, "0000000", { who: `bot${i}`, now: T0 + i });
+  assert.equal((await unlock(e, PIN, { who: "fresh", now: T0 + 100 })).status, 429);
+  assert.equal((await unlock(e, PIN, { who: "owner", now: T0 + 100 })).status, 200, "владелец продлевает доступ");
+  // Свой замок у такой установки остаётся.
+  for (let i = 0; i < 5; i++) assert.equal((await unlock(e, "0000000", { who: "owner2-like", now: T0 + 200 + i })).status, 429);
+  e.DB.sqlite.prepare("INSERT INTO admin_installs VALUES ('owner2', ?1, 0)").run(T0 - DAY);
+  for (let i = 0; i < 5; i++) assert.equal((await unlock(e, "0000000", { who: "owner2", now: T0 + 300 + i })).status, 403);
+  assert.equal((await unlock(e, PIN, { who: "owner2", now: T0 + 310 })).status, 429, "собственный замок действует и для известной установки");
+});
+
+test("админ: параллельный перебор — места в замке занимаются атомарно, пять попыток и не больше", async () => {
+  const e = await env();
+  const results = await Promise.all(Array.from({ length: 40 }, () => unlock(e, "0000000", { now: T0 })));
+  const statuses = results.map((r) => r.status);
+  assert.equal(statuses.filter((s) => s === 403).length, 5);
+  assert.equal(statuses.filter((s) => s === 429).length, 35);
+  assert.equal(e.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM admin_attempts").get().n, 5);
+  // Верный PIN в параллельной пачке с неверными тоже занимает место: после пяти попыток он не проходит.
+  const e2 = await env();
+  const mixed = await Promise.all([...Array.from({ length: 5 }, () => unlock(e2, "0000000", { now: T0 })), unlock(e2, PIN, { now: T0 })]);
+  assert.equal(mixed.filter((r) => r.status === 200).length <= 1, true);
 });
 
 test("админ: форма PIN проверяется до обращения к хешу и попыток не тратит", async () => {

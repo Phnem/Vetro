@@ -5,7 +5,8 @@
 //   GET  /v1/admin/status           → {enabled, admin, expires_at}
 //
 // Только токен установки (va_…). PIN хранится как секрет ADMIN_PIN_HASH (sha256 hex от "vetro-admin-v1:<pin>"); нет секрета — маршрут выключен (503).
-// Перебор семи цифр закрыт замками: на установку и на весь Worker (неверные попытки в admin_attempts). Доступ привязан к install_id устройства
+// Перебор семи цифр закрыт замками: на установку (5 за 15 минут) и на весь Worker (60 за час, кроме установок с уже бывшим админским доступом);
+// попытка занимается атомарно до сверки PIN (admin_attempts). Доступ привязан к install_id устройства
 // и действует ADMIN_DAYS суток; права читает entitlementOf() в src/subs.js.
 
 import { sha256Hex } from "./access.js";
@@ -14,7 +15,7 @@ export const ADMIN_DAYS = 90;
 export const PIN_PEPPER = "vetro-admin-v1:";
 const PIN_SHAPE = /^\d{4,12}$/;
 const PER_INSTALL = { max: 5, windowMs: 15 * 60_000 };
-const GLOBAL = { max: 30, windowMs: 60 * 60_000 };
+const GLOBAL = { max: 60, windowMs: 60 * 60_000 };
 const DAY_MS = 86_400_000;
 
 const json = (body, status = 200, headers = {}) =>
@@ -30,8 +31,8 @@ function sameHex(a, b) {
   return diff === 0;
 }
 
-/** Не больше max неверных попыток за окно; иначе — через сколько секунд освободится место. */
-async function lockedFor(env, sql, args, limit, now) {
+/** Через сколько секунд освободится место в окне, где уже max попыток. */
+async function retryAfter(env, sql, args, limit, now) {
   const row = await env.DB.prepare(sql).bind(...args, now - limit.windowMs).first();
   if ((row?.n ?? 0) < limit.max) return 0;
   return Math.max(1, Math.ceil(((row.first ?? now) + limit.windowMs - now) / 1000));
@@ -70,22 +71,33 @@ export async function handleAdmin(request, env, principal, deps = {}) {
   const pin = body?.pin;
   if (typeof pin !== "string" || !PIN_SHAPE.test(pin)) return json({ error: "bad_request", reason: "pin" }, 400);
 
-  const wait =
-    (await lockedFor(env, "SELECT COUNT(*) AS n, MIN(at) AS first FROM admin_attempts WHERE install_id = ?1 AND at > ?2", [principal.id], PER_INSTALL, now)) ||
-    (await lockedFor(env, "SELECT COUNT(*) AS n, MIN(at) AS first FROM admin_attempts WHERE at > ?1", [], GLOBAL, now));
-  if (wait) return json({ error: "locked", retry_after: wait }, 429, { "retry-after": String(wait) });
+  // Попытка занимается ДО сверки PIN одним оператором: проверка лимита и запись неделимы, параллельные запросы не пройдут сверх лимита.
+  // Установка, у которой админский доступ уже был (в том числе истёкший), общим замком не закрывается: иначе чужие установки
+  // могли бы заблокировать владельца. Её собственный замок действует всегда.
+  const known = Boolean(await env.DB.prepare("SELECT 1 AS x FROM admin_installs WHERE install_id = ?1").bind(principal.id).first());
+  const reserved = await env.DB.prepare(
+    "INSERT INTO admin_attempts (install_id, at) SELECT ?1, ?2 " +
+      "WHERE (SELECT COUNT(*) FROM admin_attempts WHERE install_id = ?1 AND at > ?3) < ?4 " +
+      "AND (?5 = 1 OR (SELECT COUNT(*) FROM admin_attempts WHERE at > ?6) < ?7)",
+  ).bind(principal.id, now, now - PER_INSTALL.windowMs, PER_INSTALL.max, known ? 1 : 0, now - GLOBAL.windowMs, GLOBAL.max).run();
+  if ((reserved?.meta?.changes ?? 0) === 0) {
+    const wait =
+      (await retryAfter(env, "SELECT COUNT(*) AS n, MIN(at) AS first FROM admin_attempts WHERE install_id = ?1 AND at > ?2", [principal.id], PER_INSTALL, now)) ||
+      (known ? 0 : await retryAfter(env, "SELECT COUNT(*) AS n, MIN(at) AS first FROM admin_attempts WHERE at > ?1", [], GLOBAL, now)) ||
+      1;
+    return json({ error: "locked", retry_after: wait }, 429, { "retry-after": String(wait) });
+  }
 
   if (!sameHex(await pinHash(pin), String(env.ADMIN_PIN_HASH).trim().toLowerCase())) {
-    await env.DB.prepare("INSERT INTO admin_attempts (install_id, at) VALUES (?1, ?2)").bind(principal.id, now).run();
-    const left = PER_INSTALL.max - ((await env.DB.prepare("SELECT COUNT(*) AS n FROM admin_attempts WHERE install_id = ?1 AND at > ?2").bind(principal.id, now - PER_INSTALL.windowMs).first())?.n ?? 0);
-    return json({ error: "wrong_pin", attempts_left: Math.max(0, left) }, 403);
+    const used = (await env.DB.prepare("SELECT COUNT(*) AS n FROM admin_attempts WHERE install_id = ?1 AND at > ?2").bind(principal.id, now - PER_INSTALL.windowMs).first())?.n ?? 0;
+    return json({ error: "wrong_pin", attempts_left: Math.max(0, PER_INSTALL.max - used) }, 403);
   }
 
   const expiresAt = now + ADMIN_DAYS * DAY_MS;
   await env.DB.prepare(
     "INSERT INTO admin_installs (install_id, expires_at, created_at) VALUES (?1, ?2, ?3) ON CONFLICT(install_id) DO UPDATE SET expires_at = ?2",
   ).bind(principal.id, expiresAt, now).run();
-  // Старые неверные попытки этой установки больше не нужны.
+  // Занятая попытка и старые промахи этой установки больше не нужны.
   await env.DB.prepare("DELETE FROM admin_attempts WHERE install_id = ?1").bind(principal.id).run().catch(() => {});
   return json({ admin: true, expires_at: expiresAt });
 }
