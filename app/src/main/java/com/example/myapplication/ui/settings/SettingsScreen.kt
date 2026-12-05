@@ -7,6 +7,11 @@ import com.example.myapplication.ui.shared.rememberPinnableBackdrop
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.myapplication.agent.AgentPreferences
 import com.example.myapplication.agent.AgentStrings
+import com.example.myapplication.audiobooks.catalog.access.CatalogAccess
+import com.example.myapplication.media.subtitles.cloud.CloudStatus
+import com.example.myapplication.media.subtitles.cloud.CloudSubtitleApi
+import com.example.myapplication.subscription.SubscriptionEntry
+import com.example.myapplication.subscription.SubscriptionStrings
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
@@ -290,6 +295,17 @@ fun SettingsScreen(
     val agentStrings = remember(ruUi) { AgentStrings(ruUi) }
     val agentScope = rememberCoroutineScope()
     LaunchedEffect(agentEnabled) { if (agentEnabled && agentStatus == null) agentPreferences.refresh() }
+    // Подписка покупается на сайте: строка открывает страницу с токеном установки, а статус перечитывается при возврате в приложение.
+    val subscriptionAccess: CatalogAccess = koinInject()
+    val subscriptionApi: CloudSubtitleApi = koinInject()
+    val subscriptionEntry = remember(subscriptionAccess, subscriptionApi) { SubscriptionEntry(subscriptionAccess, subscriptionApi) }
+    val subscriptionStrings = remember(ruUi) { SubscriptionStrings(ruUi) }
+    var subscriptionStatus by remember { mutableStateOf<CloudStatus?>(null) }
+    var subscriptionTokenFailed by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(subscriptionEntry) {
+        val refresh = agentScope.launch { subscriptionStatus = runCatching { subscriptionEntry.status() }.getOrDefault(CloudStatus.Unavailable) }
+        onPauseOrDispose { refresh.cancel() }
+    }
     LaunchedEffect(help.sheetOpen) { if (help.sheetOpen) activeSheet = SettingsOverlaySheet.Help }
     LaunchedEffect(activeSheet) { if (activeSheet != SettingsOverlaySheet.Help && help.sheetOpen) help.close() }
     var showDeveloperSection by rememberSaveable { mutableStateOf(false) }
@@ -634,6 +650,24 @@ fun SettingsScreen(
                                                     agentScope.launch { agentPreferences.setEnabled(value) }
                                                 },
                                             )
+                                        },
+                                    )
+                                },
+                                {
+                                    IosRow(
+                                        title = subscriptionStrings.title,
+                                        subtitle = subscriptionStrings.subtitle(subscriptionStatus, subscriptionTokenFailed),
+                                        isDark = isDark,
+                                        iconRes = R.drawable.ph_star_fill,
+                                        iconWell = false,
+                                        showChevron = true,
+                                        onClick = {
+                                            performHaptic(view, Haptic.Light)
+                                            agentScope.launch {
+                                                val url = subscriptionEntry.checkoutUrl()
+                                                subscriptionTokenFailed = url == null
+                                                if (url != null) context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                                            }
                                         },
                                     )
                                 },
