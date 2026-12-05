@@ -48,6 +48,15 @@ internal class AgentLoop(
         if (activeId == actionId) decision.complete(accept)
     }
 
+    /** Подтянуть квоту из свежего статуса (быстрый чат мог потратить места, пока шторка была закрыта). Только вперёд: меньший расход не откатывает счётчик. */
+    fun syncQuota(fresh: AgentQuota?) {
+        if (fresh == null) return
+        mutableState.update { state ->
+            val current = state.quota
+            if (current == null || fresh.limit != current.limit || fresh.used > current.used) state.copy(quota = fresh) else state
+        }
+    }
+
     /** Вернуть сохранённый разговор на экран и в историю для сервера. Не трогает идущий вопрос. */
     fun restore(conversation: AgentConversation) {
         if (mutex.isLocked) return

@@ -105,6 +105,7 @@ internal fun AgentSheet(
     )
     LaunchedEffect(visible) { if (!visible) job?.cancel() }
     LaunchedEffect(showHistory) { if (showHistory) conversations = store.list() }
+    LaunchedEffect(visible, quota) { if (visible) loop.syncQuota(quota) }
     LaunchedEffect(visible, resumeId) {
         if (visible && resumeId != null) store.load(resumeId)?.let {
             loop.restore(it)

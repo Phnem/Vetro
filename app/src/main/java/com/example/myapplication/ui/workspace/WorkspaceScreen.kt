@@ -141,6 +141,7 @@ fun WorkspaceScreen(
         if (agentEnabled && (menuOpen || agentStatus == null)) agentPreferences.refresh()
     }
     LaunchedEffect(availableAgent != null) { if (availableAgent == null) showAgent = false }
+    LaunchedEffect(showAgent) { if (showAgent) agentPreferences.refresh() }
     // Точка, из которой растёт меню: снимается по нажатию на гнездо, а не пишется на каждом
     // кадре, пока док едет (раньше это пересобирало всю рабочую область на кадр).
     var menuOrigin by remember { mutableStateOf<Rect?>(null) }

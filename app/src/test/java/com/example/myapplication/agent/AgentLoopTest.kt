@@ -233,6 +233,18 @@ class AgentLoopTest {
         assertEquals("s_1", restored.state.value.turns.first().surface?.string("id"))
     }
 
+    @Test fun freshQuotaMovesTheCounterForwardOnly() {
+        val loop = AgentLoop(FakeAgentApi(), ToolRegistry(emptyMap(), MemoryJournal()), AgentQuota(1, 150))
+        loop.syncQuota(AgentQuota(4, 150))
+        assertEquals(AgentQuota(4, 150), loop.state.value.quota)
+        loop.syncQuota(AgentQuota(2, 150))
+        assertEquals(AgentQuota(4, 150), loop.state.value.quota)
+        loop.syncQuota(AgentQuota(2, 500))
+        assertEquals(AgentQuota(2, 500), loop.state.value.quota)
+        loop.syncQuota(null)
+        assertEquals(AgentQuota(2, 500), loop.state.value.quota)
+    }
+
     @Test fun attachmentLimitsMatchTheServerManifest() {
         val image = AgentAttachment.Image("image/png", "AAAA")
         assertTrue(AgentAttachments.canAdd(emptyList(), image))
