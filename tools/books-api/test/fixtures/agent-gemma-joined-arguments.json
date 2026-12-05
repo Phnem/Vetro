@@ -1,0 +1,24 @@
+{
+  "choices": [
+    {
+      "finish_reason": "tool_calls",
+      "message": {
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_ada010ce6a6040e5a64a5d56",
+            "type": "function",
+            "function": {
+              "name": "add_to_collection",
+              "arguments": "{\"action_id\": \"add_arrival\", \"status\": \"planned\", \"vetro_id\": \"M00000084\"}{\"action_id\": \"add_frieren\", \"status\": \"planned\", \"vetro_id\": \"A00000053\"}{\"action_id\": \"add_monster\", \"status\": \"planned\", \"vetro_id\": \"A00000054\"}{\"action_id\": \"add_spirited_away\", \"status\": \"planned\", \"vetro_id\": \"A00000052\"}"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1948,
+    "completion_tokens": 180
+  }
+}

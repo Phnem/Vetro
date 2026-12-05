@@ -1,6 +1,6 @@
 {
   "id": "agent",
-  "version": 2,
+  "version": 3,
   "model": "@cf/google/gemma-4-26b-a4b-it",
   "fallback": "@cf/zai-org/glm-4.7-flash",
   "params": {

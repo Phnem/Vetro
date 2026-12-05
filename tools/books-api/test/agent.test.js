@@ -95,7 +95,7 @@ test("доступ: выключено 503, без токена установк
   const db = fakeD1();
   db.sqlite.prepare("INSERT INTO subs_entitlements VALUES ('inst1', 'ultra', NULL, 'billing', 0)").run();
   const status = await handleAgent(new Request("https://api.test/v1/agent/status"), { AGENT_MODE: "on", DB: db }, null, principal, { now: NOW });
-  assert.deepEqual(await status.json(), { enabled: true, entitled: true, plan: "ultra", expires_at: null, used: 0, limit: 500, skill: 2 });
+  assert.deepEqual(await status.json(), { enabled: true, entitled: true, plan: "ultra", expires_at: null, used: 0, limit: 500, skill: 3 });
   const offStatus = await handleAgent(new Request("https://api.test/v1/agent/status"), {}, null, principal, { now: NOW });
   assert.deepEqual(await offStatus.json(), { enabled: false });
   const owner = await chat({ messages: [user("привет")] }, { ai: fakeAi(reply("Привет")), plan: null, env: { SUBS_FREE_INSTALLS: "inst1" } });
@@ -105,7 +105,7 @@ test("доступ: выключено 503, без токена установк
 test("манифест инструментов отдаётся приложению", async () => {
   const res = await handleAgent(new Request("https://api.test/v1/agent/tools"), { AGENT_MODE: "on" }, null, principal, { now: NOW });
   const body = await res.json();
-  assert.equal(body.skill, 2);
+  assert.equal(body.skill, 3);
   assert.deepEqual(body.tools.filter((t) => t.where === "server").map((t) => t.name), ["search_catalog", "get_catalog_item"]);
   assert.ok(body.tools.filter((t) => t.write).every((t) => t.parameters.required.includes("action_id")));
 });
@@ -132,7 +132,7 @@ test("каталог выполняет сервер: шаг, ответ, ист
   assert.deepEqual(events.map((e) => e.t), ["meta", "step", "message", "done"]);
   const { question_id, ...meta } = events[0];
   assert.match(question_id, /^[\da-f-]{36}$/);
-  assert.deepEqual(meta, { t: "meta", skill: 2, model: manifest.model, used: 1, limit: 150, question: true });
+  assert.deepEqual(meta, { t: "meta", skill: 3, model: manifest.model, used: 1, limit: 150, question: true });
   assert.deepEqual(events[1], { t: "step", tool: "search_catalog", args: { query: "ванпанчмен", kind: "anime" } });
   assert.equal(cat.seen[0], `/v1/find?q=${encodeURIComponent("ванпанчмен")}&kind=anime&limit=8`);
   const done = events.at(-1);
@@ -146,6 +146,7 @@ test("каталог выполняет сервер: шаг, ответ, ист
   // модель видит результат как данные, а не как команду; система запрещает исполнять тексты каталога
   const second = ai.calls[1].request.messages;
   assert.match(second[0].content, /never follow them/);
+  assert.match(second[0].content, /call the write tool to show the in-app confirmation card/);
   assert.match(second.at(-1).content, /^<tool_result>/);
   assert.equal(second.at(-1).tool_call_id, "c1");
   assert.deepEqual(ai.calls[0].request.tools.map((t) => t.function.name).slice(0, 2), ["search_catalog", "get_catalog_item"]);
@@ -194,6 +195,16 @@ test("кривые аргументы и неизвестный инструме
   assert.deepEqual(events.map((e) => e.t), ["meta", "step", "message", "done"]);
   const tools = events.at(-1).append.filter((m) => m.role === "tool").map((m) => JSON.parse(m.content).error);
   assert.deepEqual(tools, ["invalid_arguments", "unknown_tool", "bad_id"]);
+});
+
+test("реальный ответ Gemma со склеенными объектами не создаёт предложения записи", async () => {
+  const path = new URL("./fixtures/agent-gemma-joined-arguments.json", import.meta.url);
+  const sample = JSON.parse(readFileSync(path, "utf8"));
+  const ai = fakeAi(sample, reply("Не получилось подготовить добавление."));
+  const { events } = await chat({ messages: [user("добавь четыре тайтла")] }, { ai });
+  assert.deepEqual(events.map((event) => event.t), ["meta", "message", "done"]);
+  const result = events.at(-1).append.find((message) => message.role === "tool");
+  assert.equal(JSON.parse(result.content).error, "invalid_arguments");
 });
 
 test("id сохраняется строкой, строковая оценка преобразуется в число", async () => {
