@@ -59,12 +59,17 @@ internal data class AgentRequest(
     val clientTools: List<String>,
     val language: String,
     val questionId: String?,
+    /** Без режима сервер работает как раньше (полный, без поверхности); с режимом присылает событие surface. */
+    val mode: AgentMode? = null,
+    val thinking: Boolean = false,
 ) {
     fun payload() = buildJsonObject {
         put("messages", JsonArray(messages))
         put("client_tools", JsonArray(clientTools.map(::JsonPrimitive)))
         put("lang", language)
         questionId?.let { put("question_id", it) }
+        mode?.let { put("mode", it.wire) }
+        if (thinking && mode == AgentMode.FULL) put("thinking", true)
     }
 }
 
@@ -83,6 +88,12 @@ internal sealed interface AgentEvent {
     data class NeedTools(val append: List<JsonObject>, val pending: List<String>, val questionId: String) : AgentEvent
     data class Message(val content: String) : AgentEvent
     data class Done(val append: List<JsonObject>) : AgentEvent
+
+    /** Карточки каталога в виде A2UI-поверхности (createSurface + updateComponents). */
+    data class Surface(val surface: JsonObject) : AgentEvent
+
+    /** Событие, которого эта версия не знает: пропускается, а не считается ошибкой протокола. */
+    data object Ignored : AgentEvent
     data class Failed(val problem: AgentProblem) : AgentEvent
 }
 
@@ -165,8 +176,10 @@ internal object AgentProtocol {
             )
             "message" -> AgentEvent.Message(obj.string("content") ?: return null)
             "done" -> AgentEvent.Done(objects(obj, "append") ?: return null)
+            "surface" -> AgentEvent.Surface(obj["surface"] as? JsonObject ?: return null)
             "error" -> AgentEvent.Failed(AgentProblem(if (obj.string("error") == "step_limit") AgentFailure.STEP_LIMIT else AgentFailure.SERVER))
-            else -> null
+            null -> null
+            else -> AgentEvent.Ignored
         }
     }
 
@@ -237,7 +250,7 @@ internal class HttpAgentApi(http: OkHttpClient, private val apiV1: String = Book
                         val line = source.readUtf8LineStrict(400_000)
                         if (line.isBlank()) continue
                         val event = AgentProtocol.event(line) ?: AgentEvent.Failed(AgentProblem(AgentFailure.PROTOCOL))
-                        if (complete) continue
+                        if (complete || event is AgentEvent.Ignored) continue
                         emit(event)
                         if (event is AgentEvent.Done || event is AgentEvent.NeedTools || event is AgentEvent.Failed) complete = true
                     }

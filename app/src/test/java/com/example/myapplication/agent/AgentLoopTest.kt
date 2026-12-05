@@ -154,6 +154,52 @@ class AgentLoopTest {
         assertEquals("question 6", last.last().string("content"))
     }
 
+    @Test fun quickModeCutsTheQuestionAndAsksForTheSurface() = runBlocking {
+        val surface = json("id" to "s_1")
+        val api = FakeAgentApi(flowOf(meta(), AgentEvent.Message("Ok"), AgentEvent.Surface(surface), AgentEvent.Done(listOf(json("role" to "assistant", "content" to "Ok")))))
+        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()), null)
+
+        loop.send("я".repeat(900), "ru", AgentMode.QUICK, thinking = true)
+
+        val request = api.requests.single()
+        assertEquals(600, request.messages.last().string("content")?.length)
+        assertEquals(AgentMode.QUICK, request.mode)
+        assertEquals("s_1", loop.state.value.turns.single().surface?.string("id"))
+        assertFalse(loop.state.value.turns.single().thinking)
+    }
+
+    @Test fun attachmentsTravelWithTheQuestionButNotInTheHistory() = runBlocking {
+        val image = AgentAttachment.Image("image/png", "iVBORw0KGgo=")
+        val title = AgentAttachment.Title("Bleach", id = "A00000050", year = 2004, rating = 8.0)
+        val api = FakeAgentApi(answer("First."), answer("Second."))
+        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()), null)
+
+        loop.send("", "en", AgentMode.FULL, attachments = listOf(title, image))
+        loop.send("And now?", "en", AgentMode.FULL)
+
+        val sent = api.requests.first().messages.single()
+        assertEquals("", sent.string("content"))
+        val attached = sent["attachments"] as JsonArray
+        assertEquals(listOf("title", "image"), attached.map { (it as JsonObject).string("kind") })
+        assertEquals("A00000050", (attached[0] as JsonObject).string("id"))
+        assertEquals("iVBORw0KGgo=", (attached[1] as JsonObject).string("data_b64"))
+
+        val second = api.requests.last().messages
+        assertEquals(listOf("user", "assistant", "user"), second.map { it.string("role") })
+        assertEquals("[Bleach]\n[image]", second.first().string("content"))
+        assertTrue(second.none { "attachments" in it })
+    }
+
+    @Test fun attachmentLimitsMatchTheServerManifest() {
+        val image = AgentAttachment.Image("image/png", "AAAA")
+        assertTrue(AgentAttachments.canAdd(emptyList(), image))
+        assertFalse(AgentAttachments.canAdd(listOf(image, image), image))
+        assertFalse(AgentAttachments.canAdd(emptyList(), AgentAttachment.Image("image/gif", "AAAA")))
+        assertFalse(AgentAttachments.canAdd(emptyList(), AgentAttachment.Image("image/png", "A".repeat(600_001))))
+        assertFalse(AgentAttachments.canAdd(List(4) { AgentAttachment.File("a", "x") }, AgentAttachment.File("b", "y")))
+        assertFalse(AgentAttachments.canAdd(emptyList(), AgentAttachment.Title("  ")))
+    }
+
     private class FakeAgentApi(vararg val responses: Flow<AgentEvent>) : AgentApi {
         val requests = mutableListOf<AgentRequest>()
         override suspend fun status() = AgentResult.Success(AgentStatus(true, true, AgentQuota(0, 150), 2))

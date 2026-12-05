@@ -17,6 +17,10 @@ internal data class AgentChatTurn(
     val answer: String? = null,
     val cards: List<AgentCard> = emptyList(),
     val problem: AgentProblem? = null,
+    val attachments: List<AgentAttachment> = emptyList(),
+    /** A2UI-поверхность с карточками каталога; приходит только на вопрос с явным режимом. */
+    val surface: JsonObject? = null,
+    val thinking: Boolean = false,
 )
 
 internal data class AgentChatState(
@@ -42,12 +46,30 @@ internal class AgentLoop(
         if (activeId == actionId) decision.complete(accept)
     }
 
-    suspend fun send(text: String, language: String) {
-        val question = text.trim().take(4_000)
-        if (question.isEmpty() || !mutex.tryLock()) return
-        mutableState.update { it.copy(turns = it.turns + AgentChatTurn(question), running = true, searching = false) }
+    suspend fun send(
+        text: String,
+        language: String,
+        mode: AgentMode? = null,
+        thinking: Boolean = false,
+        attachments: List<AgentAttachment> = emptyList(),
+    ) {
+        val question = text.trim().take(mode?.maxChars ?: 4_000)
+        if (question.isEmpty() && attachments.isEmpty() || !mutex.tryLock()) return
+        val thinks = thinking && mode == AgentMode.FULL
+        mutableState.update {
+            it.copy(turns = it.turns + AgentChatTurn(question, attachments = attachments, thinking = thinks), running = true, searching = false)
+        }
         try {
-            val user = buildJsonObject { put("role", "user"); put("content", question) }
+            val user = buildJsonObject {
+                put("role", "user")
+                put("content", question)
+                if (attachments.isNotEmpty()) put("attachments", AgentAttachments.json(attachments))
+            }
+            // В историю уходит текст без вложений: картинки и файлы прошлых вопросов серверу не нужны, а пустой вопрос он отклонил бы.
+            val remembered = buildJsonObject {
+                put("role", "user")
+                put("content", listOf(question.take(4_000), AgentAttachments.note(attachments)).filter(String::isNotEmpty).joinToString("\n"))
+            }
             val initial = priorHistory(history) + user
             var messages = initial
             var questionId: String? = null
@@ -56,7 +78,7 @@ internal class AgentLoop(
             var writeProposals = 0
             while (true) {
                 val batch = try {
-                    receive(AgentRequest(messages, tools.clientTools, language, questionId))
+                    receive(AgentRequest(messages, tools.clientTools, language, questionId, mode, thinks))
                 } catch (_: IOException) {
                     fail(AgentProblem(AgentFailure.NETWORK))
                     return
@@ -79,8 +101,8 @@ internal class AgentLoop(
                             fail(protocol())
                             return
                         }
-                        history = priorHistory(messages + end.append)
-                        updateTurn { it.copy(answer = answer) }
+                        history = priorHistory(messages.map { if (it === user) remembered else it } + end.append)
+                        updateTurn { it.copy(answer = answer, surface = batch.surface) }
                         return
                     }
                     is AgentEvent.NeedTools -> {
@@ -141,12 +163,14 @@ internal class AgentLoop(
         val calls: Map<String, AgentToolCall>,
         val questionId: String?,
         val answer: String?,
+        val surface: JsonObject?,
     )
 
     private suspend fun receive(request: AgentRequest): Batch {
         var terminal: AgentEvent? = null
         var questionId: String? = null
         var answer: String? = null
+        var surface: JsonObject? = null
         val calls = linkedMapOf<String, AgentToolCall>()
         api.chat(request).collect { event ->
             if (terminal != null) return@collect
@@ -164,13 +188,15 @@ internal class AgentLoop(
                     if (calls.put(event.call.id, event.call) != null) terminal = AgentEvent.Failed(protocol())
                 }
                 is AgentEvent.Message -> answer = event.content
+                is AgentEvent.Surface -> surface = event.surface
+                AgentEvent.Ignored -> Unit
                 is AgentEvent.NeedTools, is AgentEvent.Done -> terminal =
                     if (questionId == null) AgentEvent.Failed(protocol()) else event
                 is AgentEvent.Failed -> terminal = event
             }
         }
         mutableState.update { it.copy(searching = false) }
-        return Batch(terminal ?: AgentEvent.Failed(AgentProblem(AgentFailure.NETWORK)), calls, questionId, answer)
+        return Batch(terminal ?: AgentEvent.Failed(AgentProblem(AgentFailure.NETWORK)), calls, questionId, answer, surface)
     }
 
     private fun validContinuation(batch: Batch, end: AgentEvent.NeedTools): Boolean {

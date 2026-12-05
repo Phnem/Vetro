@@ -39,6 +39,36 @@ class HttpAgentApiTest {
         }
     }
 
+    @Test fun sendsModeAndThinkingAndSkipsEventsItDoesNotKnow() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setHeader("Content-Type", "application/x-ndjson").setBody(
+                """
+                {"t":"meta","skill":4,"used":3,"limit":150,"question_id":"q1","mode":"full","thinking":true}
+                {"t":"future_event","x":1}
+                {"t":"message","content":"Ready"}
+                {"t":"surface","surface":{"id":"s_1","messages":[]}}
+                {"t":"done","append":[{"role":"assistant","content":"Ready"}],"steps":1}
+                """.trimIndent() + "\n",
+            ))
+            val api = HttpAgentApi(OkHttpClient(), server.url("/v1").toString())
+            val events = api.chat(AgentRequest(emptyList(), emptyList(), "ru", null, AgentMode.FULL, thinking = true)).toList()
+
+            val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()) as JsonObject
+            assertEquals("full", body.string("mode"))
+            assertEquals("true", body["thinking"].toString())
+            assertEquals(listOf("Meta", "Message", "Surface", "Done"), events.map { it::class.simpleName })
+            assertEquals("s_1", (events[2] as AgentEvent.Surface).surface.string("id"))
+        }
+    }
+
+    @Test fun quickModeNeverAsksForThinkingAndLegacyRequestsSendNoMode() {
+        val quick = AgentRequest(emptyList(), emptyList(), "en", null, AgentMode.QUICK, thinking = true).payload()
+        assertEquals("quick", quick.string("mode"))
+        assertTrue("thinking" !in quick)
+        val legacy = AgentRequest(emptyList(), emptyList(), "en", null).payload()
+        assertTrue("mode" !in legacy && "thinking" !in legacy)
+    }
+
     @Test fun prematureEndAndDisabledStatusAreTyped() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"enabled":false}"""))
