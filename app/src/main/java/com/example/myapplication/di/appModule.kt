@@ -56,28 +56,31 @@ import org.koin.dsl.module
 val appModule = module {
     single { com.example.myapplication.agent.AgentPreferences(get(named("settings")), get()) }
     single { com.example.myapplication.agent.AgentSubtitleCheck() }
+    single { com.example.myapplication.agent.AgentChatHistory(java.io.File(androidContext().filesDir, "agent-chats")) }
+    // Библиотека агента отдельным синглтоном: её читает не только реестр инструментов, но и выбор тайтла для вложения.
+    single<com.example.myapplication.agent.AgentLibrary> {
+        com.example.myapplication.agent.LocalAgentLibrary(
+            repository = get(),
+            db = get(),
+            secret = com.example.myapplication.data.local.SecretFolderStore(get(named("settings"))),
+            mediaCatalog = get(),
+            bookCatalog = get(),
+            books = get(),
+            addBook = get(),
+            addMedia = get(),
+            statuses = get(),
+            playback = get(),
+            reading = get(),
+            mangaBindings = get(),
+            episodeRatings = get(),
+            tracking = get(),
+            web = get(),
+            player = get(),
+        )
+    }
     single {
         com.example.myapplication.agent.ToolRegistry(
-            com.example.myapplication.agent.collectionTools(
-                com.example.myapplication.agent.LocalAgentLibrary(
-                    repository = get(),
-                    db = get(),
-                    secret = com.example.myapplication.data.local.SecretFolderStore(get(named("settings"))),
-                    mediaCatalog = get(),
-                    bookCatalog = get(),
-                    books = get(),
-                    addBook = get(),
-                    addMedia = get(),
-                    statuses = get(),
-                    playback = get(),
-                    reading = get(),
-                    mangaBindings = get(),
-                    episodeRatings = get(),
-                    tracking = get(),
-                    web = get(),
-                    player = get(),
-                ),
-            ),
+            com.example.myapplication.agent.collectionTools(get<com.example.myapplication.agent.AgentLibrary>()),
             journal = get(),
         )
     }

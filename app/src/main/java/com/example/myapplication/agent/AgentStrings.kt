@@ -16,6 +16,28 @@ internal class AgentStrings(private val ru: Boolean) {
     val searching get() = text("Ищу в каталоге…", "Searching the catalogue…")
     val thinking get() = text("Готовлю ответ…", "Preparing a reply…")
     val reject get() = text("Отклонить", "Reject")
+    val attach get() = text("Прикрепить", "Attach")
+    val attachTitle get() = text("Тайтл из коллекции", "Title from collection")
+    val attachImage get() = text("Изображение", "Image")
+    val attachFile get() = text("Текстовый файл", "Text file")
+    val attachFailed get() = text("Не удалось прочитать вложение.", "Could not read the attachment.")
+    val attachFull get() = text("Можно прикрепить не больше четырёх вложений, из них две картинки.", "Up to four attachments, two of them images.")
+    val removeAttachment get() = text("Убрать вложение", "Remove attachment")
+    val pickTitle get() = text("Выберите тайтл", "Choose a title")
+    val pickTitleHint get() = text("Название в коллекции", "Title in your collection")
+    val pickTitleEmpty get() = text("Ничего не найдено", "Nothing found")
+    val deepThinking get() = text("Подумать глубже", "Think deeper")
+    val deepThinkingCost get() = text("Съедает 3 вопроса из месячного лимита", "Uses 3 of your monthly questions")
+    val history get() = text("История", "History")
+    val historyEmpty get() = text("Здесь появятся ваши разговоры", "Your conversations will appear here")
+    val newChat get() = text("Новый чат", "New chat")
+    val deleteChat get() = text("Удалить", "Delete")
+    val quickTitle get() = text("Быстрый вопрос", "Quick question")
+    val quickOpen get() = text("Быстрый вопрос ИИ", "Ask AI quickly")
+    val quickClose get() = text("Закрыть быстрый вопрос", "Close quick question")
+    val openFull get() = text("Открыть полный чат", "Open full chat")
+
+    fun counter(used: Int, max: Int) = "$used / $max"
     val examples get() = listOf(
         text("Что у меня сейчас в процессе?", "What am I watching now?"),
         text("Найди «Унесённых призраками»", "Find Spirited Away"),

@@ -3,6 +3,7 @@ package com.example.myapplication.agent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,8 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,8 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -41,11 +38,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myapplication.ui.shared.FrostedMaterials
@@ -58,12 +54,15 @@ import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.ui.shared.theme.sheetPanelShape
 import com.kyant.backdrop.Backdrop
 import com.phnem.vetro.R
+import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 private val orange = Color(0xFFE85002)
 private val green = Color(0xFF34C759)
+
+private fun newChatId() = "chat_" + UUID.randomUUID().toString().replace("-", "").take(16)
 
 @Composable
 internal fun AgentSheet(
@@ -80,19 +79,33 @@ internal fun AgentSheet(
 
     val api: AgentApi = koinInject()
     val registry: ToolRegistry = koinInject()
+    val store: AgentChatHistory = koinInject()
     val scope = rememberCoroutineScope()
     val loop = remember(api, registry) { AgentLoop(api, registry, quota) }
     val strings = remember(ru) { AgentStrings(ru) }
     val state by loop.state.collectAsStateWithLifecycle()
     var draft by remember { mutableStateOf("") }
+    var attachments by remember { mutableStateOf<List<AgentAttachment>>(emptyList()) }
+    var thinking by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var chatId by remember { mutableStateOf(newChatId()) }
+    var showHistory by remember { mutableStateOf(false) }
+    var conversations by remember { mutableStateOf<List<AgentConversationSummary>>(emptyList()) }
     var job by remember { mutableStateOf<Job?>(null) }
     val dismiss = {
         job?.cancel()
         onDismiss()
     }
+    val attach = rememberAgentAttach(
+        strings = strings,
+        current = attachments,
+        onAdd = { attachments = attachments + it; notice = null },
+        onProblem = { notice = it },
+    )
     LaunchedEffect(visible) { if (!visible) job?.cancel() }
+    LaunchedEffect(showHistory) { if (showHistory) conversations = store.list() }
     DisposableEffect(loop) { onDispose { job?.cancel() } }
-    BackHandler(enabled = visible, onBack = dismiss)
+    BackHandler(enabled = visible) { if (showHistory) showHistory = false else dismiss() }
     val swipe = rememberIosSheetSwipe(onDismiss = dismiss)
     val dark = isAppInDarkTheme()
     MotionBottomSheet(
@@ -104,22 +117,68 @@ internal fun AgentSheet(
         containerColor = Color.Transparent,
         swipe = swipe,
     ) {
-        AgentChatContent(
-            strings = strings,
-            state = state,
-            draft = draft,
-            dark = dark,
-            modifier = Modifier.frostedGlass(backdrop, sheetPanelShape(), FrostedMaterials.dock()),
-            onDraft = { draft = it.take(AgentMode.FULL.maxChars) },
-            onSend = { query ->
-                if (visible && !state.running && job?.isActive != true && query.isNotBlank()) {
-                    draft = ""
-                    job = scope.launch { loop.send(query, if (ru) "ru" else "en", AgentMode.FULL) }
-                }
-            },
-            onDecision = loop::decide,
-            onDismiss = dismiss,
-        )
+        Box(Modifier.frostedGlass(backdrop, sheetPanelShape(), FrostedMaterials.dock())) {
+            AgentChatContent(
+                strings = strings,
+                state = state,
+                draft = draft,
+                attachments = attachments,
+                thinking = thinking,
+                notice = notice,
+                showHistory = showHistory,
+                conversations = conversations,
+                dark = dark,
+                onDraft = { draft = it; notice = null },
+                onThinking = { thinking = it },
+                onRemoveAttachment = { index -> attachments = attachments.filterIndexed { i, _ -> i != index } },
+                onAttach = attach::open,
+                onSend = { query ->
+                    if (visible && !state.running && job?.isActive != true && (query.isNotBlank() || attachments.isNotEmpty())) {
+                        val sent = attachments
+                        val deep = thinking
+                        draft = ""
+                        attachments = emptyList()
+                        notice = null
+                        job = scope.launch {
+                            loop.send(query, if (ru) "ru" else "en", AgentMode.FULL, deep, sent)
+                            loop.snapshot(chatId, AgentMode.FULL, System.currentTimeMillis())?.let { runCatching { store.save(it) } }
+                        }
+                    }
+                },
+                onDecision = loop::decide,
+                onDismiss = dismiss,
+                onHistory = { if (!state.running) showHistory = !showHistory },
+                onNewChat = {
+                    if (!state.running) {
+                        loop.reset()
+                        chatId = newChatId()
+                        draft = ""
+                        attachments = emptyList()
+                        showHistory = false
+                    }
+                },
+                onOpenConversation = { id ->
+                    scope.launch {
+                        store.load(id)?.let {
+                            loop.restore(it)
+                            chatId = it.id
+                            showHistory = false
+                        }
+                    }
+                },
+                onDeleteConversation = { id ->
+                    scope.launch {
+                        store.delete(id)
+                        conversations = store.list()
+                        if (id == chatId) {
+                            loop.reset()
+                            chatId = newChatId()
+                        }
+                    }
+                },
+            )
+            attach.Overlay(backdrop)
+        }
     }
 }
 
@@ -128,12 +187,23 @@ private fun AgentChatContent(
     strings: AgentStrings,
     state: AgentChatState,
     draft: String,
+    attachments: List<AgentAttachment>,
+    thinking: Boolean,
+    notice: String?,
+    showHistory: Boolean,
+    conversations: List<AgentConversationSummary>,
     dark: Boolean,
-    modifier: Modifier,
     onDraft: (String) -> Unit,
+    onThinking: (Boolean) -> Unit,
+    onRemoveAttachment: (Int) -> Unit,
+    onAttach: (Rect) -> Unit,
     onSend: (String) -> Unit,
     onDecision: (String, Boolean) -> Unit,
     onDismiss: () -> Unit,
+    onHistory: () -> Unit,
+    onNewChat: () -> Unit,
+    onOpenConversation: (String) -> Unit,
+    onDeleteConversation: (String) -> Unit,
 ) {
     val text = if (dark) Color(0xFFF3F3F3) else Color(0xFF191919)
     val secondary = if (dark) Color(0xFFB9B9B9) else Color(0xFF555555)
@@ -142,19 +212,45 @@ private fun AgentChatContent(
     LaunchedEffect(state.turns.lastOrNull(), state.searching, state.running) {
         if (state.turns.isNotEmpty()) list.scrollToItem(state.turns.size)
     }
-    Column(modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 18.dp)) {
+    Column(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 18.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(painterResource(R.drawable.ph_sparkle_fill), null, Modifier.size(22.dp), orange)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(strings.title, style = MaterialTheme.typography.titleLarge, color = text, fontWeight = FontWeight.SemiBold)
+                Text(if (showHistory) strings.history else strings.title, style = MaterialTheme.typography.titleLarge, color = text, fontWeight = FontWeight.SemiBold)
                 state.quota?.let { Text(strings.quota(it), style = MaterialTheme.typography.labelMedium, color = secondary) }
+            }
+            IconButton(onClick = onHistory, enabled = !state.running) {
+                Icon(painterResource(R.drawable.ph_clock), strings.history, Modifier.size(20.dp), if (showHistory) orange else text)
+            }
+            IconButton(onClick = onNewChat, enabled = !state.running) {
+                Icon(painterResource(R.drawable.ph_plus), strings.newChat, Modifier.size(20.dp), text)
             }
             IconButton(onClick = onDismiss) {
                 Icon(painterResource(R.drawable.ph_x), strings.close, Modifier.size(19.dp), text)
             }
+        }
+        if (showHistory) {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (conversations.isEmpty()) item {
+                    Text(strings.historyEmpty, Modifier.padding(vertical = 24.dp), color = secondary)
+                }
+                items(conversations, key = { it.id }) { conversation ->
+                    Row(
+                        Modifier.fillMaxWidth().background(bubble, RoundedCornerShape(16.dp))
+                            .clickable { onOpenConversation(conversation.id) }.padding(start = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(conversation.title.ifBlank { strings.title }, Modifier.weight(1f).padding(vertical = 14.dp), color = text, maxLines = 2)
+                        IconButton(onClick = { onDeleteConversation(conversation.id) }) {
+                            Icon(painterResource(R.drawable.ph_x), strings.deleteChat, Modifier.size(16.dp), secondary)
+                        }
+                    }
+                }
+            }
+            return@Column
         }
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),
@@ -180,11 +276,14 @@ private fun AgentChatContent(
             }
             items(state.turns) { turn ->
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        turn.question,
+                    val attached = AgentAttachments.note(turn.attachments).ifEmpty { turn.note }
+                    if (turn.question.isNotBlank() || attached.isNotEmpty()) Column(
                         Modifier.align(Alignment.End).background(bubble, RoundedCornerShape(18.dp)).padding(12.dp),
-                        color = text,
-                    )
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (turn.question.isNotBlank()) Text(turn.question, color = text)
+                        if (attached.isNotEmpty()) Text(attached, color = secondary, style = MaterialTheme.typography.labelMedium)
+                    }
                     for (card in turn.cards) AgentConfirmation(card, strings, text, secondary, bubble, onDecision)
                     turn.answer?.let { Text(it, color = text) }
                     turn.surface?.let(AgentSurface::parse)?.let { AgentSurfaceView(it, dark) }
@@ -201,35 +300,22 @@ private fun AgentChatContent(
                 Spacer(Modifier.height(8.dp))
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            TextField(
-                value = draft,
-                onValueChange = onDraft,
-                modifier = Modifier.weight(1f),
-                label = { Text(strings.prompt) },
-                maxLines = 4,
-                shape = RoundedCornerShape(18.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = bubble, unfocusedContainerColor = bubble,
-                    focusedTextColor = text, unfocusedTextColor = text,
-                    focusedLabelColor = secondary, unfocusedLabelColor = secondary,
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    cursorColor = orange,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSend(draft) }),
-            )
-            IconButton(onClick = { onSend(draft) }, enabled = !state.running && draft.isNotBlank()) {
-                Icon(
-                    painterResource(R.drawable.ph_arrow_left), strings.send, Modifier.size(22.dp).rotate(90f),
-                    tint = if (!state.running && draft.isNotBlank()) orange else secondary,
-                )
-            }
-        }
+        notice?.let { Text(it, Modifier.padding(top = 4.dp), color = orange, style = MaterialTheme.typography.labelMedium) }
+        AgentComposer(
+            draft = draft,
+            maxChars = AgentMode.FULL.maxChars,
+            attachments = attachments,
+            running = state.running,
+            strings = strings,
+            dark = dark,
+            onDraft = onDraft,
+            onRemoveAttachment = onRemoveAttachment,
+            onAttach = onAttach,
+            onSend = { onSend(draft) },
+            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
+            thinking = thinking,
+            onThinking = onThinking,
+        )
     }
 }
 
