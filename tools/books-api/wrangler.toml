@@ -46,7 +46,7 @@ ACCESS_MODE = "open"
 SUBS_MODE = "off"
 # Разговорный агент (src/agent.js, skills/agent/tools.json): "off" → маршрут отвечает 503. Включать после schema/agent.sql в D1 и подписки у установки
 # (права общие с переводом: subs_entitlements или SUBS_FREE_INSTALLS у владельца). Модель Workers AI тратит нейроны аккаунта.
-AGENT_MODE = "off"
+AGENT_MODE = "on"
 # Файлы субтитров Wyzie (src/subs-sources.js). Секреты (wrangler secret put, в репозиторий не писать): WYZIE_KEY — Pro-ключ Wyzie;
 # SUBS_REF_SECRET — необязательный, иначе ссылки шифруются APP_TOKEN_SECRET. Необязательная переменная WYZIE_SOURCES — коды источников
 # через запятую (по умолчанию charlie,oscar,foxtrot,juliet,romeo,zulu; поиск стоит 1 запрос Wyzie за каждый источник).
