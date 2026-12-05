@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import manifest from "../skills/agent/tools.json" with { type: "json" };
-import { checkValue, claimQuestion, handleAgent, parseModelOutput, readMessages, trimHistory } from "../src/agent.js";
+import { checkValue, claimQuestion, exactFirst, handleAgent, parseModelOutput, readMessages, replyLanguage, runServerTool, trimHistory } from "../src/agent.js";
 
 const NOW = () => Date.UTC(2026, 11, 5, 12);
 const principal = { kind: "app", id: "inst1", tier: "app" };
@@ -96,7 +96,7 @@ test("доступ: выключено 503, без токена установк
   db.sqlite.prepare("INSERT INTO subs_entitlements VALUES ('inst1', 'ultra', NULL, 'billing', 0)").run();
   const status = await handleAgent(new Request("https://api.test/v1/agent/status"), { AGENT_MODE: "on", DB: db }, null, principal, { now: NOW });
   assert.deepEqual(await status.json(), {
-    enabled: true, entitled: true, plan: "ultra", expires_at: null, used: 0, limit: 500, skill: 4,
+    enabled: true, entitled: true, plan: "ultra", expires_at: null, used: 0, limit: 500, skill: manifest.version,
     modes: { quick: { userChars: 600 }, full: { userChars: 50000, thinking: true, thinkingWeight: 3 } },
   });
   const offStatus = await handleAgent(new Request("https://api.test/v1/agent/status"), {}, null, principal, { now: NOW });
@@ -109,7 +109,7 @@ test("манифест инструментов отдаётся приложе�
   const res = await handleAgent(new Request("https://api.test/v1/agent/tools"), { AGENT_MODE: "on" }, null, principal, { now: NOW });
   const body = await res.json();
   assert.equal(body.skill, manifest.version);
-  assert.deepEqual(body.tools.filter((t) => t.where === "server").map((t) => t.name), ["search_catalog", "get_catalog_item"]);
+  assert.deepEqual(body.tools.filter((t) => t.where === "server").map((t) => t.name), ["search_catalog", "get_catalog_item", "show_titles"]);
   assert.ok(body.tools.filter((t) => t.write).every((t) => t.parameters.required.includes("action_id")));
 });
 
@@ -137,7 +137,7 @@ test("каталог выполняет сервер: шаг, ответ, ист
   assert.match(question_id, /^[\da-f-]{36}$/);
   assert.deepEqual(meta, { t: "meta", skill: manifest.version, model: manifest.model, used: 1, limit: 150, question: true, mode: "full", thinking: false });
   assert.deepEqual(events[1], { t: "step", tool: "search_catalog", args: { query: "ванпанчмен", kind: "anime" } });
-  assert.equal(cat.seen[0], `/v1/find?q=${encodeURIComponent("ванпанчмен")}&kind=anime&limit=8`);
+  assert.equal(cat.seen[0], `/v1/find?q=${encodeURIComponent("ванпанчмен")}&kind=anime&limit=10`);
   const done = events.at(-1);
   assert.deepEqual(done.append.map((m) => m.role), ["assistant", "tool", "assistant"]);
   assert.equal(done.append[0].tool_calls[0].function.name, "search_catalog");
@@ -219,7 +219,7 @@ test("id сохраняется строкой, строковая оценка 
 test("инструменты телефона без client_tools модели не видны", async () => {
   const ai = fakeAi(reply("ок"));
   await chat({ messages: [user("привет")], client_tools: undefined }, { ai });
-  assert.deepEqual(ai.calls[0].request.tools.map((t) => t.function.name), ["search_catalog", "get_catalog_item"]);
+  assert.deepEqual(ai.calls[0].request.tools.map((t) => t.function.name), ["search_catalog", "get_catalog_item", "show_titles"]);
 });
 
 test("продолжение требует действующий идентификатор той же установки", async () => {
@@ -620,4 +620,143 @@ test("цепочка: поиск → «Подробнее» → «В колле�
   assert.equal(call.write, true);
   assert.equal(call.confirm, true, "запись требует подтверждения на телефоне");
   assert.equal(step3.events.some((e) => e.t === "surface"), false, "пока ждём телефон, поверхности нет");
+});
+
+// --- язык ответа и выбор карточек моделью ---------------------------------------------------------------------------------
+test("язык: промпт велит отвечать на языке вопроса, язык интерфейса — только запасной", async () => {
+  const ru = fakeAi(reply("Привет."));
+  await chat({ lang: "ru", mode: "full", messages: [user("привет")] }, { ai: ru });
+  const en = fakeAi(reply("Hi."));
+  await chat({ lang: "en", mode: "full", messages: [user("hi")] }, { ai: en });
+  const none = fakeAi(reply("Hi."));
+  await chat({ lang: undefined, mode: "full", messages: [user("hi")] }, { ai: none });
+  const prompt = (ai) => ai.calls[0].request.messages[0].content;
+  for (const ai of [ru, en, none]) assert.match(prompt(ai), /Reply in the language of the user's last message/);
+  assert.match(prompt(ru), /use Russian\./);
+  assert.match(prompt(en), /use English\./);
+  assert.match(prompt(none), /use English\./);
+  assert.doesNotMatch(prompt(ru), /Reply in Russian/);
+});
+
+test("язык: replyLanguage определяет язык по словам, названия в кавычках не считаются", () => {
+  assert.equal(replyLanguage("Нашёл «Мастер и Маргарита» Булгакова."), "ru");
+  assert.equal(replyLanguage('Я нашёл "One Punch Man" и ещё два тайтла'), "ru");
+  assert.equal(replyLanguage('I found "Мастер и Маргарита" by Bulgakov.'), "en");
+  assert.equal(replyLanguage("Found it."), "en");
+  assert.equal(replyLanguage("Мастер и Маргарита"), "ru");
+  assert.equal(replyLanguage("A00000050"), null, "id без слов — языка нет");
+  assert.equal(replyLanguage("見つかりました。葬送のフリーレンです。"), null, "другое письмо — языка нет");
+  assert.equal(replyLanguage(""), null);
+  assert.equal(replyLanguage(undefined), null);
+});
+
+test("язык: подписи и кнопки карточек идут на языке ответа, а не интерфейса", async () => {
+  const items = [{ id: "A00000050", kind: "anime", ru: "Ванпанчмен", en: "One Punch Man", y: 2015 }];
+  // Интерфейс английский, вопрос и ответ русские → русские кнопки и тексты следующих вопросов.
+  const ruInEn = await chat({ lang: "en", mode: "full", messages: [user("найди ванпанчмен")] }, { ai: fakeAi(reply("", [["c1", "search_catalog", { query: "ванпанчмен" }]]), reply("Нашёл «One Punch Man».")), cat: catalog(items) });
+  const a = surfaceOf(ruInEn.events);
+  assert.equal(a.get("details0t").text, "Подробнее");
+  assert.equal(a.get("title0").text, "Ванпанчмен");
+  assert.equal(a.get("meta0").text, "Аниме · 2015");
+  assert.match(askOf(a, "add0"), /^Добавь «Ванпанчмен» \(A00000050\) в мою коллекцию$/);
+  // Интерфейс русский, вопрос английский.
+  const enInRu = await chat({ lang: "ru", mode: "full", messages: [user("find one punch man")] }, { ai: fakeAi(reply("", [["c1", "search_catalog", { query: "opm" }]]), reply("Found it.")), cat: catalog(items) });
+  const b = surfaceOf(enInRu.events);
+  assert.equal(b.get("details0t").text, "Details");
+  assert.equal(b.get("title0").text, "One Punch Man");
+  // Ответ без слов (только id) — язык интерфейса.
+  const bare = await chat({ lang: "en", mode: "full", messages: [user("x")] }, { ai: fakeAi(reply("", [["c1", "search_catalog", { query: "x" }]]), reply("A00000050")), cat: catalog(items) });
+  assert.equal(surfaceOf(bare.events).get("details0t").text, "Details");
+});
+
+const classics = [
+  { id: "000000001", kind: "book", ru: "Путеводитель по роману «Мастер и Маргарита»", ra: "Иванов", y: 2004 },
+  { id: "000000002", kind: "book", ru: "Маргарита и Мастер", ra: "Трускиновская", y: 2011 },
+  { id: "000000003", kind: "book", ru: "Мастер и Маргарита", en: "The Master and Margarita", ra: "Михаил Булгаков", ea: "Mikhail Bulgakov", y: 1967 },
+  { id: "A00000009", kind: "movie", ru: "Мастер и Маргарита", y: 2024 },
+];
+const cards = (byId) => [...byId.values()].filter((c) => c.component === "Card").length;
+const titles = (byId) => [...byId.keys()].filter((k) => /^title\d+$/.test(k)).sort().map((k) => byId.get(k).text);
+
+test("выбор: show_titles ставит выбранное моделью первым и убирает остальное", async () => {
+  const ai = fakeAi(
+    reply("", [["c1", "search_catalog", { query: "Мастер и Маргарита Булгаков", kind: "book" }]]),
+    reply("", [["c2", "show_titles", { ids: ["000000003", "000000002"] }]]),
+    reply("Это роман Михаила Булгакова."),
+  );
+  const { events } = await chat({ mode: "full", messages: [user("найди книгу Мастер и Маргарита")] }, { ai, cat: catalog(classics) });
+  const byId = surfaceOf(events);
+  assert.deepEqual(titles(byId), ["Мастер и Маргарита", "Маргарита и Мастер"], "порядок и состав выбрала модель");
+  assert.equal(byId.get("meta0").text, "Книга · Михаил Булгаков · 1967", "у книги в подписи автор");
+  assert.match(askOf(byId, "add0"), /000000003/);
+  assert.equal(cards(byId), 2);
+  const tool = events.find((e) => e.t === "done").append.find((m) => m.name === "show_titles");
+  assert.deepEqual(JSON.parse(tool.content), { shown: ["000000003", "000000002"] });
+  assert.equal(events.some((e) => e.t === "step" && e.tool === "show_titles"), false, "show_titles приложению шагом не показывается");
+});
+
+test("выбор: выдуманные id модель узнаёт из ответа, карточки не придумываются", async () => {
+  const ai = fakeAi(
+    reply("", [["c1", "search_catalog", { query: "мастер" }]]),
+    reply("", [["c2", "show_titles", { ids: ["000000999", "000000003", "A99999999"] }]]),
+    reply("Вот."),
+  );
+  const { events } = await chat({ mode: "full", messages: [user("найди мастер")] }, { ai, cat: catalog(classics) });
+  assert.deepEqual(titles(surfaceOf(events)), ["Мастер и Маргарита"], "остался только настоящий id");
+  const tool = events.find((e) => e.t === "done").append.find((m) => m.name === "show_titles");
+  assert.deepEqual(JSON.parse(tool.content), { shown: ["000000003"], unknown: ["000000999", "A99999999"] });
+
+  // Все id чужие: модель получает ошибку, а карточки откатываются к результатам поиска.
+  const bad = fakeAi(reply("", [["c1", "search_catalog", { query: "мастер" }]]), reply("", [["c2", "show_titles", { ids: ["000000777"] }]]), reply("Не вышло."));
+  const r = await chat({ mode: "full", messages: [user("найди мастер")] }, { ai: bad, cat: catalog(classics) });
+  const result = JSON.parse(r.events.find((e) => e.t === "done").append.find((m) => m.name === "show_titles").content);
+  assert.equal(result.error, "unknown_ids");
+  assert.equal(titles(surfaceOf(r.events)).length, 4, "без верного выбора — как раньше, весь поиск");
+});
+
+test("выбор: пустой список или лишнее отклоняются схемой, последний show_titles побеждает", async () => {
+  assert.ok(checkValue(schemaOf("show_titles"), { ids: [] }).error);
+  assert.ok(checkValue(schemaOf("show_titles"), { ids: ["1", "2", "3", "4", "5", "6"] }).error);
+  assert.deepEqual(checkValue(schemaOf("show_titles"), { ids: ["000000003"] }).value, { ids: ["000000003"] });
+  const ai = fakeAi(
+    reply("", [["c1", "search_catalog", { query: "мастер" }]]),
+    reply("", [["c2", "show_titles", { ids: ["000000001"] }]]),
+    reply("", [["c3", "show_titles", { ids: ["000000003"] }]]),
+    reply("Исправил выбор."),
+  );
+  const { events } = await chat({ mode: "full", messages: [user("найди мастер")] }, { ai, cat: catalog(classics) });
+  assert.deepEqual(titles(surfaceOf(events)), ["Мастер и Маргарита"]);
+});
+
+test("выбор: get_catalog_item после поиска делает карточку подробной", async () => {
+  const ai = fakeAi(
+    reply("", [["c1", "search_catalog", { query: "мастер" }]]),
+    reply("", [["c2", "get_catalog_item", { vetro_id: "A00000050" }], ["c3", "show_titles", { ids: ["A00000050"] }]]),
+    reply("Вот."),
+  );
+  const cat = catalog([{ id: "A00000050", kind: "anime", ru: "Ванпанчмен", y: 2015 }]);
+  const { events } = await chat({ mode: "full", messages: [user("расскажи")] }, { ai, cat });
+  assert.deepEqual(buttons(surfaceOf(events)).map((b) => b.id), ["add0"], "карточка уже подробная");
+});
+
+test("поиск: названия, равные запросу, идут первыми, остальной порядок сохраняется", async () => {
+  const cat = catalog(classics);
+  const out = await runServerTool("search_catalog", { query: "мастер и маргарита", kind: "book" }, { catalog: cat });
+  assert.deepEqual(out.items.map((i) => i.id), ["000000003", "A00000009", "000000001", "000000002"]);
+  assert.equal(cat.seen[0].endsWith("&limit=10"), true, "по умолчанию десять кандидатов");
+  // Регистр, ё и знаки препинания не мешают; запрос с автором точного совпадения не даёт, порядок прежний.
+  assert.deepEqual(exactFirst([{ ru: "Тест" }, { ru: "Ёлка!" }], "ёлка").map((i) => i.ru), ["Ёлка!", "Тест"]);
+  assert.deepEqual(exactFirst(classics.map((c) => ({ ...c })), "мастер и маргарита булгаков").map((i) => i.id), classics.map((c) => c.id));
+  assert.deepEqual(exactFirst(classics, "  "), classics);
+});
+
+test("промпт: модель должна думать, а не пересказывать выдачу", async () => {
+  const ai = fakeAi(reply("Привет."));
+  await chat({ mode: "full", messages: [user("привет")] }, { ai });
+  const prompt = ai.calls[0].request.messages[0].content;
+  assert.match(prompt, /text-match order, not by fame/);
+  assert.match(prompt, /the classic novel by its original author/);
+  assert.match(prompt, /call show_titles/);
+  const tools = ai.calls[0].request.tools.map((t) => t.function.name);
+  assert.ok(tools.includes("show_titles"));
 });

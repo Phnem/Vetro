@@ -1,6 +1,6 @@
 {
   "id": "agent",
-  "version": 4,
+  "version": 5,
   "model": "@cf/google/gemma-4-26b-a4b-it",
   "fallback": "@cf/zai-org/glm-4.7-flash",
   "params": {
@@ -46,7 +46,7 @@
       "name": "search_catalog",
       "where": "server",
       "write": false,
-      "description": "Search the Vetro catalogue of anime, films, series and books by title (any language, romaji or original). Returns up to 10 items with a Vetro id, kind, titles, year and external ids. Use it to identify what the user means before adding anything.",
+      "description": "Search the Vetro catalogue of anime, films, series and books by title (any language, romaji or original). Returns up to 10 candidates with a Vetro id, kind, titles, authors, year and external ids, in text-match order, NOT by fame: judge them yourself. Titles equal to the query come first. Add the author or the original title to the query to pin down a known work; set kind when the request says what it is.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -66,6 +66,19 @@
         "type": "object",
         "properties": { "vetro_id": { "type": "string", "description": "For example A00000050 or 000123456." } },
         "required": ["vetro_id"]
+      }
+    },
+    {
+      "name": "show_titles",
+      "where": "server",
+      "write": false,
+      "description": "Choose which catalogue titles the user sees as cards under your reply, best match first. Call it once after you have studied the search results: one id for a clear request, up to 5 when it is ambiguous. Only Vetro ids returned by search_catalog or get_catalog_item in this question are accepted. Without this call the cards are the raw search results in catalogue order.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 5, "description": "Vetro ids in the order to show them." }
+        },
+        "required": ["ids"]
       }
     },
     {
