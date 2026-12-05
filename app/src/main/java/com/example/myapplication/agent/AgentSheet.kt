@@ -110,11 +110,11 @@ internal fun AgentSheet(
             draft = draft,
             dark = dark,
             modifier = Modifier.frostedGlass(backdrop, sheetPanelShape(), FrostedMaterials.dock()),
-            onDraft = { draft = it.take(4_000) },
+            onDraft = { draft = it.take(AgentMode.FULL.maxChars) },
             onSend = { query ->
                 if (visible && !state.running && job?.isActive != true && query.isNotBlank()) {
                     draft = ""
-                    job = scope.launch { loop.send(query, if (ru) "ru" else "en") }
+                    job = scope.launch { loop.send(query, if (ru) "ru" else "en", AgentMode.FULL) }
                 }
             },
             onDecision = loop::decide,
@@ -187,6 +187,7 @@ private fun AgentChatContent(
                     )
                     for (card in turn.cards) AgentConfirmation(card, strings, text, secondary, bubble, onDecision)
                     turn.answer?.let { Text(it, color = text) }
+                    turn.surface?.let(AgentSurface::parse)?.let { AgentSurfaceView(it, dark) }
                     turn.problem?.let { Text(strings.problem(it), color = secondary) }
                 }
             }
