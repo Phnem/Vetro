@@ -1213,6 +1213,7 @@ private fun DeveloperGroups(
                     )
                 },
                 { DevAiRow(strings.languageName == "RU", isDark, devIcon) },
+                { DevAdminRow(strings.languageName == "RU", isDark, devIcon) },
                 {
                     val ru = strings.languageName == "RU"
                     IosRow(

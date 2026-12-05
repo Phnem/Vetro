@@ -119,6 +119,9 @@ val audiobookModule = module {
     single<com.example.myapplication.media.subtitles.cloud.CloudSubtitleApi> {
         com.example.myapplication.media.subtitles.cloud.HttpCloudSubtitleApi(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
     }
+    single<com.example.myapplication.agent.AdminAccessApi> {
+        com.example.myapplication.agent.HttpAdminAccess(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
+    }
     single<com.example.myapplication.agent.AgentApi> {
         com.example.myapplication.agent.HttpAgentApi(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
     }

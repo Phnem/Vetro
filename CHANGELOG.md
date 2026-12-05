@@ -1,5 +1,18 @@
 # Vetro changelog
 
+## v3.7.7-Alpha — December 5, 2026
+
+App version: `v3.7.7-Alpha`. Android version code: `377`.
+
+### New
+
+- Admin access for testing. A new "Admin access" row in the Developer section asks for a PIN on a numeric keypad of its own (the system keyboard never opens). When the server accepts it, this device alone gets an unlimited plan for 90 days: the AI agent shows "Unlimited", the monthly question quota and the ten-questions-in-ten-minutes pause no longer apply. The row also shows how long the access lasts and lets you remove it.
+- The server checks the PIN, not the app, and guards it against guessing: five wrong tries lock the device for 15 minutes, and sixty wrong tries across all devices lock new devices for an hour (devices that already had admin access are not affected). The PIN itself lives only on the server, as a hash.
+
+### Changed
+
+- The AI agent answers in the language of the question, and picks and orders the title cards itself: a request for "Мастер и Маргарита" shows Bulgakov's novel first.
+
 ## v3.7.6-Alpha — December 3, 2026
 
 App version: `v3.7.6-Alpha`. Android version code: `376`.

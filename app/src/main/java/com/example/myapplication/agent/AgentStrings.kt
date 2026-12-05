@@ -2,6 +2,9 @@ package com.example.myapplication.agent
 
 import com.example.myapplication.data.models.RatingScale
 
+/** С этого лимита сервер считает тариф безлимитным (PLAN_QUOTAS.admin в tools/books-api/src/subs.js). */
+internal const val UNLIMITED_FROM = 1_000_000
+
 internal class AgentStrings(private val ru: Boolean) {
     val title get() = text("ИИ-агент", "AI agent")
     val enable get() = text("Включить ИИ-агента", "Enable AI agent")
@@ -45,6 +48,8 @@ internal class AgentStrings(private val ru: Boolean) {
     )
 
     fun quota(value: AgentQuota): String {
+        // Админский доступ (см. AdminAccess.kt): сервер отдаёт условный миллион, показываем «без лимита».
+        if (value.limit >= UNLIMITED_FROM) return text("Без лимита", "Unlimited")
         val left = (value.limit - value.used).coerceAtLeast(0)
         return text("Осталось $left из ${value.limit}", "$left of ${value.limit} left")
     }
