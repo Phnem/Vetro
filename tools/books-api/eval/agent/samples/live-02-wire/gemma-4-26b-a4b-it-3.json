@@ -1,0 +1,36 @@
+{
+  "id": "b3a21944163c4ecc99a2900006b44a27",
+  "object": "chat.completion",
+  "created": 1796430527,
+  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_ada010ce6a6040e5a64a5d56",
+            "type": "function",
+            "function": {
+              "name": "add_to_collection",
+              "arguments": "{\"action_id\": \"add_arrival\", \"status\": \"planned\", \"vetro_id\": \"M00000084\"}{\"action_id\": \"add_frieren\", \"status\": \"planned\", \"vetro_id\": \"A00000053\"}{\"action_id\": \"add_monster\", \"status\": \"planned\", \"vetro_id\": \"A00000054\"}{\"action_id\": \"add_spirited_away\", \"status\": \"planned\", \"vetro_id\": \"A00000052\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls",
+      "logprobs": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1948,
+    "completion_tokens": 180,
+    "total_tokens": 2128,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 22.618183135986328
+  }
+}

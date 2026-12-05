@@ -1,0 +1,52 @@
+{
+  "id": "chatcmpl-8a10ed7e-396d-4de5-b58a-628fd76d2e36",
+  "object": "chat.completion",
+  "created": 1796430716,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "tool_calls": [
+          {
+            "id": "chatcmpl-tool-be9475320cee80c4",
+            "type": "function",
+            "function": {
+              "name": "search_collection",
+              "arguments": "{\"query\": \"Spirited Away\"}"
+            }
+          }
+        ],
+        "reasoning": "Found Spirited Away with Vetro id A00000052. Now I'll check the user's collection to see if they already have it.",
+        "reasoning_content": "Found Spirited Away with Vetro id A00000052. Now I'll check the user's collection to see if they already have it."
+      },
+      "logprobs": null,
+      "finish_reason": "tool_calls",
+      "stop_reason": 154829,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 1943,
+    "completion_tokens": 44,
+    "total_tokens": 1987,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 12.28809928894043
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

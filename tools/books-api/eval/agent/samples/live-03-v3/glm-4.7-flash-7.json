@@ -1,0 +1,42 @@
+{
+  "id": "chatcmpl-2d9ac595-5dd4-4fe1-904c-a6f8720bb7df",
+  "object": "chat.completion",
+  "created": 1796430719,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Spirited Away has been added to your collection as planned.",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "reasoning": "The add_to_collection call returned {\"status\":\"confirmed\"}, which means the user accepted the proposal. I should confirm to the user that Spirited Away has been added to their collection.",
+        "reasoning_content": "The add_to_collection call returned {\"status\":\"confirmed\"}, which means the user accepted the proposal. I should confirm to the user that Spirited Away has been added to their collection."
+      },
+      "logprobs": null,
+      "finish_reason": "stop",
+      "stop_reason": 154827,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 2052,
+    "completion_tokens": 51,
+    "total_tokens": 2103,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 13.142400741577148
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

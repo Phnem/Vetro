@@ -1,0 +1,37 @@
+{
+  "id": "949b857868804fbd8f8833efc04d20bf",
+  "object": "chat.completion",
+  "created": 1796430343,
+  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "『葬送のフリーレン』の重複が見つかりました。\n\n「葬送のフリーレン」（進捗18）に「Frieren」（進捗14）を統合することを提案します。よろしいですか？\n\n",
+        "reasoning_content": "The user wants to find duplicates for \"葬送のフリーレン\" (Frieren) and propose a merge.\nI have found two entries in the collection:\n1. `local-frieren` (Title: \"Frieren\", Type: \"anime\", Status: \"watching\", Rating: 8.2, Progress: 14)\n2. `local-frieren-copy` (Title: \"葬送のフリーレン\", Type: \"anime\", Status: \"on_hold\", Rating: 8.5, Progress: 18)\n\nI should propose merging them. I'll keep `local-frieren-copy` (since it has the exact title requested and slightly more progress/higher rating, though it's subjective, I'll just pick one) or `local-frieren`. Let's keep `local-frieren-copy` as the primary one since the user specifically mentioned the Japanese title. Actually, usually, it's better to keep the one with more progress or the one that seems more \"complete\". `local-frieren-copy` has 18 episodes.\n\nI will use `merge_duplicates`.",
+        "tool_calls": [
+          {
+            "id": "call_4d071ec0409b4316af5e0f58",
+            "type": "function",
+            "function": {
+              "name": "merge_duplicates",
+              "arguments": "{\"action_id\": \"merge-frieren-001\", \"drop_ids\": [\"local-frieren\"], \"keep_id\": \"local-frieren-copy\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls",
+      "logprobs": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1578,
+    "completion_tokens": 346,
+    "total_tokens": 1924,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 23.781818389892578
+  }
+}

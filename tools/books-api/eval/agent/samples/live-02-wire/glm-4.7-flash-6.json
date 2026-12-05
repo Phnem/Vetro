@@ -1,0 +1,42 @@
+{
+  "id": "chatcmpl-7c17edf4-2a7c-4215-a7a1-8300c6230913",
+  "object": "chat.completion",
+  "created": 1796430539,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Найдено только два названия из четырёх:\n\n1. **Прибытие** (Arrival, 2016) — фильм\n2. **Провожающая в последний путь Фрирен** (Frieren: Beyond Journey's End, 2023) — аниме\n\n\"Монстр\" и \"Унесённые призраками\" не найдены в каталоге.\n\nДобавить в планы найденные два названия?",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "reasoning": "Найдены только два названия из четырёх. \"Монстр\" и \"Унесённые призраками\" не найдены в каталоге. Нужно сообщить пользователю об этом и предложить добавить только найденные.",
+        "reasoning_content": "Найдены только два названия из четырёх. \"Монстр\" и \"Унесённые призраками\" не найдены в каталоге. Нужно сообщить пользователю об этом и предложить добавить только найденные."
+      },
+      "logprobs": null,
+      "finish_reason": "stop",
+      "stop_reason": 154827,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 1936,
+    "completion_tokens": 141,
+    "total_tokens": 2077,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 15.780399322509766
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

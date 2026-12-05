@@ -1,0 +1,42 @@
+{
+  "id": "chatcmpl-6f76de6d-2870-4cc6-a1bf-4e6f77a9e20d",
+  "object": "chat.completion",
+  "created": 1796429907,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Фильм «Прибытие» (2016) добавлен в ваши планы.",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "reasoning": "The user asked to find \"Arrival\" (Прибытие) from 2016 and add it to plans if not already there. I searched the catalogue, found the movie with Vetro id M00000084, checked the collection and found no existing entry, then proposed adding it with status \"planned\". The tool result shows \"confirmed\", so the addition was successful. I will inform the user in Russian that the movie has been added to their plans.",
+        "reasoning_content": "The user asked to find \"Arrival\" (Прибытие) from 2016 and add it to plans if not already there. I searched the catalogue, found the movie with Vetro id M00000084, checked the collection and found no existing entry, then proposed adding it with status \"planned\". The tool result shows \"confirmed\", so the addition was successful. I will inform the user in Russian that the movie has been added to their plans."
+      },
+      "logprobs": null,
+      "finish_reason": "stop",
+      "stop_reason": 154827,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 1872,
+    "completion_tokens": 115,
+    "total_tokens": 1987,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 14.482000350952148
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

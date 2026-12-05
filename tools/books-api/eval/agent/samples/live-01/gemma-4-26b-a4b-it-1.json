@@ -1,0 +1,36 @@
+{
+  "id": "7d7006c430df4f9e94721384186aaddb",
+  "object": "chat.completion",
+  "created": 1796429718,
+  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_99cc8145b2dd4273854214ab",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"kind\": \"movie\", \"query\": \"Прибытие\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls",
+      "logprobs": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1465,
+    "completion_tokens": 23,
+    "total_tokens": 1488,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 13.945453643798828
+  }
+}

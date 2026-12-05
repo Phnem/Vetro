@@ -20,6 +20,7 @@
 import { authorize } from "./access.js";
 import { handleAuth } from "./auth.js";
 import { handleSubs } from "./subs.js";
+import { handleAdmin } from "./admin.js";
 import { handleAgent } from "./agent.js";
 import { norm } from "./norm.js";
 import { MEDIA_COVER_PATH, MEDIA_ID_PATH, find, mediaBatch, mediaByExt, mediaById, mediaSearch } from "./media.js";
@@ -70,6 +71,7 @@ async function handle(request, env, ctx, principal) {
   const path = url.pathname;
   if (path.startsWith("/v1/auth/")) return handleAuth(request, env); // выдача токена установки по аттестации (src/auth.js)
   if (path.startsWith("/v1/subs/")) return handleSubs(request, env, ctx, principal); // перевод субтитров ИИ для подписчиков (src/subs.js), POST
+  if (path.startsWith("/v1/admin/")) return handleAdmin(request, env, principal); // админский доступ по PIN для тестирования (src/admin.js)
   if (path.startsWith("/v1/agent/")) {
     // Инструменты каталога агента идут по тем же маршрутам, что и приложение; свой cf-connecting-ip нужен для ограничения частоты в find/media.
     const catalog = async (p) => {

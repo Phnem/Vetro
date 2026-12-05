@@ -1,0 +1,76 @@
+{
+  "id": "chatcmpl-753c86e7-e2c3-4f25-a5f8-44947254847b",
+  "object": "chat.completion",
+  "created": 1796430536,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Найду эти названия в каталоге и добавлю в планы.",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "tool_calls": [
+          {
+            "id": "chatcmpl-tool-a49144b4fcd5db29",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Прибытие\", \"kind\": \"movie\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-ada11ae67ab07e17",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Фрирен\", \"kind\": \"anime\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-907adc758582aac1",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Монстр\", \"kind\": \"tv\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-ac87451733a9c1b5",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Унесённые призраками\", \"kind\": \"movie\"}"
+            }
+          }
+        ],
+        "reasoning": "Пользователь просит найти в каталоге четыре названия и добавить их в планы (status: \"planned\"). Названия:\n1. Прибытие (Arrival)\n2. Фрирен (Frieren)\n3. Монстр (Monster)\n4. Унесённые призраками (Spirited Away)\n\nМне нужно:\n1. Найти каждый из этих заголовков в каталоге с помощью search_catalog\n2. Получить точный Vetro id для каждого\n3. Добавить каждый в коллекцию с статусом \"planned\" с помощью add_to_collection\n\nНачну с поиска каждого названия.",
+        "reasoning_content": "Пользователь просит найти в каталоге четыре названия и добавить их в планы (status: \"planned\"). Названия:\n1. Прибытие (Arrival)\n2. Фрирен (Frieren)\n3. Монстр (Monster)\n4. Унесённые призраками (Spirited Away)\n\nМне нужно:\n1. Найти каждый из этих заголовков в каталоге с помощью search_catalog\n2. Получить точный Vetro id для каждого\n3. Добавить каждый в коллекцию с статусом \"planned\" с помощью add_to_collection\n\nНачну с поиска каждого названия."
+      },
+      "logprobs": null,
+      "finish_reason": "tool_calls",
+      "stop_reason": 154829,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 1682,
+    "completion_tokens": 222,
+    "total_tokens": 1904,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 17.33180046081543
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

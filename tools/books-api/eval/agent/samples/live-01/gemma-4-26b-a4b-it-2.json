@@ -1,0 +1,26 @@
+{
+  "id": "3e1d05aae21b4269a9a4da254d81b6f0",
+  "object": "chat.completion",
+  "created": 1796429722,
+  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Фильм «Прибытие» (2016) найден и добавлен в ваши планы."
+      },
+      "finish_reason": "stop",
+      "logprobs": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1694,
+    "completion_tokens": 25,
+    "total_tokens": 1719,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 16.081817626953125
+  }
+}

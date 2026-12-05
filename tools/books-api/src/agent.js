@@ -646,7 +646,7 @@ export async function handleAgent(request, env, ctx, principal, deps = {}) {
   let thinking = false; // рассуждение включается только у вопроса, за который взяли повышенный вес квоты
   try {
     if (newQuestion) {
-      const wait = await recentFloor(env, principal.id, now);
+      const wait = ent.plan === "admin" ? null : await recentFloor(env, principal.id, now); // админу частота не ограничивается
       if (wait) {
         await unlock();
         return json({ error: "rate_limited", retry_after: wait }, 429, { "retry-after": String(wait) });

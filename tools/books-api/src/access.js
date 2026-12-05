@@ -21,11 +21,12 @@ export function routeOf(path) {
   if (path.startsWith("/v1/auth/")) return "auth";
   if (path.startsWith("/v1/subs/")) return "subs";
   if (path.startsWith("/v1/agent/")) return "agent";
+  if (path.startsWith("/v1/admin/")) return "admin";
   return "other";
 }
 
 /** Маршруты, где тратятся деньги на модель: нужен токен установки даже в режиме open, ключи сторонних клиентов не годятся. */
-const PAID_ROUTES = new Set(["subs", "agent"]);
+const PAID_ROUTES = new Set(["subs", "agent", "admin"]);
 
 // --- криптография ----------------------------------------------------------------------------------------------
 

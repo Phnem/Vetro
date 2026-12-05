@@ -1,0 +1,52 @@
+{
+  "id": "chatcmpl-607d8ea2-3552-4f79-870a-61a0dca31c1c",
+  "object": "chat.completion",
+  "created": 1796430699,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "I'll check if you already own Spirited Away and then add it if you don't.",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "tool_calls": [
+          {
+            "id": "chatcmpl-tool-8c42e2b57abe24d8",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Spirited Away\"}"
+            }
+          }
+        ],
+        "reasoning": "The user wants to add \"Spirited Away\" to their collection, but only if they don't already own it. I need to:\n\n1. First search the catalogue to find the Vetro ID for Spirited Away\n2. Then check their collection to see if they already have it\n3. Only add it if they don't have it\n\nLet me start by searching for Spirited Away in the catalogue.",
+        "reasoning_content": "The user wants to add \"Spirited Away\" to their collection, but only if they don't already own it. I need to:\n\n1. First search the catalogue to find the Vetro ID for Spirited Away\n2. Then check their collection to see if they already have it\n3. Only add it if they don't have it\n\nLet me start by searching for Spirited Away in the catalogue."
+      },
+      "logprobs": null,
+      "finish_reason": "tool_calls",
+      "stop_reason": 154829,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 1831,
+    "completion_tokens": 119,
+    "total_tokens": 1950,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 14.402100563049316
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

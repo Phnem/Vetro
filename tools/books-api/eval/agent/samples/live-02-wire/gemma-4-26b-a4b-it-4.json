@@ -1,0 +1,26 @@
+{
+  "id": "9e442b5e807142efbcf398a9e5653034",
+  "object": "chat.completion",
+  "created": 1796430533,
+  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Я нашёл все четыре названия. Хочешь добавить их в «Запланировано»?\n\n1. Прибытие (фильм, 2016)\n2. Провожающая в последний путь Фрирен (аниме, 2023)\n3. Монстр (аниме, 2004)\n4. Унесённые призраками (аниме, 2001)"
+      },
+      "finish_reason": "stop",
+      "logprobs": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1999,
+    "completion_tokens": 99,
+    "total_tokens": 2098,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 20.87272834777832
+  }
+}

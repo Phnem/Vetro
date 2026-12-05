@@ -39,7 +39,8 @@
   },
   "quotas": {
     "pro": { "question": 150 },
-    "ultra": { "question": 500 }
+    "ultra": { "question": 500 },
+    "admin": { "question": 1000000 }
   },
   "tools": [
     {

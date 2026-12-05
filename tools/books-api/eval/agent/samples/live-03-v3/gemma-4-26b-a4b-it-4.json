@@ -1,0 +1,36 @@
+{
+  "id": "6120bbf264e5439fb404407e8d749345",
+  "object": "chat.completion",
+  "created": 1796430682,
+  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_de29d00f3bc6490da6a1e09b",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"kind\": \"movie\", \"query\": \"Прибытие\"}{\"kind\": \"anime\", \"query\": \"Фрирен\"}{\"kind\": \"anime\", \"query\": \"Монстр\"}{\"kind\": \"movie\", \"query\": \"Унесённые призраками\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls",
+      "logprobs": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1651,
+    "completion_tokens": 93,
+    "total_tokens": 1744,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 17.545454025268555
+  }
+}

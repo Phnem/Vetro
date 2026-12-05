@@ -1,0 +1,26 @@
+{
+  "id": "20024772b2e649ff93cc964c819ad612",
+  "object": "chat.completion",
+  "created": 1796430658,
+  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Spirited Away has been added to your collection."
+      },
+      "finish_reason": "stop",
+      "logprobs": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1877,
+    "completion_tokens": 16,
+    "total_tokens": 1893,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 17.499998092651367
+  }
+}

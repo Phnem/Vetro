@@ -1,0 +1,76 @@
+{
+  "id": "chatcmpl-85dd23bc-5eae-42cc-8e4d-8a0dbbeb8016",
+  "object": "chat.completion",
+  "created": 1796430785,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "tool_calls": [
+          {
+            "id": "chatcmpl-tool-94b016a5a54a2ee8",
+            "type": "function",
+            "function": {
+              "name": "add_to_collection",
+              "arguments": "{\"action_id\": \"add_arrival_20261204\", \"vetro_id\": \"M00000084\", \"status\": \"planned\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-95fca78b2846238b",
+            "type": "function",
+            "function": {
+              "name": "add_to_collection",
+              "arguments": "{\"action_id\": \"add_frieren_20261204\", \"vetro_id\": \"A00000053\", \"status\": \"planned\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-a5fea5d2134cb00e",
+            "type": "function",
+            "function": {
+              "name": "add_to_collection",
+              "arguments": "{\"action_id\": \"add_monster_20261204\", \"vetro_id\": \"A00000054\", \"status\": \"planned\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-acdf3fbd50dfddb1",
+            "type": "function",
+            "function": {
+              "name": "add_to_collection",
+              "arguments": "{\"action_id\": \"add_spirited_away_20261204\", \"vetro_id\": \"A00000052\", \"status\": \"planned\"}"
+            }
+          }
+        ],
+        "reasoning": "Теперь у меня есть все четыре Vetro id:\n- Прибытие: M00000084\n- Фрирен: A00000053\n- Монстр: A00000054\n- Унесённые призраками: A00000052\n\nТеперь добавлю их в коллекцию со статусом \"planned\".",
+        "reasoning_content": "Теперь у меня есть все четыре Vetro id:\n- Прибытие: M00000084\n- Фрирен: A00000053\n- Монстр: A00000054\n- Унесённые призраками: A00000052\n\nТеперь добавлю их в коллекцию со статусом \"planned\"."
+      },
+      "logprobs": null,
+      "finish_reason": "tool_calls",
+      "stop_reason": 154829,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 2264,
+    "completion_tokens": 220,
+    "total_tokens": 2484,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 20.459999084472656
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

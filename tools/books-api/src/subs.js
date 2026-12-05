@@ -23,7 +23,9 @@ import { prepareCues } from "./subs-parse.js";
 import { fetchSourceText, parseSourceQuery, searchSources, sourcesConfigured } from "./subs-sources.js";
 
 /** Переводов (серий) в месяц по тарифу. Серия считается один раз: повторный запрос того же файла квоту не тратит. */
-export const PLAN_QUOTAS = { pro: 60, ultra: 200 };
+export const PLAN_QUOTAS = { pro: 60, ultra: 200, admin: 1_000_000 };
+/** Квота «admin» — условная бесконечность: приложение показывает её как «без лимита». */
+export const UNLIMITED_FROM = 1_000_000;
 const MAX_BODY_CHARS = 700_000;
 const MAX_CUES = 4000;
 const CACHE_PREFIX = "subs/tr/";
@@ -37,9 +39,17 @@ export async function entitlementOf(env, installId, now) {
   const owner = (env.SUBS_FREE_INSTALLS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (owner.includes(installId)) return { plan: "ultra", expiresAt: null, source: "owner" };
   if (!env.DB) return null;
+  // Админский доступ по PIN (src/admin.js) старше платной подписки; нет таблицы — как будто его нет.
+  let admin = null;
+  try {
+    admin = await env.DB.prepare("SELECT expires_at FROM admin_installs WHERE install_id = ?1 AND expires_at > ?2").bind(installId, now).first();
+  } catch {
+    // таблицы нет (схема admin.sql не применена) — админского доступа нет
+  }
+  if (admin) return { plan: "admin", expiresAt: admin.expires_at, source: "admin" };
   const row = await env.DB.prepare("SELECT plan, expires_at FROM subs_entitlements WHERE install_id = ?1 AND (expires_at IS NULL OR expires_at > ?2)")
     .bind(installId, now).first();
-  return row && PLAN_QUOTAS[row.plan] ? { plan: row.plan, expiresAt: row.expires_at ?? null, source: "billing" } : null;
+  return row && row.plan !== "admin" && PLAN_QUOTAS[row.plan] ? { plan: row.plan, expiresAt: row.expires_at ?? null, source: "billing" } : null;
 }
 
 const monthOf = (now) => new Date(now).toISOString().slice(0, 7);

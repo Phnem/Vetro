@@ -1,0 +1,76 @@
+{
+  "id": "chatcmpl-ae46a9cc-455f-4e6b-a466-d8866f882e0a",
+  "object": "chat.completion",
+  "created": 1796430776,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Найду эти названия в каталоге и добавлю в планы.",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "tool_calls": [
+          {
+            "id": "chatcmpl-tool-8d76343b29e23ad7",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Прибытие\", \"kind\": \"movie\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-acaaef3cbb45382f",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Фрирен\", \"kind\": \"anime\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-b1570d1a749c440a",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Монстр\", \"kind\": \"tv\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-a29f5ad0b5258b60",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Унесённые призраками\", \"kind\": \"movie\"}"
+            }
+          }
+        ],
+        "reasoning": "Пользователь просит найти в каталоге четыре названия и добавить их в планы. Названия: \"Прибытие\", \"Фрирен\", \"Монстр\", \"Унесённые призраками\".\n\nМне нужно:\n1. Найти каждый из этих заголовков в каталоге с помощью search_catalog\n2. Добавить их в коллекцию с статусом \"planned\" с помощью add_to_collection\n\nСначала выполню поиск по каждому названию.",
+        "reasoning_content": "Пользователь просит найти в каталоге четыре названия и добавить их в планы. Названия: \"Прибытие\", \"Фрирен\", \"Монстр\", \"Унесённые призраками\".\n\nМне нужно:\n1. Найти каждый из этих заголовков в каталоге с помощью search_catalog\n2. Добавить их в коллекцию с статусом \"planned\" с помощью add_to_collection\n\nСначала выполню поиск по каждому названию."
+      },
+      "logprobs": null,
+      "finish_reason": "tool_calls",
+      "stop_reason": 154829,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 1852,
+    "completion_tokens": 191,
+    "total_tokens": 2043,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 17.13840103149414
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

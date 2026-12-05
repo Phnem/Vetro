@@ -1,0 +1,60 @@
+{
+  "id": "chatcmpl-f3af9531-01df-4bf8-b482-e4f8d9f04876",
+  "object": "chat.completion",
+  "created": 1796430777,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "tool_calls": [
+          {
+            "id": "chatcmpl-tool-9ec53021d5f863f2",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Монстр\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-a5a09a3c5f3e2a72",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Унесённые призраками\"}"
+            }
+          }
+        ],
+        "reasoning": "Поиск по \"Монстр\" и \"Унесённые призраками\" не дал результатов. Попробую поиск без фильтра по типу.",
+        "reasoning_content": "Поиск по \"Монстр\" и \"Унесённые призраками\" не дал результатов. Попробую поиск без фильтра по типу."
+      },
+      "logprobs": null,
+      "finish_reason": "tool_calls",
+      "stop_reason": 154829,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 2106,
+    "completion_tokens": 65,
+    "total_tokens": 2171,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 13.949000358581543
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

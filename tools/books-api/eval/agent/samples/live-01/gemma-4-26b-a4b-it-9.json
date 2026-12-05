@@ -1,0 +1,27 @@
+{
+  "id": "06e942555db04d338a7d434b035c4a63",
+  "object": "chat.completion",
+  "created": 1796430350,
+  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "\n",
+        "reasoning_content": "<|channel>"
+      },
+      "finish_reason": "stop",
+      "logprobs": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1721,
+    "completion_tokens": 4,
+    "total_tokens": 1725,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 15.754545211791992
+  }
+}

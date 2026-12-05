@@ -1,0 +1,36 @@
+{
+  "id": "4ab141c57c444abbb1350053e2966a0a",
+  "object": "chat.completion",
+  "created": 1796430655,
+  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_2893d5ed5eb640a09d58a355",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Spirited Away\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls",
+      "logprobs": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1631,
+    "completion_tokens": 18,
+    "total_tokens": 1649,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 15.318181991577148
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "7e8d94a964be439cab3418e507a5d321",
+  "object": "chat.completion",
+  "created": 1796430669,
+  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Я нашел дубликаты для «Фрирен». Предлагаю оставить запись с прогрессом 18 серий (葬送のフリーレン) и объединить её с первой.\n\n<|channel>thought\n<channel|>",
+        "tool_calls": [
+          {
+            "id": "call_71574ec54af44da39d74c7d7",
+            "type": "function",
+            "function": {
+              "name": "merge_duplicates",
+              "arguments": "{\"action_id\": \"merge_frieren_001\", \"drop_ids\": [\"local-frieren\"], \"keep_id\": \"local-frieren-copy\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls",
+      "logprobs": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1807,
+    "completion_tokens": 98,
+    "total_tokens": 1905,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 19.100000381469727
+  }
+}

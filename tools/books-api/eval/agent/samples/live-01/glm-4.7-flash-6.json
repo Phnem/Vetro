@@ -1,0 +1,60 @@
+{
+  "id": "chatcmpl-a9d824bc-a5c0-44e1-ace6-cd7ef7062177",
+  "object": "chat.completion",
+  "created": 1796429916,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "I'll check if you already have Spirited Away in your collection and then add it if not.",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "tool_calls": [
+          {
+            "id": "chatcmpl-tool-bbdc523effddc49a",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Spirited Away\", \"kind\": \"movie\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-baa7bc978a0a8f13",
+            "type": "function",
+            "function": {
+              "name": "search_collection",
+              "arguments": "{\"query\": \"Spirited Away\", \"type\": \"movie\"}"
+            }
+          }
+        ],
+        "reasoning": "The user wants to add \"Spirited Away\" to their collection, but only if they don't already own it. I need to:\n\n1. First search the catalogue to find the correct Vetro id for Spirited Away\n2. Then check their collection to see if it's already there\n3. If not, propose adding it\n\nLet me start by searching for Spirited Away in the catalogue.",
+        "reasoning_content": "The user wants to add \"Spirited Away\" to their collection, but only if they don't already own it. I need to:\n\n1. First search the catalogue to find the correct Vetro id for Spirited Away\n2. Then check their collection to see if it's already there\n3. If not, propose adding it\n\nLet me start by searching for Spirited Away in the catalogue."
+      },
+      "logprobs": null,
+      "finish_reason": "tool_calls",
+      "stop_reason": 154829,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 1661,
+    "completion_tokens": 143,
+    "total_tokens": 1804,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 14.340700149536133
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

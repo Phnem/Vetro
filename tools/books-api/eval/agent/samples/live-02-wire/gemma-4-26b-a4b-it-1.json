@@ -1,0 +1,75 @@
+{
+  "id": "chatcmpl-58b7b926-6534-47e7-829b-2586b5498035",
+  "object": "chat.completion",
+  "created": 1796430522,
+  "model": "@cf/google/gemma-4-26b-a4b-it",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "tool_calls": [
+          {
+            "id": "chatcmpl-tool-932246a089bf0e52",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"kind\": \"movie\", \"query\": \"Прибытие\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-a347d5080bd32962",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"kind\": \"anime\", \"query\": \"Фрирен\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-857877e6374b4ff3",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"kind\": \"anime\", \"query\": \"Монстр\"}"
+            }
+          },
+          {
+            "id": "chatcmpl-tool-a725bfe6acd3f758",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"kind\": \"movie\", \"query\": \"Унесённые призраками\"}"
+            }
+          }
+        ],
+        "reasoning": null
+      },
+      "logprobs": null,
+      "finish_reason": "tool_calls",
+      "stop_reason": 50,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 1476,
+    "completion_tokens": 93,
+    "total_tokens": 1569,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 15.954545021057129
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

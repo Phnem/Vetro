@@ -1,0 +1,52 @@
+{
+  "id": "chatcmpl-57b726a0-1437-435b-8e61-e5cdb1189b93",
+  "object": "chat.completion",
+  "created": 1796429905,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "tool_calls": [
+          {
+            "id": "chatcmpl-tool-967c188a5c9aedb8",
+            "type": "function",
+            "function": {
+              "name": "search_collection",
+              "arguments": "{\"query\": \"Прибытие\", \"type\": \"movie\"}"
+            }
+          }
+        ],
+        "reasoning": "Нашёл фильм: M00000084, \"Прибытие\" (Arrival), 2016 год. Теперь проверю коллекцию, чтобы убедиться, что его нет.",
+        "reasoning_content": "Нашёл фильм: M00000084, \"Прибытие\" (Arrival), 2016 год. Теперь проверю коллекцию, чтобы убедиться, что его нет."
+      },
+      "logprobs": null,
+      "finish_reason": "tool_calls",
+      "stop_reason": 154829,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 1746,
+    "completion_tokens": 57,
+    "total_tokens": 1803,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 11.677799224853516
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

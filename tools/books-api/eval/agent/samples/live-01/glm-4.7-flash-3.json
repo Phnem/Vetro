@@ -1,0 +1,52 @@
+{
+  "id": "chatcmpl-56998d0b-4ad2-4701-80be-91e465d05292",
+  "object": "chat.completion",
+  "created": 1796429902,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Сначала найду фильм в каталоге.",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "tool_calls": [
+          {
+            "id": "chatcmpl-tool-808c68d9cb6cc20c",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"query\": \"Прибытие\", \"kind\": \"movie\"}"
+            }
+          }
+        ],
+        "reasoning": "Пользователь просит найти фильм \"Прибытие\" 2016 года и добавить его в планы, если его ещё нет.\n\nМне нужно:\n1. Сначала найти этот фильм в каталоге\n2. Проверить, есть ли он уже в коллекции пользователя\n3. Если нет - добавить в коллекцию со статусом \"planned\"\n\nСначала поищу фильм в каталоге. Название \"Прибытие\" - это перевод названия фильма \"Arrival\" 2016 года.",
+        "reasoning_content": "Пользователь просит найти фильм \"Прибытие\" 2016 года и добавить его в планы, если его ещё нет.\n\nМне нужно:\n1. Сначала найти этот фильм в каталоге\n2. Проверить, есть ли он уже в коллекции пользователя\n3. Если нет - добавить в коллекцию со статусом \"planned\"\n\nСначала поищу фильм в каталоге. Название \"Прибытие\" - это перевод названия фильма \"Arrival\" 2016 года."
+      },
+      "logprobs": null,
+      "finish_reason": "tool_calls",
+      "stop_reason": 154829,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 1671,
+    "completion_tokens": 133,
+    "total_tokens": 1804,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 14.031700134277344
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

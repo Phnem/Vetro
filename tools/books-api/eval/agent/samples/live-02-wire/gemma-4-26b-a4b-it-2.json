@@ -1,0 +1,36 @@
+{
+  "id": "0199a32408664f34a901dac3c7398a83",
+  "object": "chat.completion",
+  "created": 1796430526,
+  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_27cfea1ce799432db974112b",
+            "type": "function",
+            "function": {
+              "name": "search_catalog",
+              "arguments": "{\"kind\": \"anime\", \"query\": \"Унесённые призраками\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls",
+      "logprobs": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1826,
+    "completion_tokens": 31,
+    "total_tokens": 1857,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 17.44545555114746
+  }
+}
