@@ -21,6 +21,8 @@ internal data class AgentChatTurn(
     /** A2UI-поверхность с карточками каталога; приходит только на вопрос с явным режимом. */
     val surface: JsonObject? = null,
     val thinking: Boolean = false,
+    /** Подпись вложений восстановленного хода: сами вложения после ответа не хранятся. */
+    val note: String = "",
 )
 
 internal data class AgentChatState(
@@ -44,6 +46,34 @@ internal class AgentLoop(
     fun decide(actionId: String, accept: Boolean) {
         val (activeId, decision) = activeDecision ?: return
         if (activeId == actionId) decision.complete(accept)
+    }
+
+    /** Вернуть сохранённый разговор на экран и в историю для сервера. Не трогает идущий вопрос. */
+    fun restore(conversation: AgentConversation) {
+        if (mutex.isLocked) return
+        history = conversation.history
+        mutableState.update { state ->
+            state.copy(turns = conversation.turns.map {
+                AgentChatTurn(it.question, it.answer, surface = it.surface, thinking = it.thinking, note = it.note)
+            })
+        }
+    }
+
+    /** Забыть разговор и начать новый. Не трогает идущий вопрос. */
+    fun reset() {
+        if (mutex.isLocked) return
+        history = emptyList()
+        mutableState.update { it.copy(turns = emptyList()) }
+    }
+
+    /** Завершённые ходы для сохранения; null, пока отвеченных вопросов нет. */
+    fun snapshot(id: String, mode: AgentMode, now: Long): AgentConversation? {
+        val done = mutableState.value.turns.filter { it.answer != null }
+        if (done.isEmpty()) return null
+        val stored = done.map {
+            StoredTurn(it.question, it.answer.orEmpty(), AgentAttachments.note(it.attachments).ifEmpty { it.note }, it.surface, it.thinking)
+        }
+        return AgentConversation(id, AgentChatHistory.titleOf(stored.first().question, stored.first().note), mode, now, history, stored)
     }
 
     suspend fun send(
