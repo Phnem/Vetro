@@ -4,9 +4,6 @@ import com.example.myapplication.media.subtitles.sync.SyncCorrection
 import com.example.myapplication.media.subtitles.sync.SyncState
 import com.example.myapplication.media.subtitles.sync.SyncVerdict
 import com.example.myapplication.media.subtitles.sync.syncKeyOf
-import com.example.myapplication.media.subtitles.whisper.ModelState
-import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
-import com.example.myapplication.media.subtitles.whisper.WhisperModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -14,10 +11,7 @@ import org.junit.Test
 
 class SubtitleSyncMenuTest {
     private val base = OpenSubtitlesUi(configured = true, offers = emptyList(), searching = false)
-    private val whisper = WhisperUi(
-        true, WhisperModel.SMALL, ModelState.Absent, WhisperModel.SMALL, WhisperLanguage.AUTO, null,
-        showing = false, durationKnown = true,
-    )
+    private val whisper = WhisperUi(entitled = true, durationKnown = true)
 
     private fun sync(state: SyncState?) = subtitleMenu(SubtitlePage.SYNC, emptyList(), base.copy(sync = state), whisper, ru = true)
     private fun fix(offsetMs: Long, scale: Double = 1.0, drift: Boolean = false) =
@@ -35,7 +29,7 @@ class SubtitleSyncMenuTest {
 
     @Test
     fun `the open page rides up as a parent with the id of its root row`() {
-        val parent = subtitleParents(SubtitlePage.SYNC, 0, ru = true).single()
+        val parent = subtitleParents(SubtitlePage.SYNC, ru = true).single()
         val root = subtitleMenu(SubtitlePage.ROOT, emptyList(), base.copy(sync = SyncState.Idle), whisper, ru = true)
         assertEquals(root.single { it.label == "Синхронизация" }.id, parent.id)
         assertEquals("page:ROOT", parent.action)

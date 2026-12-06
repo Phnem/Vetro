@@ -12,9 +12,6 @@ import com.example.myapplication.media.subtitles.WhisperUi
 import com.example.myapplication.media.subtitles.activeSubtitleSource
 import com.example.myapplication.media.subtitles.cloudSource
 import com.example.myapplication.media.subtitles.subtitleMenu
-import com.example.myapplication.media.subtitles.whisper.ModelState
-import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
-import com.example.myapplication.media.subtitles.whisper.WhisperModel
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -125,6 +122,12 @@ class CloudSubtitlesTest {
             return next
         }
         override suspend fun sources(query: WyzieQuery): List<WyzieOffer> = emptyList()
+        var file: CloudFile = CloudFile.Failed(CloudTranslation.Failure(CloudFailure.SERVER))
+        var fileCalls = 0
+        override suspend fun file(ref: String): CloudFile {
+            fileCalls++
+            return file
+        }
     }
 
     private fun sourceTrack(text: String = "1\n00:00:01,000 --> 00:00:02,000\nHello\n\n"): VetroSubtitleTrack {
@@ -186,35 +189,26 @@ class CloudSubtitlesTest {
 
     // ---- меню ----
 
-    private val whisper = WhisperUi(true, WhisperModel.SMALL, ModelState.Absent, WhisperModel.SMALL, WhisperLanguage.AUTO, null, showing = false, durationKnown = true)
+    private val whisper = WhisperUi(entitled = true, durationKnown = true)
     private fun os(offers: List<SubtitleOffer> = listOf(offer), cloud: CloudUi? = CloudUi(), configured: Boolean = true, searching: Boolean = false) =
         OpenSubtitlesUi(configured = configured, offers = offers, searching = searching, cloud = cloud)
 
     @Test
-    fun `the AI section appears only with a subscription`() {
+    fun `the search row is there with or without a subscription`() {
         fun root(ui: OpenSubtitlesUi) = subtitleMenu(SubtitlePage.ROOT, emptyList(), ui, whisper, ru = true).map { it.label }
-        assertEquals(listOf("Выкл", "OpenSubtitles", "Генерация субтитров", "Перевод ИИ"), root(os()))
-        assertEquals(listOf("Выкл", "OpenSubtitles", "Генерация субтитров"), root(os(cloud = null)))
+        assertEquals(listOf("Выкл", "Поиск субтитров", "Генерация субтитров", "OpenSubtitles"), root(os()))
+        assertEquals(listOf("Выкл", "Поиск субтитров", "Генерация субтитров", "OpenSubtitles"), root(os(cloud = null)))
     }
 
     @Test
-    fun `the AI page lists languages keyed to the cloud track of the source file`() {
-        val page = subtitleMenu(SubtitlePage.CLOUD, emptyList(), os(), whisper, ru = true)
-        val russian = page.first { it.id == "cl:ru" }
-        assertEquals("cloud:ru", russian.action)
+    fun `translation rows are keyed to the cloud track of the source file`() {
+        val page = subtitleMenu(SubtitlePage.SEARCH, emptyList(), os(), whisper, ru = true)
+        val russian = page.first { it.id == "ai:ru" }
+        assertEquals("search:ru", russian.action)
         assertEquals(cloudTrackKey(42, "ru").toString(), russian.externalKey)
         assertFalse("выбор языка закрывает меню", russian.keepsMenuOpen)
-        assertEquals(SubtitleMenuAction.CloudTranslate("ru"), SubtitleMenuAction.decode(russian.action))
-        assertNotNull(page.firstOrNull { it.id == "cl:ja" })
-    }
-
-    @Test
-    fun `the AI page explains why it is empty`() {
-        fun labels(ui: OpenSubtitlesUi) = subtitleMenu(SubtitlePage.CLOUD, emptyList(), ui, whisper, ru = true).map { it.label }
-        assertEquals(listOf("Нужен ключ OpenSubtitles в «Источниках»"), labels(os(offers = emptyList(), configured = false)))
-        assertEquals(listOf("Поиск субтитров…"), labels(os(offers = emptyList(), searching = true)))
-        assertEquals(listOf("Для этой серии нет файла субтитров"), labels(os(offers = emptyList())))
-        assertEquals(listOf("Переводим серию…"), labels(os(cloud = CloudUi(busy = true))))
+        assertEquals(SubtitleMenuAction.SearchLanguage("ru"), SubtitleMenuAction.decode(russian.action))
+        assertNotNull(page.firstOrNull { it.id == "ai:ja" })
     }
 
     private val wyzieEn = WyzieOffer(ref = "ref-en", language = "en", release = "WEB", hearingImpaired = false)
@@ -268,19 +262,79 @@ class CloudSubtitlesTest {
     }
 
     @Test
-    fun `the AI page works with server files alone, without an OpenSubtitles account`() {
+    fun `search works with server files alone, without an OpenSubtitles account`() {
         val ui = os(offers = emptyList(), configured = false, cloud = CloudUi(wyzie = listOf(wyzieEn), sourcesEnabled = true))
-        val page = subtitleMenu(SubtitlePage.CLOUD, emptyList(), ui, whisper, ru = true)
-        assertEquals(cloudTrackKey(CloudSource.Wyzie(wyzieEn).key, "ru").toString(), page.first { it.id == "cl:ru" }.externalKey)
-        val searching = subtitleMenu(SubtitlePage.CLOUD, emptyList(), os(offers = emptyList(), configured = false, cloud = CloudUi(sourcesEnabled = true, searching = true)), whisper, ru = true)
-        assertEquals(listOf("Поиск субтитров…"), searching.map { it.label })
-        val none = subtitleMenu(SubtitlePage.CLOUD, emptyList(), os(offers = emptyList(), configured = false, cloud = CloudUi(sourcesEnabled = true)), whisper, ru = true)
-        assertEquals(listOf("Для этой серии нет файла субтитров"), none.map { it.label })
+        val page = subtitleMenu(SubtitlePage.SEARCH, emptyList(), ui, whisper, ru = true)
+        assertEquals(cloudTrackKey(CloudSource.Wyzie(wyzieEn).key, "ru").toString(), page.first { it.id == "ai:ru" }.externalKey)
+        assertEquals(CloudSource.Wyzie(wyzieEn).key.toString(), page.first { it.id == "sr:en" }.externalKey)
     }
 
     @Test
     fun `a cloud track marks its own source, not OpenSubtitles`() {
-        assertEquals(SubtitleSource.CLOUD, activeSubtitleSource(emptyList(), os(cloud = CloudUi(active = true)).copy(active = false), whisper))
+        assertEquals(SubtitleSource.SEARCH, activeSubtitleSource(emptyList(), os(cloud = CloudUi(searchActive = true)).copy(active = false), whisper))
+        assertEquals(SubtitleSource.GENERATED, activeSubtitleSource(emptyList(), os(cloud = CloudUi(generatedActive = true)).copy(active = false), whisper))
         assertEquals(SubtitleSource.OPENSUBTITLES, activeSubtitleSource(emptyList(), os().copy(active = true), whisper))
+    }
+
+    @Test
+    fun `track keys tell apart server files, translated files and translated generations`() {
+        val wyzie = CloudSource.Wyzie(wyzieEn).key
+        assertTrue(isWyzieFileKey(wyzie))
+        assertFalse(isCloudTrackKey(wyzie))
+        val translated = cloudTrackKey(wyzie, "ru")
+        assertTrue(isCloudTrackKey(translated))
+        assertFalse(isGeneratedTrackKey(translated))
+        assertFalse(isWyzieFileKey(translated))
+        val generated = CloudSource.Generated("whisper|1|s1|e1", "ja", "x").key
+        assertFalse(isWyzieFileKey(generated))
+        val generatedTrack = cloudTrackKey(generated, "ru")
+        assertTrue(isCloudTrackKey(generatedTrack))
+        assertTrue(isGeneratedTrackKey(generatedTrack))
+        assertEquals("ключ стабилен", generated, CloudSource.Generated("whisper|1|s1|e1", "", "y").key)
+        assertTrue(generated != CloudSource.Generated("whisper|1|s1|e2", "ja", "x").key)
+    }
+
+    @Test
+    fun `a generated transcript is translated from its own text, with an unknown speech language left to the server`() = runBlocking {
+        val api = FakeApi(done)
+        val service = CloudSubtitleService(api, { SubtitleLoad.Failed }, tmp.newFolder("out"))
+        val srt = "1\n00:00:01,000 --> 00:00:02,000\nHello\n\n"
+        val result = service.translate(CloudSource.Generated("k1", "en", srt), "ru", CloudMeta(), 0, true) as CloudResult.Loaded
+        val request = api.requests.single()
+        assertEquals(srt, request.srt)
+        assertNull(request.sourceRef)
+        assertEquals("en", request.providerLanguage)
+        assertTrue(isGeneratedTrackKey(result.track.id!!.removePrefix("opensubtitles:").toLong()))
+        service.translate(CloudSource.Generated("k2", "", srt), "ru", CloudMeta(), 0, true)
+        assertNull(api.requests.last().providerLanguage)
+    }
+
+    @Test
+    fun `a server file is loaded as is, cached on disk and keeps its own language`() = runBlocking {
+        val api = FakeApi(done).apply { file = CloudFile.Text("1\n00:00:01,000 --> 00:00:02,000\nHello\n\n") }
+        val service = CloudSubtitleService(api, { SubtitleLoad.Failed }, tmp.newFolder("out"))
+        val loaded = service.loadWyzie(wyzieEn, ru = true) as CloudResult.Loaded
+        assertEquals("opensubtitles:${CloudSource.Wyzie(wyzieEn).key}", loaded.track.id)
+        assertEquals("en", loaded.track.lang)
+        assertEquals("Английский", loaded.track.label)
+        assertEquals("application/x-subrip", loaded.track.mimeType)
+        assertEquals(0, api.requests.size)
+        service.loadWyzie(wyzieEn, ru = true)
+        assertEquals("повторно файл не запрашивается", 1, api.fileCalls)
+
+        api.file = CloudFile.Text("\uFEFFWEBVTT\n\n00:01.000 --> 00:02.000\nHi\n")
+        val vtt = service.loadWyzie(wyzieJa, ru = false) as CloudResult.Loaded
+        assertEquals("text/vtt", vtt.track.mimeType)
+        assertEquals("Japanese", vtt.track.label)
+    }
+
+    @Test
+    fun `a server file that cannot be fetched is a cloud failure, nothing is cached`() = runBlocking {
+        val api = FakeApi(done)
+        val dir = tmp.newFolder("out")
+        val service = CloudSubtitleService(api, { SubtitleLoad.Failed }, dir)
+        api.file = CloudFile.Failed(CloudTranslation.Failure(CloudFailure.SUBSCRIPTION_REQUIRED))
+        assertEquals(CloudResult.Cloud(CloudTranslation.Failure(CloudFailure.SUBSCRIPTION_REQUIRED)), service.loadWyzie(wyzieEn, true))
+        assertEquals(0, dir.listFiles().orEmpty().size)
     }
 }

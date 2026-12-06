@@ -274,7 +274,8 @@ private fun searchRows(embedded: List<SubtitleOption>, openSubtitles: OpenSubtit
     val wyzie = cloud?.wyzie.orEmpty()
     val byEmbeddedLanguage = embedded.filter { it.language != null }.groupBy { it.language!! }
     val byWyzieLanguage = wyzie.groupBy { iso2(it.language) ?: it.language }
-    val found = embedded.isNotEmpty() || wyzie.isNotEmpty()
+    // Файлы OpenSubtitles пользователя — тоже находка: из них ИИ переведёт на любой язык, хотя сами они живут в своём разделе.
+    val found = embedded.isNotEmpty() || wyzie.isNotEmpty() || openSubtitles.offers.isNotEmpty()
     if (!found) {
         add(
             when {
