@@ -27,6 +27,12 @@ object DevPreferencesKeys {
      */
     val FULL_BLEED_CARDS = booleanPreferencesKey("dev_full_bleed_cards")
 
+    /**
+     * «ИИ-остров»: протяжка главной вниз вместо pull-to-refresh открывает чат с ИИ из выреза камеры, кнопка
+     * быстрого ИИ у поиска убирается. Отсутствие ключа = ВЫКЛ. См. `ui/home/island/AiIsland.kt`.
+     */
+    val AI_ISLAND = booleanPreferencesKey("dev_ai_island")
+
     /** Избранные в горизонтальной ленте над коллекцией. Отсутствие ключа = ВЫКЛ. */
     val EXPERIMENTAL_GRID = booleanPreferencesKey("dev_experimental_grid")
 

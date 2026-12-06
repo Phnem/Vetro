@@ -32,6 +32,7 @@ import com.kyant.backdrop.Backdrop
 import com.phnem.vetro.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -151,11 +152,15 @@ internal class AgentQuickState(
         modifier: Modifier = Modifier,
         onOpenFull: ((String?) -> Unit)? = null,
         onOpenEntry: (String) -> Unit = {},
+        focusDelayMs: Long = 0L,
     ) {
         val palette = rememberAgentPalette()
         val state by loop.state.collectAsStateWithLifecycle()
         val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        LaunchedEffect(Unit) {
+            if (focusDelayMs > 0) delay(focusDelayMs)
+            runCatching { focus.requestFocus() }
+        }
         val close = { cancel(); onClose() }
         BackHandler(onBack = close)
         AgentPageFrame(

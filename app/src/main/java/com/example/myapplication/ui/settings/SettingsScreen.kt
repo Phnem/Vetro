@@ -852,6 +852,7 @@ fun SettingsScreen(
                                 onFpsOverlayToggle = { performHaptic(view, Haptic.Light); viewModel.setDevFpsOverlay(it) },
                                 onFullBleedCardsToggle = { performHaptic(view, Haptic.Light); viewModel.setDevFullBleedCards(it) },
                                 onExperimentalGridToggle = { performHaptic(view, Haptic.Light); viewModel.setDevExperimentalGrid(it) },
+                                onAiIslandToggle = { performHaptic(view, Haptic.Light); viewModel.setDevAiIsland(it) },
                                 onLegacySplashToggle = { performHaptic(view, Haptic.Light); viewModel.setDevLegacySplash(it) },
                                 onAlphaUpdatesToggle = { performHaptic(view, Haptic.Light); viewModel.setDevAlphaUpdates(it) },
                                 onExportLogs = { performHaptic(view, Haptic.Light); viewModel.exportLogs(context) },
@@ -1134,6 +1135,7 @@ private fun DeveloperGroups(
     onFpsOverlayToggle: (Boolean) -> Unit,
     onFullBleedCardsToggle: (Boolean) -> Unit,
     onExperimentalGridToggle: (Boolean) -> Unit,
+    onAiIslandToggle: (Boolean) -> Unit,
     onLegacySplashToggle: (Boolean) -> Unit,
     onAlphaUpdatesToggle: (Boolean) -> Unit,
     onExportLogs: () -> Unit,
@@ -1208,6 +1210,26 @@ private fun DeveloperGroups(
                             IosSwitch(
                                 checked = uiState.devExperimentalGrid,
                                 onCheckedChange = onExperimentalGridToggle,
+                            )
+                        },
+                    )
+                },
+                {
+                    val ru = strings.languageName == "RU"
+                    IosRow(
+                        title = if (ru) "ИИ-остров" else "AI island",
+                        subtitle = if (ru) {
+                            "Тяните главную вниз: чат с ИИ раскрывается из выреза камеры. Вместо обновления списка и кнопки у поиска; нужен включённый ИИ-агент"
+                        } else {
+                            "Pull the home screen down and the AI chat opens from the camera cutout. Replaces pull-to-refresh and the search button; needs the AI agent enabled"
+                        },
+                        isDark = isDark,
+                        icon = Icons.Filled.Code,
+                        iconBackground = devIcon,
+                        trailing = {
+                            IosSwitch(
+                                checked = uiState.devAiIsland,
+                                onCheckedChange = onAiIslandToggle,
                             )
                         },
                     )
