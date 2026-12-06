@@ -109,7 +109,7 @@ test("манифест инструментов отдаётся приложе�
   const res = await handleAgent(new Request("https://api.test/v1/agent/tools"), { AGENT_MODE: "on" }, null, principal, { now: NOW });
   const body = await res.json();
   assert.equal(body.skill, manifest.version);
-  assert.deepEqual(body.tools.filter((t) => t.where === "server").map((t) => t.name), ["search_catalog", "get_catalog_item", "show_titles"]);
+  assert.deepEqual(body.tools.filter((t) => t.where === "server").map((t) => t.name), ["search_catalog", "get_catalog_item", "show_titles", "show_collection"]);
   assert.ok(body.tools.filter((t) => t.write).every((t) => t.parameters.required.includes("action_id")));
 });
 
@@ -219,7 +219,7 @@ test("id сохраняется строкой, строковая оценка 
 test("инструменты телефона без client_tools модели не видны", async () => {
   const ai = fakeAi(reply("ок"));
   await chat({ messages: [user("привет")], client_tools: undefined }, { ai });
-  assert.deepEqual(ai.calls[0].request.tools.map((t) => t.function.name), ["search_catalog", "get_catalog_item", "show_titles"]);
+  assert.deepEqual(ai.calls[0].request.tools.map((t) => t.function.name), ["search_catalog", "get_catalog_item", "show_titles", "show_collection"]);
 });
 
 test("продолжение требует действующий идентификатор той же установки", async () => {
@@ -759,4 +759,56 @@ test("промпт: модель должна думать, а не переск
   assert.match(prompt, /call show_titles/);
   const tools = ai.calls[0].request.tools.map((t) => t.function.name);
   assert.ok(tools.includes("show_titles"));
+});
+
+// --- карточки коллекции ---------------------------------------------------------------------------------------------
+const entry = (id, title, extra = {}) => ({ id, title, type: "anime", status: "watching", progress: { completed: 3, total: 12 }, ...extra });
+
+/** Первый шаг: модель просит find_duplicates, телефон отвечает группами; дальше — продолжение того же вопроса. */
+async function afterDuplicates(groups, ...script) {
+  const first = await chat({ mode: "full", messages: [user("есть ли у меня дубли?")] }, { ai: fakeAi(reply("", [["d1", "find_duplicates", {}]])) });
+  const need = first.events.at(-1);
+  assert.equal(need.t, "need_tools");
+  const history = continued("есть ли у меня дубли?", need, JSON.stringify({ groups }));
+  history.find((m) => m.role === "tool").name = "find_duplicates";
+  return chat({ mode: "full", messages: history, question_id: need.question_id }, { ai: fakeAi(...script), db: first.db });
+}
+
+test("карточки коллекции: выбор модели рисуется карточками с открытием, у группы дублей есть «Оставить эту»", async () => {
+  const groups = [[entry("l1", "Блич"), entry("l2", "Bleach", { rating: 8 })], [entry("l3", "Ван-Пис"), entry("l4", "Другое аниме")]];
+  const { events } = await afterDuplicates(groups, reply("", [["c2", "show_collection", { ids: ["l1", "l2", "ghost"] }]]), reply("Нашёл пару кандидатов; это лишь догадки."));
+  const byId = surfaceOf(events);
+  assert.ok(byId, "поверхность есть");
+  assert.equal([...byId.values()].filter((c) => c.component === "Card").length, 2, "выбраны только l1 и l2, выдуманный ghost отброшен");
+  assert.equal(byId.get("ci0").url, "collection://l1");
+  assert.deepEqual(byId.get("copen0").action.event, { name: "open_entry", context: { id: "l1" } });
+  assert.match(byId.get("ckeep0").action.event.context.text, /l1.*l2/s);
+  assert.ok(byId.get("cgh0"), "заголовок группы дублей");
+  const tool = events.find((e) => e.t === "done").append.find((m) => m.name === "show_collection");
+  assert.deepEqual(JSON.parse(tool.content), { shown: ["l1", "l2"], unknown: ["ghost"] });
+});
+
+test("карточки коллекции: без show_collection группы дублей показываются как есть, без результатов телефона поверхности нет", async () => {
+  const { events } = await afterDuplicates([[entry("l1", "A"), entry("l2", "A (2)")]], reply("Вот кандидаты."));
+  assert.equal([...surfaceOf(events).values()].filter((c) => c.component === "Card").length, 2);
+  const plain = await chat({ mode: "full", messages: [user("привет")] }, { ai: fakeAi(reply("Привет.")) });
+  assert.equal(surfaceOf(plain.events), null);
+});
+
+test("карточки коллекции: show_collection без известных id возвращает ошибку модели", async () => {
+  const { events } = await afterDuplicates([[entry("l1", "A"), entry("l2", "B")]], reply("", [["c2", "show_collection", { ids: ["zzz"] }]]), reply("Не нашёл."));
+  const tool = events.find((e) => e.t === "done").append.find((m) => m.name === "show_collection");
+  assert.equal(JSON.parse(tool.content).error, "unknown_ids");
+});
+
+test("удаление: delete_from_collection — запись телефона с карточкой подтверждения, до пяти id", async () => {
+  const del = manifest.tools.find((t) => t.name === "delete_from_collection");
+  assert.equal(del.where, "phone");
+  assert.equal(del.write, true);
+  assert.ok(checkValue(del.parameters, { action_id: "a", ids: [] }).error);
+  assert.ok(checkValue(del.parameters, { action_id: "a", ids: ["1", "2", "3", "4", "5", "6"] }).error);
+  const ai = fakeAi(reply("", [["x1", "delete_from_collection", { action_id: "m", ids: ["l1", "l2"] }]]));
+  const { events } = await chat({ mode: "full", messages: [user("удали обе")] }, { ai });
+  const call = events.find((e) => e.t === "tool_call");
+  assert.deepEqual([call.name, call.confirm, call.args.action_id, call.args.ids], ["delete_from_collection", true, "x1", ["l1", "l2"]]);
 });

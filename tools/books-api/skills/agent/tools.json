@@ -83,6 +83,19 @@
       }
     },
     {
+      "name": "show_collection",
+      "where": "server",
+      "write": false,
+      "description": "Choose which entries of the user's own collection they see as cards under your reply, in the order to show. Call it after search_collection, get_collection_item or find_duplicates and write only one short sentence: never list titles as text. For duplicates pass every entry of each group, group after group (at most 12 ids). Only local ids returned by the collection tools in this question are accepted. The cards open the entry, so the user can check it themselves.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 12, "description": "Local collection ids in the order to show them." }
+        },
+        "required": ["ids"]
+      }
+    },
+    {
       "name": "search_collection",
       "where": "phone",
       "write": false,
@@ -200,6 +213,20 @@
           "drop_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 10 }
         },
         "required": ["action_id", "keep_id", "drop_ids"]
+      }
+    },
+    {
+      "name": "delete_from_collection",
+      "where": "phone",
+      "write": true,
+      "description": "Propose removing entries from the user's collection (not a merge: nothing is transferred). Only after the user clearly asked to delete or remove them. The user sees a confirmation card listing the titles; nothing is deleted until they press it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action_id": { "type": "string" },
+          "ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 5, "description": "Local collection ids to remove." }
+        },
+        "required": ["action_id", "ids"]
       }
     }
   ]
