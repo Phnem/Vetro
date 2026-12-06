@@ -53,6 +53,36 @@ class AgentToolsTest {
         assertTrue(collection.ratings.isEmpty())
     }
 
+    @Test fun deleteAsksForConfirmationListsTitlesAndRemovesOnlyAfterApproval() = runBlocking {
+        val collection = Library()
+        val registry = ToolRegistry(collectionTools(collection), MemoryJournal())
+        val call = write("delete_from_collection", JsonObject(mapOf("ids" to JsonArray(listOf(JsonPrimitive("a-0"), JsonPrimitive("a-1"))))))
+        var shown: AgentChange? = null
+
+        val rejected = registry.execute(call, "q1", "en", { shown = it.change; false })
+        assertEquals(AgentChange.Delete(listOf("Frieren 0", "Frieren 1")), shown)
+        assertEquals("rejected", rejected.string("status"))
+        assertTrue(collection.deleted.isEmpty())
+
+        val accepted = registry.execute(write("delete_from_collection", JsonObject(mapOf("ids" to JsonArray(listOf(JsonPrimitive("a-0")))))), "q2", "en", { true })
+        assertEquals("confirmed", accepted.string("status"))
+        assertEquals(listOf("a-0"), collection.deleted)
+    }
+
+    @Test fun deleteRejectsEmptyDuplicateTooManyAndUnknownIds() = runBlocking {
+        val registry = ToolRegistry(collectionTools(Library()), MemoryJournal())
+        fun ids(vararg values: String) = JsonObject(mapOf("ids" to JsonArray(values.map(::JsonPrimitive))))
+        val cases = listOf(
+            ids() to "invalid_arguments",
+            ids("a-0", "a-0") to "invalid_arguments",
+            ids("a-0", "a-1", "a-2", "a-3", "a-4", "a-5") to "invalid_arguments",
+            ids("missing") to "not_found",
+        )
+        for ((args, expected) in cases) {
+            assertEquals(expected, registry.execute(write("delete_from_collection", args), "q1", "en", { error("No proposal") }).string("error"))
+        }
+    }
+
     @Test fun requiresBothExplicitConfirmationFlagsOnWriteCalls() = runBlocking {
         val collection = Library()
         val registry = ToolRegistry(collectionTools(collection), MemoryJournal())
@@ -112,5 +142,10 @@ class AgentToolsTest {
             return json("id" to id)
         }
         override suspend fun merge(keep: AgentEntry, drop: List<AgentEntry>): JsonObject = error("Unexpected merge")
+        val deleted = mutableListOf<String>()
+        override suspend fun delete(entries: List<AgentEntry>): JsonObject {
+            deleted += entries.map { it.id }
+            return json("removed" to entries.size)
+        }
     }
 }

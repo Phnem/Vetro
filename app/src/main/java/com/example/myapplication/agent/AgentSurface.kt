@@ -7,9 +7,10 @@ import kotlinx.serialization.json.JsonObject
  * Поверхность A2UI v0.9, которую присылает сервер (событие surface), в виде дерева для отрисовки.
  * Понимаются только компоненты базового каталога, которые нужны карточкам каталога: Column, Row, Card, Text, Image, Divider.
  * Всё остальное пропускается, так что сервер может добавлять компоненты, не ломая старые версии приложения.
- * Button несёт действие: событие с именем и строковым контекстом. Известное приложению событие одно, ask: его текст уходит
- * агенту следующим вопросом (так «Подробнее» и «В коллекцию» ведут по цепочке шагов через обычный разговор).
- * VETRO-TAIL[agent-surface-action]: новое событие — имя в [SurfaceAction.ASK] рядом и обработчик в AgentSheet и AgentQuick.
+ * Button несёт действие: событие с именем и строковым контекстом. Приложение знает два события: ask — его текст уходит
+ * агенту следующим вопросом (так «Подробнее» и «В коллекцию» ведут по цепочке шагов через обычный разговор), и open_entry —
+ * открыть Details записи коллекции (id в контексте). Картинка с адресом collection://<id> — обложка записи с телефона.
+ * VETRO-TAIL[agent-surface-action]: новое событие — имя в [SurfaceAction] рядом и обработчик в AgentScreen и AgentQuick.
  */
 internal sealed interface SurfaceNode {
     data class Column(val children: List<SurfaceNode>) : SurfaceNode
@@ -24,13 +25,16 @@ internal sealed interface SurfaceNode {
 internal data class SurfaceAction(val name: String, val context: Map<String, String>) {
     companion object {
         const val ASK = "ask"
+        const val OPEN_ENTRY = "open_entry"
     }
 }
 
 internal enum class TextVariant { Title, Body, Caption }
 
+internal const val COLLECTION_COVER = "collection://"
+
 internal object AgentSurface {
-    private const val MAX_COMPONENTS = 200
+    private const val MAX_COMPONENTS = 400
     private const val MAX_DEPTH = 8
     private const val MAX_TEXT = 400
     private const val MAX_ACTION_TEXT = 600
@@ -60,7 +64,7 @@ internal object AgentSurface {
             "Text" -> c.string("text")?.takeIf { it.isNotBlank() }?.let {
                 SurfaceNode.Text(it.take(MAX_TEXT), variantOf(c.string("variant")))
             }
-            "Image" -> c.string("url")?.takeIf { it.startsWith("https://") }?.let {
+            "Image" -> c.string("url")?.takeIf { it.startsWith("https://") || it.startsWith(COLLECTION_COVER) }?.let {
                 SurfaceNode.Image(it, c.string("variant") == "smallFeature")
             }
             "Divider" -> SurfaceNode.Divider

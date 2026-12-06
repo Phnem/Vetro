@@ -1,7 +1,19 @@
 package com.example.myapplication.agent
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myapplication.ui.shared.theme.BrandOrange
+import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.phnem.vetro.R
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -46,6 +59,7 @@ internal fun AgentScreen(
     onBack: () -> Unit,
     resumeId: String?,
     ru: Boolean,
+    onOpenEntry: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val api: AgentApi = koinInject()
@@ -103,6 +117,13 @@ internal fun AgentScreen(
         showHistory = false
     }
 
+    fun act(action: SurfaceAction) {
+        when (action.name) {
+            SurfaceAction.ASK -> action.context["text"]?.let { submit(it, emptyList(), false) }
+            SurfaceAction.OPEN_ENTRY -> action.context["id"]?.let(onOpenEntry)
+        }
+    }
+
     AgentPageFrame(
         palette = palette,
         modifier = modifier,
@@ -113,89 +134,124 @@ internal fun AgentScreen(
                 subtitle = strings.quotaOrNull(state),
                 working = state.running,
                 leading = {
-                    AgentRoundButton(R.drawable.ph_arrow_left, strings.back, palette, onClick = { if (showHistory) showHistory = false else onBack() })
+                    AgentRoundButton(
+                        R.drawable.ph_arrow_left, strings.back, palette, floating = true,
+                        onClick = { if (showHistory) showHistory = false else onBack() },
+                    )
                 },
                 trailing = {
                     AgentRoundButton(
-                        R.drawable.ph_clock, strings.history, palette,
+                        R.drawable.ph_clock, strings.history, palette, floating = true,
                         onClick = { if (!state.running) showHistory = !showHistory },
                         enabled = !state.running,
                         tint = if (showHistory) BrandOrange else palette.text,
                     )
-                    AgentRoundButton(R.drawable.ph_plus, strings.newChat, palette, onClick = ::newChat, enabled = !state.running)
+                    AgentRoundButton(R.drawable.ph_plus, strings.newChat, palette, floating = true, onClick = ::newChat, enabled = !state.running)
                 },
             )
         },
-    ) {
-        if (showHistory) {
-            AgentHistoryList(
-                palette = palette,
-                strings = strings,
-                conversations = conversations,
-                onOpen = { id ->
-                    scope.launch {
-                        store.load(id)?.let {
-                            loop.restore(it)
-                            chatId = it.id
-                            showHistory = false
+        bottom = {
+            AnimatedVisibility(
+                visible = !showHistory,
+                enter = slideInVertically(MotionTokens.sheetPresent()) { it } + fadeIn(tween(160)),
+                exit = slideOutVertically(MotionTokens.sheetDismissForced()) { it } + fadeOut(tween(120)),
+            ) {
+                AgentBottomBar(
+                    palette = palette,
+                    strings = strings,
+                    mode = AgentMode.FULL,
+                    state = state,
+                    draft = draft,
+                    attachments = attachments,
+                    notice = notice,
+                    attach = attach,
+                    onDraft = { draft = it; notice = null },
+                    onRemoveAttachment = { index -> attachments = attachments.filterIndexed { i, _ -> i != index } },
+                    onSend = {
+                        val sent = attachments
+                        val query = draft
+                        if (!state.running && (query.isNotBlank() || sent.isNotEmpty())) {
+                            draft = ""
+                            attachments = emptyList()
+                            submit(query, sent, thinking)
                         }
-                    }
-                },
-                onDelete = { id ->
-                    scope.launch {
-                        store.delete(id)
-                        conversations = store.list()
-                        if (id == chatId) {
-                            loop.reset()
-                            chatId = newChatId()
+                    },
+                    thinking = thinking,
+                    onThinking = { thinking = it },
+                )
+            }
+        },
+    ) { padding ->
+        // Как переход в стеке: история въезжает справа, разговор слегка уходит влево; обратно — зеркально.
+        AnimatedContent(
+            targetState = showHistory,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                val into = targetState
+                (slideInHorizontally(MotionTokens.sheetPresent()) { if (into) it else -it / 4 } + fadeIn(tween(180))) togetherWith
+                    (slideOutHorizontally(MotionTokens.sheetPresent()) { if (into) -it / 4 else it } + fadeOut(tween(140))) using
+                    SizeTransform(clip = false)
+            },
+            label = "agentHistory",
+        ) { history ->
+            if (history) {
+                AgentHistoryList(
+                    palette = palette,
+                    strings = strings,
+                    conversations = conversations,
+                    contentPadding = padding,
+                    onOpen = { id ->
+                        scope.launch {
+                            store.load(id)?.let {
+                                loop.restore(it)
+                                chatId = it.id
+                                showHistory = false
+                            }
                         }
-                    }
-                },
-            )
-        } else {
-            AgentConversationBody(
-                palette = palette,
-                strings = strings,
-                mode = AgentMode.FULL,
-                state = state,
-                draft = draft,
-                attachments = attachments,
-                notice = notice,
-                attach = attach,
-                onDraft = { draft = it; notice = null },
-                onRemoveAttachment = { index -> attachments = attachments.filterIndexed { i, _ -> i != index } },
-                onSend = {
-                    val sent = attachments
-                    val query = draft
-                    if (!state.running && (query.isNotBlank() || sent.isNotEmpty())) {
-                        draft = ""
-                        attachments = emptyList()
-                        submit(query, sent, thinking)
-                    }
-                },
-                onExample = { submit(it, emptyList(), false) },
-                // Кнопка на карточке: текст уходит следующим вопросом, вложения из поля ввода остаются при нём.
-                onAction = { action -> action.context["text"]?.takeIf { action.name == SurfaceAction.ASK }?.let { submit(it, emptyList(), false) } },
-                onDecision = loop::decide,
-                thinking = thinking,
-                onThinking = { thinking = it },
-            )
+                    },
+                    onDelete = { id ->
+                        scope.launch {
+                            store.delete(id)
+                            conversations = store.list()
+                            if (id == chatId) {
+                                loop.reset()
+                                chatId = newChatId()
+                            }
+                        }
+                    },
+                )
+            } else {
+                AgentConversation(
+                    palette = palette,
+                    strings = strings,
+                    state = state,
+                    onExample = { submit(it, emptyList(), false) },
+                    // Кнопка на карточке: текст уходит следующим вопросом, вложения из поля ввода остаются при нём.
+                    onAction = ::act,
+                    onDecision = loop::decide,
+                    contentPadding = padding,
+                )
+            }
         }
     }
     attach.Overlay(palette)
 }
 
 @Composable
-private fun ColumnScope.AgentHistoryList(
+private fun AgentHistoryList(
     palette: AgentPalette,
     strings: AgentStrings,
     conversations: List<AgentConversationSummary>,
+    contentPadding: PaddingValues,
     onOpen: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
     LazyColumn(
-        Modifier.fillMaxWidth().weight(1f),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp,
+            top = contentPadding.calculateTopPadding() + 8.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (conversations.isEmpty()) item {

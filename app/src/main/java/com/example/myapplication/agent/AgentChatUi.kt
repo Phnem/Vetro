@@ -46,6 +46,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +55,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -113,9 +118,11 @@ internal fun AgentRoundButton(
     size: Dp = 42.dp,
     iconSize: Dp = 20.dp,
     container: Color = palette.surface,
+    floating: Boolean = false,
 ) {
     Box(
-        modifier.size(size).clip(CircleShape).background(container).agentPressable(enabled, onClick = onClick),
+        modifier.size(size).then(if (floating) Modifier.agentFloating(CircleShape, palette) else Modifier).clip(CircleShape)
+            .background(container).agentPressable(enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(icon), description, Modifier.size(iconSize), if (enabled) tint else tint.copy(alpha = 0.4f))
@@ -163,23 +170,34 @@ internal fun AgentTypingDots(color: Color, modifier: Modifier = Modifier) {
 }
 
 /**
- * Каркас экрана агента: тёплая засветка сверху, как у настроек, шапка и содержимое. Поле ввода поднимается над клавиатурой
- * (`imePadding`), системные панели учтены, так что экран годится и как маршрут, и как полноэкранный оверлей.
+ * Каркас экрана агента: тёплая засветка сверху, как у настроек. Шапка и нижняя панель плавают над лентой, а не стоят на
+ * подложках: лента занимает весь экран и уходит под них, отступы ([PaddingValues] в content) равны их высоте. Нижняя
+ * панель поднимается над клавиатурой (`imePadding`), системные панели учтены, так что каркас годится и как маршрут, и
+ * как полноэкранный оверлей.
  */
 @Composable
 internal fun AgentPageFrame(
     palette: AgentPalette,
     header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
+    bottom: @Composable () -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit,
 ) {
+    val density = LocalDensity.current
+    var headerHeight by remember { mutableIntStateOf(0) }
+    var bottomHeight by remember { mutableIntStateOf(0) }
     Box(modifier.fillMaxSize().background(palette.background).background(IosDesign.screenGradient(palette.dark))) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().navigationBarsPadding()) {
-            header()
-            content()
+        Box(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
+            content(with(density) { PaddingValues(top = headerHeight.toDp() + 4.dp, bottom = bottomHeight.toDp() + 4.dp) })
+            Box(Modifier.align(Alignment.TopCenter).onSizeChanged { headerHeight = it.height }.statusBarsPadding()) { header() }
+            Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { bottomHeight = it.height }) { bottom() }
         }
     }
 }
+
+/** Плавающая плашка шапки и композера: сплошная, с мягкой тенью, чтобы читалась над лентой. */
+internal fun Modifier.agentFloating(shape: androidx.compose.ui.graphics.Shape, palette: AgentPalette): Modifier =
+    shadow(if (palette.dark) 10.dp else 8.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
 
 @Composable
 internal fun AgentHeader(
@@ -191,20 +209,25 @@ internal fun AgentHeader(
     trailing: @Composable RowScope.() -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         leading()
-        Column(Modifier.weight(1f).padding(start = 2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AgentSparkle(working, size = 20.dp)
+        Row(
+            Modifier.weight(1f).agentFloating(CircleShape, palette).clip(CircleShape).background(palette.surface)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AgentSparkle(working, size = 20.dp)
+            Column(Modifier.weight(1f)) {
                 Text(
-                    title, color = palette.text, style = MaterialTheme.typography.titleMedium,
+                    title, color = palette.text, style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+                if (subtitle != null) Text(subtitle, color = palette.secondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
-            if (subtitle != null) Text(subtitle, color = palette.secondary, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
         trailing()
     }
@@ -289,9 +312,12 @@ internal fun AgentConfirmation(card: AgentCard, strings: AgentStrings, palette: 
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(proposal.title, color = palette.text, fontWeight = FontWeight.SemiBold)
             Text(strings.change(proposal.change), color = palette.secondary, style = MaterialTheme.typography.bodyMedium)
-            (proposal.change as? AgentChange.Merge)?.removedTitles?.forEach {
-                Text("• $it", color = palette.text, style = MaterialTheme.typography.bodyMedium)
+            val listed = when (val change = proposal.change) {
+                is AgentChange.Merge -> change.removedTitles
+                is AgentChange.Delete -> change.titles
+                else -> emptyList()
             }
+            listed.forEach { Text("• $it", color = palette.text, style = MaterialTheme.typography.bodyMedium) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { onDecision(proposal.id, true) },
@@ -323,7 +349,9 @@ private fun TurnView(
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             UserBubble(turn, strings, palette, Modifier.align(Alignment.End))
             for (card in turn.cards) AgentConfirmation(card, strings, palette, onDecision)
-            turn.answer?.let { Text(it, color = palette.text, style = MaterialTheme.typography.bodyLarge) }
+            turn.answer?.let { answer ->
+                Text(remember(answer) { renderAgentMarkdown(answer) }, color = palette.text, style = MaterialTheme.typography.bodyLarge)
+            }
             turn.surface?.let(AgentSurface::parse)?.let {
                 AgentSurfaceView(it, palette.dark, enabled = !state.running && last, onAction = onAction)
             }
@@ -334,13 +362,14 @@ private fun TurnView(
 
 /** Лента разговора. Пока разговор пуст, показывает маскота и примеры вопросов. */
 @Composable
-internal fun ColumnScope.AgentConversation(
+internal fun AgentConversation(
     palette: AgentPalette,
     strings: AgentStrings,
     state: AgentChatState,
     onExample: (String) -> Unit,
     onAction: (SurfaceAction) -> Unit,
     onDecision: (String, Boolean) -> Unit,
+    contentPadding: PaddingValues,
     hint: String? = null,
 ) {
     val list = rememberLazyListState()
@@ -348,9 +377,12 @@ internal fun ColumnScope.AgentConversation(
         if (state.turns.isNotEmpty()) list.animateScrollToItem(state.turns.size)
     }
     LazyColumn(
-        Modifier.fillMaxWidth().weight(1f),
+        Modifier.fillMaxSize(),
         state = list,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(
+            start = 18.dp, end = 18.dp,
+            top = contentPadding.calculateTopPadding() + 8.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (state.turns.isEmpty()) item {
@@ -397,9 +429,9 @@ internal fun ColumnScope.AgentConversation(
     }
 }
 
-/** Лента, подпись об ошибке и поле ввода: общее тело быстрого и полного чата. */
+/** Подпись об ошибке и поле ввода: нижняя плавающая панель быстрого и полного чата. */
 @Composable
-internal fun ColumnScope.AgentConversationBody(
+internal fun AgentBottomBar(
     palette: AgentPalette,
     strings: AgentStrings,
     mode: AgentMode,
@@ -411,32 +443,29 @@ internal fun ColumnScope.AgentConversationBody(
     onDraft: (String) -> Unit,
     onRemoveAttachment: (Int) -> Unit,
     onSend: () -> Unit,
-    onExample: (String) -> Unit,
-    onAction: (SurfaceAction) -> Unit,
-    onDecision: (String, Boolean) -> Unit,
     thinking: Boolean? = null,
     onThinking: (Boolean) -> Unit = {},
     focusRequester: FocusRequester? = null,
-    hint: String? = null,
 ) {
-    AgentConversation(palette, strings, state, onExample, onAction, onDecision, hint)
-    notice?.let {
-        Text(it, Modifier.padding(horizontal = 22.dp, vertical = 4.dp), color = BrandOrange, style = MaterialTheme.typography.labelMedium)
+    Column {
+        notice?.let {
+            Text(it, Modifier.padding(horizontal = 22.dp, vertical = 4.dp), color = BrandOrange, style = MaterialTheme.typography.labelMedium)
+        }
+        AgentComposer(
+            palette = palette,
+            draft = draft,
+            maxChars = mode.maxChars,
+            attachments = attachments,
+            running = state.running,
+            strings = strings,
+            attach = attach,
+            onDraft = onDraft,
+            onRemoveAttachment = onRemoveAttachment,
+            onSend = onSend,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).agentFloating(RoundedCornerShape(26.dp), palette),
+            thinking = thinking,
+            onThinking = onThinking,
+            focusRequester = focusRequester,
+        )
     }
-    AgentComposer(
-        palette = palette,
-        draft = draft,
-        maxChars = mode.maxChars,
-        attachments = attachments,
-        running = state.running,
-        strings = strings,
-        attach = attach,
-        onDraft = onDraft,
-        onRemoveAttachment = onRemoveAttachment,
-        onSend = onSend,
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        thinking = thinking,
-        onThinking = onThinking,
-        focusRequester = focusRequester,
-    )
 }

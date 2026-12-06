@@ -26,6 +26,8 @@ internal sealed interface AgentChange {
     data class Status(val status: WatchStatus) : AgentChange
     data class Rating(val rating: Float) : AgentChange
     data class Merge(val removedTitles: List<String>) : AgentChange
+    /** Полное удаление записей из коллекции: прогресс и оценки пропадают вместе с ними. */
+    data class Delete(val titles: List<String>) : AgentChange
 }
 
 internal data class AgentProposal(val id: String, val title: String, val change: AgentChange)

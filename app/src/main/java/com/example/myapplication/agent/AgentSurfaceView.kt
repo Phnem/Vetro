@@ -25,7 +25,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import coil3.compose.AsyncImage
+import org.koin.compose.koinInject
 
 /**
  * Рисует поверхность, пришедшую от сервера. Это свой рендерер за простым деревом [SurfaceNode]: официальный A2UI для Android
@@ -85,7 +88,7 @@ private fun Node(node: SurfaceNode, palette: SurfacePalette, modifier: Modifier 
             TextVariant.Body -> Text(node.text, modifier, color = palette.text, style = MaterialTheme.typography.bodyMedium)
         }
         is SurfaceNode.Image -> AsyncImage(
-            model = node.url,
+            model = if (node.url.startsWith(COLLECTION_COVER)) rememberCollectionCover(node.url.removePrefix(COLLECTION_COVER)) else node.url,
             contentDescription = null,
             modifier = modifier
                 .then(if (node.small) Modifier.width(56.dp).height(80.dp) else Modifier.fillMaxWidth().height(160.dp))
@@ -110,6 +113,14 @@ private fun Node(node: SurfaceNode, palette: SurfacePalette, modifier: Modifier 
         }
         SurfaceNode.Divider -> HorizontalDivider(modifier.padding(vertical = 4.dp), color = palette.placeholder)
     }
+}
+
+/** Обложка записи коллекции берётся с телефона: до загрузки и без файла там пустая плашка. */
+@Composable
+private fun rememberCollectionCover(id: String): Any? {
+    val library: AgentLibrary = koinInject()
+    val cover by produceState<Any?>(null, id) { value = runCatching { library.cover(id) }.getOrNull() }
+    return cover
 }
 
 /** Колонка с текстом занимает остаток строки, картинка держит свой размер. */

@@ -22,6 +22,7 @@ import com.example.myapplication.media.progress.EpisodeRatingStore
 import com.example.myapplication.media.progress.TitleTrackingStore
 import com.example.myapplication.mediacatalog.CloudMediaSearch
 import com.example.myapplication.network.AppLanguage
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -47,6 +48,9 @@ internal class LocalAgentLibrary(
     private val tracking: TitleTrackingStore,
     private val web: WebLinksStore,
     private val player: AgentSubtitleCheck,
+    private val images: com.example.myapplication.data.repository.ImageStorageRepository,
+    private val notifier: com.example.myapplication.notifications.AnimeNotifier,
+    private val seasons: com.example.myapplication.data.local.SeasonEpisodesStore,
 ) : AgentLibrary {
     override suspend fun snapshot(): List<AgentEntry> = withContext(Dispatchers.IO) {
         val hidden = hiddenIds()
@@ -150,6 +154,30 @@ internal class LocalAgentLibrary(
             put("keep_id", keep.id)
             put("removed", drop.size)
         }
+    }
+
+    override suspend fun delete(entries: List<AgentEntry>): JsonObject = withContext(Dispatchers.IO) {
+        val hidden = hiddenIds()
+        // Сверяем с тем, что видел пользователь на карточке подтверждения: запись могли переименовать или спрятать.
+        val current = entries.map { entry ->
+            val now = repository.getAnimeById(entry.id)
+            if (now == null || entry.id in hidden || now.title != entry.anime?.title) return@withContext toolError("collection_changed")
+            now
+        }
+        for (anime in current) {
+            anime.imageFileName?.let { images.deleteImage(it) }
+            db.deleteAnime(anime.id)
+            // Иначе остаются плашка и системный пуш, ведущие на пустую страницу.
+            db.removeUpdate(anime.id)
+            notifier.cancelAllUpdateNotifications(listOf(anime.id))
+            seasons.remove(anime.id)
+        }
+        buildJsonObject { put("removed", current.size) }
+    }
+
+    override suspend fun cover(id: String): Any? = withContext(Dispatchers.IO) {
+        val name = repository.getAnimeById(id)?.imageFileName ?: return@withContext null
+        images.getImageFilePath(name)?.let(::File) ?: name.takeIf { it.startsWith("http") }
     }
 
     private suspend fun hiddenIds() = secret.ids.first() + db.nonPublicCollectionIds()

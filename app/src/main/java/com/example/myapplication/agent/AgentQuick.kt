@@ -103,8 +103,11 @@ internal class AgentQuickState(
     }
 
     /** Кнопка на карточке: её текст идёт следующим вопросом, вложения из поля остаются при нём. */
-    fun act(action: SurfaceAction) {
-        action.context["text"]?.takeIf { action.name == SurfaceAction.ASK }?.let { submit(it.take(AgentMode.QUICK.maxChars), emptyList()) }
+    fun act(action: SurfaceAction, onOpenEntry: (String) -> Unit = {}) {
+        when (action.name) {
+            SurfaceAction.ASK -> action.context["text"]?.let { submit(it.take(AgentMode.QUICK.maxChars), emptyList()) }
+            SurfaceAction.OPEN_ENTRY -> action.context["id"]?.let(onOpenEntry)
+        }
     }
 
     private fun submit(text: String, sent: List<AgentAttachment>): Boolean {
@@ -139,7 +142,12 @@ internal class AgentQuickState(
     }
 
     @Composable
-    fun Screen(onClose: () -> Unit, modifier: Modifier = Modifier, onOpenFull: ((String?) -> Unit)? = null) {
+    fun Screen(
+        onClose: () -> Unit,
+        modifier: Modifier = Modifier,
+        onOpenFull: ((String?) -> Unit)? = null,
+        onOpenEntry: (String) -> Unit = {},
+    ) {
         val palette = rememberAgentPalette()
         val state by loop.state.collectAsStateWithLifecycle()
         val focus = remember { FocusRequester() }
@@ -155,12 +163,12 @@ internal class AgentQuickState(
                     title = strings.quickTitle,
                     subtitle = strings.quotaOrNull(state),
                     working = state.running,
-                    leading = { AgentRoundButton(R.drawable.ph_x, strings.quickClose, palette, onClick = close) },
+                    leading = { AgentRoundButton(R.drawable.ph_x, strings.quickClose, palette, floating = true, onClick = close) },
                     trailing = {
                         if (onOpenFull != null && state.turns.isNotEmpty() && !state.running) {
                             Text(
                                 strings.fullChat,
-                                Modifier.clip(CircleShape).background(BrandOrange.copy(alpha = 0.16f))
+                                Modifier.agentFloating(CircleShape, palette).clip(CircleShape).background(palette.surface)
                                     .agentPressable { cancel(); saveForFull(onOpenFull) }.padding(horizontal = 14.dp, vertical = 10.dp),
                                 color = palette.text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                             )
@@ -168,23 +176,31 @@ internal class AgentQuickState(
                     },
                 )
             },
-        ) {
-            AgentConversationBody(
+            bottom = {
+                AgentBottomBar(
+                    palette = palette,
+                    strings = strings,
+                    mode = AgentMode.QUICK,
+                    state = state,
+                    draft = draft,
+                    attachments = attachments,
+                    notice = notice,
+                    attach = attach,
+                    onDraft = { draft = it; notice = null },
+                    onRemoveAttachment = { index -> attachments = attachments.filterIndexed { i, _ -> i != index } },
+                    onSend = ::send,
+                    focusRequester = focus,
+                )
+            },
+        ) { padding ->
+            AgentConversation(
                 palette = palette,
                 strings = strings,
-                mode = AgentMode.QUICK,
                 state = state,
-                draft = draft,
-                attachments = attachments,
-                notice = notice,
-                attach = attach,
-                onDraft = { draft = it; notice = null },
-                onRemoveAttachment = { index -> attachments = attachments.filterIndexed { i, _ -> i != index } },
-                onSend = ::send,
                 onExample = { text -> submit(text.take(AgentMode.QUICK.maxChars), emptyList()) },
-                onAction = ::act,
+                onAction = { act(it, onOpenEntry) },
                 onDecision = loop::decide,
-                focusRequester = focus,
+                contentPadding = padding,
                 hint = strings.quickHint,
             )
         }

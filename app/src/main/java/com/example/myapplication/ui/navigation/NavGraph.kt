@@ -525,6 +525,7 @@ fun AppNavGraph(
                     onBack = { navController.popFrom(backStackEntry) },
                     resumeId = route.resumeId,
                     ru = agentLanguage == com.example.myapplication.network.AppLanguage.RU,
+                    onOpenEntry = { id -> navController.navigateToDetails(id) },
                     modifier = if (extera) {
                         Modifier.exteraClosingPage(transition, backStackEntry, navController)
                     } else {

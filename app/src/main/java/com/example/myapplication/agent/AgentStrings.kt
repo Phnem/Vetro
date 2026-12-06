@@ -93,11 +93,13 @@ internal class AgentStrings(private val ru: Boolean) {
         is AgentChange.Status -> text("Новый статус · ${change.status.label(true)}", "New status · ${change.status.label(false)}")
         is AgentChange.Rating -> text("Новая оценка · ${RatingScale.format(change.rating)} / 10", "New rating · ${RatingScale.format(change.rating)} / 10")
         is AgentChange.Merge -> text("Эта запись останется. Прогресс дублей перенесётся. Будут удалены:", "Keep this entry and transfer progress. These duplicates will be removed:")
+        is AgentChange.Delete -> text("Будут удалены вместе с прогрессом и оценками:", "These will be deleted together with their progress and ratings:")
     }
 
     fun confirm(change: AgentChange): String = when (change) {
         is AgentChange.Add -> text("Добавить", "Add")
         is AgentChange.Merge -> text("Объединить", "Merge")
+        is AgentChange.Delete -> text("Удалить", "Delete")
         else -> text("Подтвердить", "Confirm")
     }
 

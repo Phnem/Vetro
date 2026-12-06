@@ -1325,6 +1325,12 @@ fun HomeScreen(
                                 open(id)
                             }
                         },
+                        onOpenEntry = { id ->
+                            quickOpen = false
+                            isSearchVisible = false
+                            viewModel.updateSearchQuery("")
+                            navController.navigateToDetails(id)
+                        },
                     )
                 }
             }

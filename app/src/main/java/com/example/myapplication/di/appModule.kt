@@ -76,6 +76,9 @@ val appModule = module {
             tracking = get(),
             web = get(),
             player = get(),
+            images = get(),
+            notifier = get(),
+            seasons = get(),
         )
     }
     single {

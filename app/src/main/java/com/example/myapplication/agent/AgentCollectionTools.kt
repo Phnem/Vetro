@@ -50,6 +50,10 @@ internal interface AgentLibrary {
     suspend fun setStatus(id: String, status: WatchStatus): JsonObject
     suspend fun setRating(id: String, rating: Float): JsonObject
     suspend fun merge(keep: AgentEntry, drop: List<AgentEntry>): JsonObject
+    suspend fun delete(entries: List<AgentEntry>): JsonObject
+
+    /** Обложка записи для карточки в чате: файл, адрес или null. */
+    suspend fun cover(id: String): Any? = null
 }
 
 private val statuses = mapOf(
@@ -62,6 +66,7 @@ private val statuses = mapOf(
 private val types = setOf("anime", "movie", "tv", "book", "manga")
 private val vetroId = Regex("^(?:[A-Z]\\d{8}|\\d{9})$")
 private const val RESULT_LIMIT = 20
+private const val MAX_DELETE = 5
 
 // VETRO-TAIL[agent-tool]: only names with a handler here are advertised in client_tools.
 internal fun collectionTools(library: AgentLibrary): Map<String, PhoneTool> = mapOf(
@@ -140,6 +145,14 @@ internal fun collectionTools(library: AgentLibrary): Map<String, PhoneTool> = ma
             return@PhoneTool result(toolError("not_duplicates"))
         }
         proposal(call, keep.title, AgentChange.Merge(duplicates.map { it.title })) { library.merge(keep, duplicates) }
+    },
+    "delete_from_collection" to PhoneTool(write = true) { call, _ ->
+        val ids = call.args.toolIds("ids") ?: return@PhoneTool invalid()
+        if (ids.isEmpty() || ids.size > MAX_DELETE || ids.toSet().size != ids.size) return@PhoneTool invalid()
+        val entries = ids.map { library.item(it) ?: return@PhoneTool unavailable() }
+        if (entries.any { it.anime == null }) return@PhoneTool result(toolError("unsupported_type"))
+        val titles = entries.map { it.title }
+        proposal(call, titles.first(), AgentChange.Delete(titles)) { library.delete(entries) }
     },
 )
 
