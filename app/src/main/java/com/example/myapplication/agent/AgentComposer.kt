@@ -143,13 +143,13 @@ internal fun AgentComposer(
             }
             Box(
                 Modifier.scale(sendScale.value).size(40.dp).clip(CircleShape)
-                    .background(if (canSend) BrandOrange else palette.raised)
+                    .background(if (canSend) palette.strong else palette.raised)
                     .agentPressable(enabled = canSend, onClick = onSend),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painterResource(R.drawable.ph_arrow_left), strings.send, Modifier.size(20.dp).rotate(90f),
-                    tint = if (canSend) Color.Black else palette.secondary,
+                    tint = if (canSend) palette.onStrong else palette.secondary,
                 )
             }
         }

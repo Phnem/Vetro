@@ -1,9 +1,13 @@
 package com.example.myapplication.agent
 
 import com.example.myapplication.data.models.RatingScale
+import com.phnem.vetro.R
 
 /** С этого лимита сервер считает тариф безлимитным (PLAN_QUOTAS.admin в tools/books-api/src/subs.js). */
 internal const val UNLIMITED_FROM = 1_000_000
+
+/** Тема-карточка пустого чата: иконка, короткая подпись и вопрос, который она отправляет. */
+internal class AgentTopic(val icon: Int, val label: String, val prompt: String)
 
 internal class AgentStrings(private val ru: Boolean) {
     val title get() = text("ИИ-агент", "AI agent")
@@ -65,10 +69,15 @@ internal class AgentStrings(private val ru: Boolean) {
     }
 
     fun counter(used: Int, max: Int) = "$used / $max"
-    val examples get() = listOf(
-        text("Что у меня сейчас в процессе?", "What am I watching now?"),
-        text("Найди «Унесённых призраками»", "Find Spirited Away"),
-        text("Есть ли у меня дубли?", "Are there any duplicates?"),
+    val greetingTop get() = text("Привет!", "Hello!")
+    val greetingBottom get() = text("Чем помочь сегодня?", "How can I help you today?")
+
+    /** Карточки тем пустого чата: тап отправляет [AgentTopic.prompt] как первый вопрос. */
+    val topics get() = listOf(
+        AgentTopic(R.drawable.ph_play_fill, text("В процессе", "In progress"), text("Что у меня сейчас в процессе?", "What am I watching now?")),
+        AgentTopic(R.drawable.ph_scan, text("Найти тайтл", "Find a title"), text("Найди «Унесённых призраками»", "Find Spirited Away")),
+        AgentTopic(R.drawable.ph_list_dashes, text("Дубли", "Duplicates"), text("Есть ли у меня дубли?", "Are there any duplicates?")),
+        AgentTopic(R.drawable.ph_star, text("Лучшее", "Top rated"), text("Какие тайтлы я оценил выше всего?", "Which titles did I rate highest?")),
     )
 
     fun quota(value: AgentQuota): String {

@@ -66,8 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.ui.shared.mascot.MascotEmptyState
-import com.example.myapplication.ui.shared.mascot.MascotScene
+import androidx.compose.ui.unit.sp
 import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.MotionTokens
@@ -86,6 +85,10 @@ internal class AgentPalette(val dark: Boolean) {
     val surface: Color = IosDesign.rowBackground(dark)
     val raised: Color = IosDesign.elevatedCard(dark)
     val separator: Color = IosDesign.separator(dark)
+
+    /** Инверсный акцент, как у кнопки «Скачать» в Details: чёрный в светлой теме, белый в тёмной. */
+    val strong: Color = if (dark) Color.White else Color.Black
+    val onStrong: Color = if (dark) Color.Black else Color.White
 }
 
 @Composable
@@ -287,8 +290,8 @@ private fun UserBubble(turn: AgentChatTurn, strings: AgentStrings, palette: Agen
         if (turn.question.isNotBlank()) {
             Box(
                 Modifier.clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp))
-                    .background(palette.surface).padding(horizontal = 14.dp, vertical = 10.dp),
-            ) { Text(turn.question, color = palette.text, style = MaterialTheme.typography.bodyLarge) }
+                    .background(palette.strong).padding(horizontal = 14.dp, vertical = 10.dp),
+            ) { Text(turn.question, color = palette.onStrong, style = MaterialTheme.typography.bodyLarge) }
         }
     }
 }
@@ -376,6 +379,10 @@ internal fun AgentConversation(
     LaunchedEffect(state.turns.lastOrNull(), state.searching, state.running) {
         if (state.turns.isNotEmpty()) list.animateScrollToItem(state.turns.size)
     }
+    if (state.turns.isEmpty()) {
+        AgentEmptyState(palette, strings, onExample, contentPadding, hint)
+        return
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         state = list,
@@ -385,32 +392,6 @@ internal fun AgentConversation(
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (state.turns.isEmpty()) item {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                MascotEmptyState(
-                    scene = MascotScene.Question,
-                    title = strings.empty,
-                    modifier = Modifier.fillMaxWidth(),
-                    subtitle = hint.orEmpty(),
-                    illustrationSize = 132.dp,
-                    titleColor = palette.text,
-                    subtitleColor = palette.secondary,
-                    isDark = palette.dark,
-                )
-                Spacer(Modifier.height(6.dp))
-                for (example in strings.examples) {
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(palette.surface)
-                            .agentPressable(onClick = { onExample(example) }).padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.ph_sparkle_fill), null, Modifier.size(16.dp), BrandOrange)
-                        Text(example, color = palette.text, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        }
         items(state.turns.size) { index ->
             TurnView(state.turns[index], index == state.turns.lastIndex, state, strings, palette, onAction, onDecision)
         }
@@ -467,5 +448,61 @@ internal fun AgentBottomBar(
             onThinking = onThinking,
             focusRequester = focusRequester,
         )
+    }
+}
+
+/**
+ * Пустой чат: крупное приветствие слева и сетка 2×2 карточек тем у нижнего края, над полем ввода. Карточки сплошные, значок —
+ * инверсный кружок (как кнопка «Скачать» в Details), подпись внизу. Тап отправляет вопрос темы.
+ */
+@Composable
+private fun AgentEmptyState(
+    palette: AgentPalette,
+    strings: AgentStrings,
+    onExample: (String) -> Unit,
+    contentPadding: PaddingValues,
+    hint: String?,
+) {
+    Column(
+        Modifier.fillMaxSize().padding(
+            start = 20.dp, end = 20.dp,
+            top = contentPadding.calculateTopPadding() + 8.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp,
+        ),
+    ) {
+        Spacer(Modifier.weight(1f))
+        Text(
+            strings.greetingTop, color = palette.text,
+            fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
+        )
+        Text(
+            strings.greetingBottom, color = palette.secondary,
+            fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
+        )
+        if (!hint.isNullOrBlank()) {
+            Text(hint, Modifier.padding(top = 10.dp), color = palette.secondary, style = MaterialTheme.typography.bodyMedium)
+        }
+        Spacer(Modifier.weight(1.1f))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            strings.topics.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { topic -> AgentTopicCard(topic, palette, Modifier.weight(1f)) { onExample(topic.prompt) } }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AgentTopicCard(topic: AgentTopic, palette: AgentPalette, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.height(112.dp).clip(RoundedCornerShape(22.dp)).background(palette.surface)
+            .agentPressable(onClick = onClick).padding(14.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Box(Modifier.size(34.dp).background(palette.strong, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(topic.icon), null, Modifier.size(16.dp), palette.onStrong)
+        }
+        Text(topic.label, color = palette.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
