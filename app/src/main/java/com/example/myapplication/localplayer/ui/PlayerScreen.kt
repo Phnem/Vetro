@@ -71,6 +71,8 @@ data class SubtitleOption(
     val action: String? = null,
     /** Значок языкового пакета на плашке языка перевода; null — пакет не нужен или уже скачан. */
     val pack: PackBadge? = null,
+    /** Язык дорожки (ISO 639-1) — у встроенных дорожек из формата; по нему «Поиск субтитров» понимает, что язык уже есть в файле. */
+    val language: String? = null,
 )
 
 enum class PackBadgeKind {

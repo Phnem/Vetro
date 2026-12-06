@@ -23,20 +23,15 @@ import androidx.media3.common.C
 import com.example.myapplication.media.subtitles.OpenSubtitlesUi
 import com.example.myapplication.media.subtitles.SubtitleMenuAction
 import com.example.myapplication.media.subtitles.WhisperUi
-import com.example.myapplication.media.subtitles.whisper.ModelState
-import com.example.myapplication.media.subtitles.whisper.OpenRouterWhisper
-import com.example.myapplication.media.subtitles.whisper.SpeechRouter
-import com.example.myapplication.media.subtitles.whisper.WhisperDeviceProfile
+import com.example.myapplication.media.subtitles.whisper.VetroCloudWhisper
 import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
-import com.example.myapplication.media.subtitles.whisper.WhisperModel
 import com.example.myapplication.media.prefs.PlaybackChoice
-import com.example.myapplication.media.subtitles.PackStatus
 import com.example.myapplication.media.subtitles.whisper.WhisperStatus
-import com.example.myapplication.media.subtitles.translation.SubtitleTranslationService
-import com.example.myapplication.media.subtitles.translation.TranslationPackStore
-import com.example.myapplication.media.subtitles.translation.packStatuses
-import com.example.myapplication.media.subtitles.whisper.WhisperModelStore
 import com.example.myapplication.media.subtitles.whisper.WhisperRequest
+import com.example.myapplication.media.subtitles.cloud.CloudCue
+import com.example.myapplication.media.subtitles.cloud.CloudSource
+import com.example.myapplication.media.subtitles.cloud.CloudSrt
+import com.example.myapplication.media.subtitles.iso2
 import com.example.myapplication.media.subtitles.whisper.WhisperSubtitleManager
 import com.example.myapplication.network.AppStoreJson
 import com.example.myapplication.media.progress.runPlaybackProgressSaver
@@ -194,11 +189,8 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
     private val titleTrackingRecorder: com.example.myapplication.media.progress.TitleTrackingRecorder by inject()
     private val externalSubtitles: ExternalSubtitleService by inject()
     private val cloudSubtitles: CloudSubtitleService by inject()
-    private val whisperModels: WhisperModelStore by inject()
-    private val translationPacks: TranslationPackStore by inject()
-    private val subtitleTranslation: SubtitleTranslationService by inject()
     private val whisperSubtitles: WhisperSubtitleManager by inject()
-    private val speechRouter: SpeechRouter by inject()
+    private val vetroWhisper: VetroCloudWhisper by inject()
     private val audioExtractor: AudioExtractor by inject()
     // Проверка синхронизации подгруженных субтитров: живёт, пока открыт плеер.
     private val syncController by lazy { SubtitleSyncController(audioExtractor, java.io.File(cacheDir, "subtitles")) }
@@ -365,7 +357,9 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     }
                     // Перевод ИИ (подписка): пункт меню виден, только если сервер подтвердил права этой установки.
                     var cloudStatus by remember { mutableStateOf<CloudStatus>(CloudStatus.Unavailable) }
-                    var cloudBusy by remember { mutableStateOf(false) }
+                    // Код языка, который сейчас готовится в «Поиске субтитров» (скачивается файл или идёт ИИ-перевод); null — ничего.
+                    var searchBusy by remember { mutableStateOf<String?>(null) }
+                    var searchFailure by remember { mutableStateOf<CloudFailure?>(null) }
                     LaunchedEffect(Unit) { cloudStatus = runSuspendCatching { cloudSubtitles.status() }.getOrDefault(CloudStatus.Unavailable) }
                     // Файлы субтитров с сервера (Wyzie): ищем только у подписчиков и только если сервер их умеет отдавать.
                     var wyzieOffers by remember { mutableStateOf<List<WyzieOffer>>(emptyList()) }
@@ -381,37 +375,20 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 WyzieQuery(
                                     imdbId = playbackIdentity.imdbId, tmdbId = playbackIdentity.tmdbId,
                                     season = season.takeUnless { movie }, episode = episode.takeUnless { movie },
-                                    languages = listOf("en", "ru", "ja"),
+                                    languages = (listOf("en", "ru", "ja") + java.util.Locale.getDefault().language).distinct().take(4),
                                 ),
                             )
                         }.getOrDefault(emptyList())
                         wyzieSearching = false
                     }
-                    // Whisper: модель по силам устройства, язык — вручную или «определить».
-                    val recommendedModel = remember { recommendedWhisperModel() }
-                    val modelStates by whisperModels.states.collectAsState()
-                    // Языковые пакеты переводчика: свежий манифест из хранилища при открытии плеера (без сети — копия с диска).
-                    val packManifest by translationPacks.manifest.collectAsState()
-                    val packStates by translationPacks.states.collectAsState()
-                    LaunchedEffect(Unit) { translationPacks.refreshManifest() }
-                    // Английский — родной язык задачи Whisper «translate»: готов без пакета, всегда.
-                    val translationPackStatus = remember(packManifest, packStates) {
-                        packStatuses(packManifest, packStates) + (SubtitleTranslationService.ENGLISH to PackStatus.Ready)
-                    }
-                    var chosenModel by remember { mutableStateOf<WhisperModel?>(null) }
-                    val whisperModel = chosenModel
-                        ?: whisperModels.anyReady(recommendedModel)?.first
-                        ?: recommendedModel
-                    // Модели на телефоне нет, но подключён ключ OpenRouter — распознаёт облако.
-                    val cloudSpeech by speechRouter.cloudAvailability.collectAsState(initial = speechRouter.cloudAvailable)
-                    val whisperRoute = when {
-                        speechRouter.onDeviceAvailable && modelStates[whisperModel] is ModelState.Ready -> whisperModel.name
-                        cloudSpeech -> OpenRouterWhisper.CACHE_ID
-                        else -> whisperModel.name
-                    }
+                    // «Генерация субтитров»: звук серии распознаёт облачный Whisper (по подписке), модели на телефоне нет.
+                    val entitled = cloudStatus is CloudStatus.Entitled
+                    val whisperFailure by vetroWhisper.lastFailure.collectAsState()
+                    // Язык речи Whisper определяет сам.
                     var whisperLanguage by rememberSaveable { mutableStateOf(WhisperLanguage.AUTO) }
-                    // Язык перевода субтитров (ISO 639-1); null — «Оригинал», на языке видео.
+                    // Язык, выбранный в «Генерации» (ISO 639-1): распознанное потом переводится ИИ; null — «Оригинал», на языке видео.
                     var whisperTranslateTo by rememberSaveable { mutableStateOf<String?>(null) }
+                    var generationTranslating by remember(episode) { mutableStateOf(false) }
                     var whisperShowing by remember(episode) { mutableStateOf(false) }
 
                     // Прогресс пишется под текущую серию и после переключения — тоже (onStop читает
@@ -644,11 +621,11 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     }
                     // Ключ кэша Whisper: серия + озвучка (разные озвучки — разная речь) + язык + модель.
                     // Перевод — отдельная запись кэша: язык и версия пакета в ключе, чтобы оригинал и перевод не смешались.
-                    fun whisperKeyFor(translateTo: String?, speech: WhisperLanguage = whisperLanguage): String =
+                    // Распознаётся всегда оригинал: перевод — отдельный шаг над готовым текстом (облачный перевод кэшируется файлом).
+                    fun whisperKeyFor(speech: WhisperLanguage = whisperLanguage): String =
                         "whisper|$animeId|s$season|e$episode|" +
-                            "${current.sourceName ?: current.url.substringBefore('?')}|${speech.name}|$whisperRoute" +
-                            (translateTo?.let { "|to-$it-${subtitleTranslation.versionOf(it)}" } ?: "")
-                    val whisperKey = whisperKeyFor(whisperTranslateTo)
+                            "${current.sourceName ?: current.url.substringBefore('?')}|${speech.name}|${VetroCloudWhisper.CACHE_ID}"
+                    val whisperKey = whisperKeyFor()
                     val cachedWhisper = remember(whisperKey, playerDurationMs) {
                         playerDurationMs.takeIf { it > 0 }?.let { whisperSubtitles.cached(whisperKey, it) }
                     }
@@ -706,17 +683,13 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     }
 
                     /**
-                     * Запускает генерацию субтитров ([translateTo] — перевод на этот язык, null — оригинал) и показывает их.
-                     * Единый выбор: прежний вид (оригинал или другой язык) перестаёт догенерироваться. Выбор тайтла
-                     * запоминается — следующая серия включит те же субтитры сама. false — запуск невозможен
-                     * (нет пакета языка или распознавателя).
+                     * Запускает генерацию субтитров в облаке и показывает их по мере готовности. [translateTo] — язык, на который ИИ переведёт
+                     * готовый текст (см. эффект ниже); null — «Оригинал». Выбор тайтла запоминается — следующая серия включит те же субтитры сама.
+                     * false — запуск невозможен (нет подписки).
                      */
                     fun startRecognition(translateTo: String? = null, speech: WhisperLanguage = whisperLanguage): Boolean {
-                        // Перевод — только на устройстве: облачный распознаватель задачи translate не знает.
-                        val translator = translateTo?.let { subtitleTranslation.translatorFor(it) ?: return false }
-                        val recognizer = (if (translateTo != null) speechRouter.onDevice(whisperModel) else speechRouter.onDevice(whisperModel) ?: speechRouter.cloud())
-                            ?: return false
-                        val newKey = whisperKeyFor(translateTo, speech)
+                        if (!entitled) return false
+                        val newKey = whisperKeyFor(speech)
                         if (newKey != whisperKey) whisperSubtitles.stop(whisperKey)
                         whisperSubtitles.start(
                             WhisperRequest(
@@ -728,8 +701,9 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 durationMs = playerDurationMs,
                                 fromMs = player.currentPosition.coerceAtLeast(0L),
                                 language = speech,
-                                recognizer = recognizer,
-                                translation = translator,
+                                // Серия = одно место в квоте на сервере, сколько бы кусков звука ни ушло.
+                                recognizer = vetroWhisper.recognizer("$animeId|s$season|e$episode"),
+                                translation = null,
                                 playhead = { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { player.currentPosition.coerceAtLeast(0L) } },
                             ),
                         )
@@ -741,12 +715,57 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                         return true
                     }
 
+                    fun cloudMeta() = CloudMeta(
+                        title = playbackIdentity.titleEn ?: playbackIdentity.title,
+                        titleRu = playbackIdentity.titleRu,
+                        type = if (playbackIdentity.mediaType == MediaType.MOVIE) "movie" else "series",
+                        season = season.takeIf { playbackIdentity.mediaType != MediaType.MOVIE },
+                        episode = episode.takeIf { playbackIdentity.mediaType != MediaType.MOVIE },
+                    )
+
+                    /** Готовая дорожка (файл Wyzie или ИИ-перевод) в плеер: источник пересобирается с той же позиции и дорожка включается сама. */
+                    fun deliverSubtitleTrack(track: com.example.myapplication.media.source.VetroSubtitleTrack) {
+                        resumePosition = player.currentPosition.coerceAtLeast(0L)
+                        pendingSubtitleId = track.id
+                        current = current.copy(
+                            subtitles = current.subtitles.filterNot { it.id == track.id } + track,
+                            resolvedAt = System.currentTimeMillis(),
+                        )
+                    }
+
+                    // Распознали серию, а выбран язык не речи: ИИ переводит готовый текст целиком (одно место в квоте) и отдаёт дорожкой.
+                    // VETRO-TAIL[subtitle-sources]: источник «сгенерированное» — CloudSource.Generated; другие источники идут тем же путём.
+                    val generationTarget = whisperTranslateTo
+                    LaunchedEffect(whisperProgress?.status, generationTarget, whisperKey) {
+                        val progress = whisperProgress ?: return@LaunchedEffect
+                        val target = generationTarget ?: return@LaunchedEffect
+                        if (progress.status != WhisperStatus.DONE || progress.cues.isEmpty() || generationTranslating) return@LaunchedEffect
+                        val spoken = iso2(progress.detectedLanguage)
+                        if (spoken == target) return@LaunchedEffect // язык речи уже тот, который просили: оригинал и есть результат
+                        generationTranslating = true
+                        val ru = uiLanguage == AppLanguage.RU
+                        val source = CloudSource.Generated(
+                            id = whisperKey, language = spoken.orEmpty(),
+                            srt = CloudSrt.encode(progress.cues.map { CloudCue(it.startMs, it.endMs, it.text) }),
+                        )
+                        val result = runSuspendCatching { cloudSubtitles.translate(source, target, cloudMeta(), 0L, ru) }.getOrNull()
+                        generationTranslating = false
+                        when (result) {
+                            is CloudResult.Loaded -> {
+                                // Распознанный оригинал уступает переводу: он был на экране, пока шло распознавание.
+                                whisperShowing = false
+                                deliverSubtitleTrack(result.track)
+                            }
+                            CloudResult.SameLanguage -> Unit
+                            else -> Toast.makeText(this@StreamPlayerActivity, cloudMessage(result, ru), Toast.LENGTH_LONG).show()
+                        }
+                    }
+
                     // Серия того же тайтла: сгенерированные субтитры, которые пользователь смотрел раньше, включаются сами —
-                    // с тем же языком речи и тем же переводом. Только если всё уже на телефоне: ничего не качаем без спроса.
-                    val whisperDeviceReady = speechRouter.onDeviceAvailable && modelStates[whisperModel] is ModelState.Ready
+                    // с тем же языком перевода. Только для подписчика: облако платное, без подписки ничего не запускается.
                     var whisperAutoTried by remember(season, episode) { mutableStateOf(false) }
-                    LaunchedEffect(animeId, season, episode, whisperKey, playerDurationMs > 0, whisperDeviceReady) {
-                        if (playerDurationMs <= 0 || !whisperDeviceReady) return@LaunchedEffect
+                    LaunchedEffect(animeId, season, episode, whisperKey, playerDurationMs > 0, entitled) {
+                        if (playerDurationMs <= 0 || !entitled) return@LaunchedEffect
                         if (whisperShowing) {
                             // Субтитры на экране, а для этой озвучки серии ещё ничего не запущено: продолжаем тот же вид.
                             if (liveWhisper == null && cachedWhisper?.status != WhisperStatus.DONE) startRecognition(whisperTranslateTo)
@@ -1333,22 +1352,21 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 configured = externalSubtitles.isAvailable,
                                 offers = subtitleOffers,
                                 searching = openSubtitlesSearching,
-                                cloud = CloudUi(busy = cloudBusy, wyzie = wyzieOffers, sourcesEnabled = wyzieEnabled, searching = wyzieSearching)
-                                    .takeIf { cloudStatus is CloudStatus.Entitled },
+                                cloud = CloudUi(
+                                    busy = searchBusy, wyzie = wyzieOffers, sourcesEnabled = wyzieEnabled, searching = wyzieSearching,
+                                    failure = searchFailure,
+                                ).takeIf { cloudStatus is CloudStatus.Entitled },
                                 sync = syncState,
                             ),
                             whisper = WhisperUi(
-                                engineAvailable = speechRouter.onDeviceAvailable,
-                                cloudAvailable = cloudSpeech,
-                                model = whisperModel,
-                                modelState = modelStates[whisperModel] ?: ModelState.Absent,
-                                recommended = recommendedModel,
-                                language = whisperLanguage,
+                                entitled = entitled,
                                 progress = whisperProgress,
                                 showing = whisperShowing,
                                 durationKnown = playerDurationMs > 0,
-                                translateTo = whisperTranslateTo,
-                                packs = translationPackStatus,
+                                target = whisperTranslateTo,
+                                translating = generationTranslating,
+                                generatedSourceKey = CloudSource.Generated(whisperKey, "", "").key,
+                                failure = whisperFailure,
                             ),
                             whisperCues = whisperProgress?.cues.orEmpty(),
                             onHideWhisper = {
@@ -1360,56 +1378,55 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                             },
                             onSubtitleMenuAction = { action ->
                                 when (action) {
-                                    is SubtitleMenuAction.DownloadModel -> {
-                                        chosenModel = action.model
-                                        whisperModels.download(action.model)
-                                    }
-                                    SubtitleMenuAction.CancelDownload -> whisperModels.cancel(whisperModel)
-                                    SubtitleMenuAction.Generate -> startRecognition()
-                                    // VETRO-TAIL[subtitle-translation]: Whisper (задача translate) → английский → Marian
-                                    // из пакета языка action.code → реплики на языке пользователя. Английский идёт без пакета.
-                                    // Пакет не скачан — ничего не запускается (меню даёт перевод только для готовых пакетов).
-                                    is SubtitleMenuAction.Translate -> startRecognition(action.code)
-                                    is SubtitleMenuAction.DownloadPack ->
-                                        translationPacks.refOf(action.code)?.let { translationPacks.download(it.pack) }
-                                    is SubtitleMenuAction.CancelPack ->
-                                        translationPacks.refOf(action.code)?.let { translationPacks.cancel(it.pack) }
+                                    is SubtitleMenuAction.Generate -> startRecognition(action.code)
+                                    // «Поиск субтитров»: язык есть на сервере (Wyzie) — файл отдаётся как есть; нет — ИИ переводит файл серии;
+                                    // файла для перевода нет вовсе — распознаём звук облачным Whisper и переводим текст.
                                     // VETRO-TAIL[subtitle-sources]: файл для перевода выбирает cloudSource (Wyzie с сервера, затем OpenSubtitles);
                                     // новый источник (Jimaku, SubSource) — ещё один вариант CloudSource и ветка в CloudSubtitleService.translate.
-                                    is SubtitleMenuAction.CloudTranslate -> {
-                                        val offer = cloudSource(subtitleOffers, wyzieOffers)
-                                        if (offer != null && !cloudBusy) {
-                                            cloudBusy = true
-                                            val ru = uiLanguage == AppLanguage.RU
-                                            scope.launch {
-                                                val result = runSuspendCatching {
-                                                    cloudSubtitles.translate(
-                                                        source = offer,
-                                                        target = action.code,
-                                                        meta = CloudMeta(
-                                                            title = playbackIdentity.titleEn ?: playbackIdentity.title,
-                                                            titleRu = playbackIdentity.titleRu,
-                                                            type = if (playbackIdentity.mediaType == MediaType.MOVIE) "movie" else "series",
-                                                            season = season.takeIf { playbackIdentity.mediaType != MediaType.MOVIE },
-                                                            episode = episode.takeIf { playbackIdentity.mediaType != MediaType.MOVIE },
+                                    is SubtitleMenuAction.SearchLanguage -> if (searchBusy == null) {
+                                        searchBusy = action.code
+                                        searchFailure = null
+                                        val ru = uiLanguage == AppLanguage.RU
+                                        scope.launch {
+                                            val movie = playbackIdentity.mediaType == MediaType.MOVIE
+                                            var offer = wyzieOffers.firstOrNull { iso2(it.language) == action.code }
+                                            if (offer == null && wyzieEnabled) {
+                                                // Список искал на трёх языках; нужного там нет — спрашиваем сервер именно про него.
+                                                offer = runSuspendCatching {
+                                                    cloudSubtitles.sources(
+                                                        WyzieQuery(
+                                                            imdbId = playbackIdentity.imdbId, tmdbId = playbackIdentity.tmdbId,
+                                                            season = season.takeUnless { movie }, episode = episode.takeUnless { movie },
+                                                            languages = listOf(action.code),
                                                         ),
-                                                        fromMs = player.currentPosition.coerceAtLeast(0L),
-                                                        ru = ru,
                                                     )
-                                                }.getOrNull()
-                                                cloudBusy = false
-                                                when (result) {
-                                                    is CloudResult.Loaded -> {
-                                                        resumePosition = player.currentPosition.coerceAtLeast(0L)
-                                                        pendingSubtitleId = result.track.id
-                                                        current = current.copy(
-                                                            subtitles = current.subtitles.filterNot { it.id == result.track.id } + result.track,
-                                                            resolvedAt = System.currentTimeMillis(),
-                                                        )
-                                                    }
-                                                    else -> Toast.makeText(
-                                                        this@StreamPlayerActivity, cloudMessage(result, ru), Toast.LENGTH_LONG,
+                                                }.getOrDefault(emptyList()).firstOrNull { iso2(it.language) == action.code }
+                                                offer?.let { found -> wyzieOffers = wyzieOffers + found }
+                                            }
+                                            val source = if (offer == null) cloudSource(subtitleOffers, wyzieOffers) else null
+                                            val result = when {
+                                                offer != null -> cloudSubtitles.loadWyzie(offer, ru)
+                                                source != null -> runSuspendCatching {
+                                                    cloudSubtitles.translate(
+                                                        source = source, target = action.code, meta = cloudMeta(),
+                                                        fromMs = player.currentPosition.coerceAtLeast(0L), ru = ru,
+                                                    )
+                                                }.getOrNull() ?: CloudResult.Cloud(com.example.myapplication.media.subtitles.cloud.CloudTranslation.Failure(CloudFailure.NETWORK))
+                                                else -> null
+                                            }
+                                            searchBusy = null
+                                            when (result) {
+                                                is CloudResult.Loaded -> deliverSubtitleTrack(result.track)
+                                                null -> if (startRecognition(action.code)) {
+                                                    Toast.makeText(
+                                                        this@StreamPlayerActivity,
+                                                        if (ru) "Файла субтитров нет — распознаём звук и переведём" else "No subtitle file — transcribing the audio and translating",
+                                                        Toast.LENGTH_LONG,
                                                     ).show()
+                                                }
+                                                else -> {
+                                                    searchFailure = (result as? CloudResult.Cloud)?.failure?.reason
+                                                    Toast.makeText(this@StreamPlayerActivity, cloudMessage(result, ru), Toast.LENGTH_LONG).show()
                                                 }
                                             }
                                         }
@@ -1446,19 +1463,9 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                     SubtitleMenuAction.SyncRevert -> syncController.revert()?.let { pendingSubtitleId = it }
                                     SubtitleMenuAction.Stop -> whisperSubtitles.stop(whisperKey)
                                     SubtitleMenuAction.Show -> {
-                                        if (whisperTranslateTo != null) whisperSubtitles.stop(whisperKey)
                                         whisperTranslateTo = null
                                         whisperShowing = true
                                         scope.launch { runSuspendCatching { playbackPrefs.rememberWhisper(animeId, PlaybackChoice.WHISPER_ORIGINAL, whisperLanguage.name) } }
-                                    }
-                                    SubtitleMenuAction.CycleLanguage -> {
-                                        whisperLanguage = WhisperLanguage.entries[(whisperLanguage.ordinal + 1) % WhisperLanguage.entries.size]
-                                    }
-                                    SubtitleMenuAction.DeleteModel -> {
-                                        whisperSubtitles.stop(whisperKey)
-                                        whisperModels.delete(whisperModel)
-                                        chosenModel = null
-                                        whisperShowing = false
                                     }
                                     is SubtitleMenuAction.Open, SubtitleMenuAction.None -> Unit
                                 }
@@ -1884,15 +1891,6 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
             }
         }
     }
-}
-/** Модель Whisper по силам устройства: память, ядра, 64-битный ARM. */
-private fun Activity.recommendedWhisperModel(): WhisperModel {
-    val memory = ActivityManager.MemoryInfo().also { getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-    return WhisperDeviceProfile.recommended(
-        totalRamBytes = memory.totalMem,
-        cores = Runtime.getRuntime().availableProcessors(),
-        arm64 = Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a"),
-    )
 }
 
 private fun subtitleLoadMessage(result: SubtitleLoad, ru: Boolean): String = when (result) {

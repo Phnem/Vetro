@@ -14,11 +14,11 @@ import com.example.myapplication.media.subtitles.sync.SyncState
 import com.example.myapplication.media.subtitles.WhisperUi
 import com.example.myapplication.media.subtitles.subtitleMenu
 import com.example.myapplication.media.subtitles.cloud.isCloudTrackKey
+import com.example.myapplication.media.subtitles.cloud.isGeneratedTrackKey
+import com.example.myapplication.media.subtitles.cloud.isWyzieFileKey
+import com.example.myapplication.media.subtitles.iso2
 import com.example.myapplication.media.subtitles.subtitleParents
-import com.example.myapplication.media.subtitles.whisper.ModelState
 import com.example.myapplication.media.subtitles.whisper.SubtitleCue
-import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
-import com.example.myapplication.media.subtitles.whisper.WhisperModel
 import com.example.myapplication.media.subtitles.whisper.WhisperProgress
 import com.example.myapplication.media.subtitles.whisper.WhisperStatus
 import android.view.View
@@ -200,15 +200,17 @@ fun StreamPlayerSurface(
     val ru = playerIsRu()
     var subtitlePage by remember { mutableStateOf(SubtitlePage.ROOT) }
     val textTracks = remember(tracksSnapshot, ru) { tracksSnapshot.textTracks(ru) }
-    val whisperUi = whisper ?: WhisperUi(
-        engineAvailable = false, model = WhisperModel.DEFAULT, modelState = ModelState.Absent,
-        recommended = WhisperModel.DEFAULT, language = WhisperLanguage.AUTO, progress = null,
-        showing = false, durationKnown = false,
-    )
+    val whisperUi = whisper ?: WhisperUi()
     // Дорожка OpenSubtitles включена — это отдельный источник, не «встроенная»: выбран ровно один.
     val openSubtitlesUi = remember(openSubtitles, textTracks) {
-        val cloudOn = textTracks.userAdded.any { (key, option) -> isCloudTrackKey(key) && option.isSelected }
-        val osOn = textTracks.userAdded.any { (key, option) -> !isCloudTrackKey(key) && option.isSelected }
+        // Файл Wyzie и ИИ-перевод файла серии — «Поиск субтитров»; перевод распознанного Whisper — «Генерация»; остальное — OpenSubtitles.
+        val generatedOn = textTracks.userAdded.any { (key, option) -> isGeneratedTrackKey(key) && option.isSelected }
+        val searchOn = textTracks.userAdded.any { (key, option) ->
+            ((isCloudTrackKey(key) && !isGeneratedTrackKey(key)) || isWyzieFileKey(key)) && option.isSelected
+        }
+        val osOn = textTracks.userAdded.any { (key, option) ->
+            !isCloudTrackKey(key) && !isWyzieFileKey(key) && option.isSelected
+        }
         // «Синхронизация» — только когда включена подгруженная дорожка; состояние, оставшееся от другой, начинается заново.
         val selectedKey = textTracks.userAdded.entries.firstOrNull { it.value.isSelected }?.key
         val sync = openSubtitles.sync?.let { state ->
@@ -218,7 +220,7 @@ fun StreamPlayerSurface(
                 else -> SyncState.Idle
             }
         }
-        openSubtitles.copy(active = osOn, cloud = openSubtitles.cloud?.copy(active = cloudOn), sync = sync)
+        openSubtitles.copy(active = osOn, cloud = openSubtitles.cloud?.copy(searchActive = searchOn, generatedActive = generatedOn), sync = sync)
     }
     val subtitleOptions = remember(subtitlePage, textTracks, openSubtitlesUi, whisperUi, ru) {
         subtitleMenu(subtitlePage, textTracks.embedded, openSubtitlesUi, whisperUi, ru).map { option ->
@@ -226,8 +228,8 @@ fun StreamPlayerSurface(
             option.externalKey?.toLongOrNull()?.let(textTracks.userAdded::get) ?: option
         }
     }
-    val subtitleParentRows = remember(subtitlePage, textTracks, ru) {
-        subtitleParents(subtitlePage, textTracks.embedded.size, ru)
+    val subtitleParentRows = remember(subtitlePage, ru) {
+        subtitleParents(subtitlePage, ru)
     }
     // Субтитры Whisper заменяют дорожки плеера, а не накладываются на них: пока они на экране,
     // выбранная дорожка выключается (в том числе включённая плеером сама по языку).
@@ -484,6 +486,7 @@ private fun Tracks.textTracks(ru: Boolean): TextTracks {
                 isSelected = group.isTrackSelected(trackIndex),
                 groupIndex = groupIndex,
                 trackIndex = trackIndex,
+                language = iso2(format.language),
             )
             val fileId = format.id?.substringAfter(VetroSubtitleTrack.USER_ADDED_PREFIX, "")?.takeWhile(Char::isDigit)?.toLongOrNull()
             if (fileId != null) userAdded[fileId] = option else embedded += option

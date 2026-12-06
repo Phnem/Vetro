@@ -72,9 +72,18 @@ sealed interface CloudSource {
         override val key get() = WYZIE_KEY_BASE + (offer.ref.hashCode().toLong() and 0x7fffffffL)
         override val language get() = offer.language
     }
+
+    /**
+     * Субтитры, которые распознал облачный Whisper: готовый SRT на телефоне, [id] — серия + озвучка (из него ключ дорожки).
+     * [language] — язык речи, который определил Whisper.
+     */
+    data class Generated(val id: String, override val language: String, val srt: String) : CloudSource {
+        override val key get() = GENERATED_KEY_BASE + (id.hashCode().toLong() and 0x7fffffffL)
+    }
 }
 
 private const val WYZIE_KEY_BASE = 2_000_000_000L
+private const val GENERATED_KEY_BASE = 10_000_000_000L
 
 enum class CloudFailure { SUBSCRIPTION_REQUIRED, QUOTA_EXCEEDED, DISABLED, RATE_LIMITED, TOO_LARGE, NO_CUES, NETWORK, SERVER }
 
@@ -117,6 +126,14 @@ interface CloudSubtitleApi {
 
     /** Файлы субтитров на сервере для серии; сбой сети или пустой ответ — пустой список. */
     suspend fun sources(query: WyzieQuery): List<WyzieOffer>
+
+    /** Файл Wyzie как есть (`GET /v1/subs/file`), без перевода и без траты квоты. */
+    suspend fun file(ref: String): CloudFile = CloudFile.Failed(CloudTranslation.Failure(CloudFailure.SERVER))
+}
+
+sealed interface CloudFile {
+    data class Text(val text: String) : CloudFile
+    data class Failed(val failure: CloudTranslation.Failure) : CloudFile
 }
 
 /** Разбор ответов Worker: отдельно от сети, чтобы проверять на готовых строках. */
@@ -251,6 +268,18 @@ class HttpCloudSubtitleApi(
         }
     }
 
+    override suspend fun file(ref: String): CloudFile = withContext(Dispatchers.IO) {
+        try {
+            val url = "$apiV1/subs/file".toHttpUrl().newBuilder().addQueryParameter("ref", ref).build()
+            client.newCall(Request.Builder().url(url).build()).await().use { resp ->
+                val body = resp.body.string()
+                if (resp.isSuccessful && body.isNotBlank()) CloudFile.Text(body) else CloudFile.Failed(CloudProtocol.failure(resp.code, body))
+            }
+        } catch (_: IOException) {
+            CloudFile.Failed(CloudTranslation.Failure(CloudFailure.NETWORK))
+        }
+    }
+
     override suspend fun translate(request: CloudRequest): CloudTranslation = withContext(Dispatchers.IO) {
         try {
             val payload = buildJsonObject {
@@ -310,6 +339,15 @@ private const val CLOUD_KEY_BASE = 1_000_000_000_000L
 /** Ключ дорожки в плеере принадлежит облачному переводу (не файлу OpenSubtitles). */
 fun isCloudTrackKey(key: Long): Boolean = key >= CLOUD_KEY_BASE
 
+/** Перевод субтитров, которые распознал Whisper («Генерация»), а не файла серии из поиска. */
+fun isGeneratedTrackKey(key: Long): Boolean = key >= GENERATED_TRACK_KEY_MIN
+
+/** Файл Wyzie включён как есть, без перевода («Поиск субтитров»). */
+fun isWyzieFileKey(key: Long): Boolean = key in WYZIE_FILE_KEY_RANGE
+
+private const val GENERATED_TRACK_KEY_MIN = CLOUD_KEY_BASE + 10_000_000_000L * 1000
+private val WYZIE_FILE_KEY_RANGE = 2_000_000_000L until 4_200_000_000L
+
 sealed interface CloudResult {
     data class Loaded(val track: VetroSubtitleTrack) : CloudResult
 
@@ -345,6 +383,7 @@ class CloudSubtitleService(
 
         val request = when (source) {
             is CloudSource.Wyzie -> CloudRequest(srt = null, sourceRef = source.offer.ref, target = target, providerLanguage = source.language, fromMs = fromMs, meta = meta)
+            is CloudSource.Generated -> CloudRequest(srt = source.srt, target = target, providerLanguage = source.language.takeIf { it.isNotBlank() }, fromMs = fromMs, meta = meta)
             is CloudSource.OpenSubtitles -> {
                 val file = when (val load = loadSource(source.offer)) {
                     is SubtitleLoad.Loaded -> load.track
@@ -369,6 +408,40 @@ class CloudSubtitleService(
             is CloudTranslation.SameLanguage -> CloudResult.SameLanguage
             is CloudTranslation.Failure -> CloudResult.Cloud(result)
         }
+    }
+
+    /** Файл Wyzie без перевода: скачивает Worker, на диске лежит как пришёл (SRT, VTT или ASS), дорожка плеера со своим языком. */
+    suspend fun loadWyzie(offer: WyzieOffer, ru: Boolean): CloudResult {
+        val source = CloudSource.Wyzie(offer)
+        val file = File(dir, "wyzie-${source.key}.sub")
+        if (!(file.isFile && file.length() > 0)) {
+            val text = when (val got = api.file(offer.ref)) {
+                is CloudFile.Text -> got.text
+                is CloudFile.Failed -> return CloudResult.Cloud(got.failure)
+            }
+            withContext(Dispatchers.IO) {
+                dir.mkdirs()
+                val tmp = File(dir, "${file.name}.tmp")
+                tmp.writeText(text, Charsets.UTF_8)
+                file.delete()
+                tmp.renameTo(file)
+            }
+        }
+        val head = withContext(Dispatchers.IO) { file.bufferedReader().use { it.readText().take(400) } }
+        val mime = when {
+            head.trimStart('\uFEFF', ' ', '\n', '\r').startsWith("WEBVTT") -> "text/vtt"
+            head.contains("[Script Info]") -> "text/x-ssa"
+            else -> "application/x-subrip"
+        }
+        return CloudResult.Loaded(
+            VetroSubtitleTrack(
+                url = file.toURI().toString(),
+                lang = offer.language,
+                mimeType = mime,
+                id = "${VetroSubtitleTrack.USER_ADDED_PREFIX}${source.key}",
+                label = SubtitleLanguages.byCode(offer.language)?.label(ru) ?: offer.language,
+            ),
+        )
     }
 
     private fun track(file: File, key: Long, target: String, ru: Boolean) = VetroSubtitleTrack(

@@ -119,6 +119,10 @@ val audiobookModule = module {
     single<com.example.myapplication.media.subtitles.cloud.CloudSubtitleApi> {
         com.example.myapplication.media.subtitles.cloud.HttpCloudSubtitleApi(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
     }
+    // Распознавание речи для «Генерации субтитров»: Whisper на Workers AI, по подписке, звук идёт на тот же api.vetrostudio.bid/v1/subs/transcribe.
+    single {
+        com.example.myapplication.media.subtitles.whisper.VetroCloudWhisper(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
+    }
     single<com.example.myapplication.agent.AdminAccessApi> {
         com.example.myapplication.agent.HttpAdminAccess(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
     }

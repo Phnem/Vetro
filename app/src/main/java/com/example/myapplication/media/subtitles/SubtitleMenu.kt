@@ -1,29 +1,25 @@
 package com.example.myapplication.media.subtitles
 
-import com.example.myapplication.localplayer.ui.PackBadge
-import com.example.myapplication.localplayer.ui.PackBadgeKind
 import com.example.myapplication.localplayer.ui.SubtitleOption
+import com.example.myapplication.media.subtitles.cloud.CloudFailure
 import com.example.myapplication.media.subtitles.cloud.CloudSource
 import com.example.myapplication.media.subtitles.cloud.WyzieOffer
 import com.example.myapplication.media.subtitles.cloud.cloudTrackKey
 import com.example.myapplication.media.subtitles.sync.SyncState
 import com.example.myapplication.media.subtitles.sync.SyncVerdict
-import com.example.myapplication.media.subtitles.whisper.ModelFailure
-import com.example.myapplication.media.subtitles.whisper.ModelState
-import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
-import com.example.myapplication.media.subtitles.whisper.WhisperModel
 import com.example.myapplication.media.subtitles.whisper.WhisperProgress
 import com.example.myapplication.media.subtitles.whisper.WhisperStatus
 import java.util.Locale
 
 /**
- * Раздел меню «Субтитры». [WHISPER] — «Генерация субтитров», [TRANSLATE] — список языков перевода,
- * [CLOUD] — «Перевод ИИ» (по подписке), [SYNC] — «Синхронизация»: проверка, не съехали ли подгруженные субтитры.
+ * Раздел меню «Субтитры». [SEARCH] — «Поиск субтитров» (файл серии → Wyzie → язык → ИИ-перевод), [GENERATE] — «Генерация субтитров»
+ * (облачный Whisper + язык), [OPENSUBTITLES] — файлы с аккаунта пользователя, [SYNC] — «Синхронизация»: проверка, не съехали ли
+ * подгруженные субтитры.
  */
-enum class SubtitlePage { ROOT, EMBEDDED, OPENSUBTITLES, WHISPER, TRANSLATE, CLOUD, SYNC }
+enum class SubtitlePage { ROOT, SEARCH, GENERATE, OPENSUBTITLES, SYNC }
 
 /** Откуда сейчас идут субтитры. Активен ровно один источник: выбор одного выключает остальные. */
-enum class SubtitleSource { OFF, EMBEDDED, OPENSUBTITLES, GENERATED, CLOUD }
+enum class SubtitleSource { OFF, SEARCH, GENERATED, OPENSUBTITLES }
 
 data class OpenSubtitlesUi(
     /** Учётка с ключом добавлена в «Источниках». */
@@ -32,23 +28,27 @@ data class OpenSubtitlesUi(
     val searching: Boolean,
     /** Включена подгруженная с OpenSubtitles дорожка. */
     val active: Boolean = false,
-    /** Облачный перевод ИИ; null — не показывать раздел вовсе (нет подписки или сервер выключен). */
+    /** Облако (подписка): файлы Wyzie, ИИ-перевод, Whisper. null — раздел без облака: только то, что есть в файле серии. */
     val cloud: CloudUi? = null,
     /** Проверка синхронизации; null — пункт «Синхронизация» скрыт (выбрана не подгруженная дорожка). */
     val sync: SyncState? = null,
 )
 
-/** Состояние раздела «Перевод ИИ». */
+/** Состояние облачной части «Поиска субтитров». */
 data class CloudUi(
-    /** Идёт перевод серии: повторный запуск не нужен. */
-    val busy: Boolean = false,
-    /** Включена дорожка облачного перевода. */
-    val active: Boolean = false,
+    /** Код языка, который сейчас готовится (скачивается файл или идёт ИИ-перевод); null — ничего не идёт. */
+    val busy: String? = null,
+    /** Включена дорожка из поиска: файл Wyzie или ИИ-перевод файла серии. */
+    val searchActive: Boolean = false,
+    /** Включён ИИ-перевод сгенерированных субтитров. */
+    val generatedActive: Boolean = false,
     /** Файлы субтитров на сервере (Wyzie): для них не нужен аккаунт OpenSubtitles. */
     val wyzie: List<WyzieOffer> = emptyList(),
     /** Сервер умеет отдавать файлы Wyzie. */
     val sourcesEnabled: Boolean = false,
     val searching: Boolean = false,
+    /** Чем кончилась последняя попытка поиска/перевода; null — без ошибок. */
+    val failure: CloudFailure? = null,
 )
 
 /**
@@ -60,62 +60,49 @@ fun cloudSource(openSubtitles: List<SubtitleOffer>, wyzie: List<WyzieOffer>): Cl
     return all.firstOrNull { it.language == "en" } ?: all.firstOrNull()
 }
 
+/** «Генерация субтитров»: распознавание в облаке и, если выбран другой язык, ИИ-перевод готового текста. */
 data class WhisperUi(
-    /** Нативный движок есть в сборке. */
-    val engineAvailable: Boolean,
-    val model: WhisperModel,
-    val modelState: ModelState,
-    /** Модель по силам устройства: если выбрана тяжелее — показываем лёгкую рядом. */
-    val recommended: WhisperModel,
-    val language: WhisperLanguage,
-    val progress: WhisperProgress?,
+    /** Подписка есть: облачный Whisper и перевод доступны. */
+    val entitled: Boolean = false,
+    val progress: WhisperProgress? = null,
     /** Субтитры Whisper сейчас на экране. */
-    val showing: Boolean,
+    val showing: Boolean = false,
     /** Длительность видео известна — можно планировать распознавание. */
-    val durationKnown: Boolean,
-    /** Подключён ключ OpenRouter: без скачанной модели распознаёт облако. */
-    val cloudAvailable: Boolean = false,
-    /** Код языка, на который выбран перевод; null — субтитры на языке видео («Оригинал»). */
-    val translateTo: String? = null,
-    /**
-     * Языковые пакеты переводчика по кодам языков. Языка нет в карте — пакета ещё нет в хранилище («скоро»).
-     * null — пакеты не учитываются, любой язык переводится сразу.
-     */
-    val packs: Map<String, PackStatus>? = null,
+    val durationKnown: Boolean = false,
+    /** Язык, выбранный в «Генерации»; null — «Оригинал», на языке видео. */
+    val target: String? = null,
+    /** Идёт ИИ-перевод готового распознавания. */
+    val translating: Boolean = false,
+    /** Номер источника «сгенерированное» в ключе дорожки: по нему уже переведённый язык включается без нового запроса. */
+    val generatedSourceKey: Long = 0,
+    /** Чем кончилась последняя попытка (подписка, лимиты, сеть); null — без ошибок. */
+    val failure: CloudFailure? = null,
 )
-
-/** Где языковой пакет переводчика: скачан, не скачан или скачивается ([Loading.progress] от 0 до 1). */
-sealed interface PackStatus {
-    data object Ready : PackStatus
-    data object Missing : PackStatus
-    data class Loading(val progress: Float) : PackStatus
-}
 
 /** Что сделать по пункту меню; кодируется в [SubtitleOption.action]. */
 sealed interface SubtitleMenuAction {
     data class Open(val page: SubtitlePage) : SubtitleMenuAction
-    data class DownloadModel(val model: WhisperModel) : SubtitleMenuAction
-    data object CancelDownload : SubtitleMenuAction
-    /** «Оригинал»: распознать речь и показать на языке видео. */
-    data object Generate : SubtitleMenuAction
-    /** Распознать и перевести на язык [code] (ISO 639-1). */
-    data class Translate(val code: String) : SubtitleMenuAction
-    /** Скачать языковой пакет переводчика для языка [code]. */
-    data class DownloadPack(val code: String) : SubtitleMenuAction
-    data class CancelPack(val code: String) : SubtitleMenuAction
-    /** Перевести файл субтитров серии на язык [code] облаком (по подписке). */
-    data class CloudTranslate(val code: String) : SubtitleMenuAction
+
+    /** Язык из «Поиска субтитров», которого нет среди готовых дорожек: файл Wyzie или ИИ-перевод. */
+    data class SearchLanguage(val code: String) : SubtitleMenuAction
+
+    /** «Генерация»: распознать речь; [code] — потом перевести на этот язык, null — «Оригинал». */
+    data class Generate(val code: String?) : SubtitleMenuAction
+
     /** Сверить подгруженную дорожку с речью в серии. */
     data object SyncCheck : SubtitleMenuAction
     data object SyncCancel : SubtitleMenuAction
+
     /** Включить исправленную копию дорожки. */
     data object SyncApply : SubtitleMenuAction
+
     /** Вернуться к дорожке до исправления. */
     data object SyncRevert : SubtitleMenuAction
     data object Stop : SubtitleMenuAction
+
+    /** Показать уже распознанное, не запуская заново. */
     data object Show : SubtitleMenuAction
-    data object CycleLanguage : SubtitleMenuAction
-    data object DeleteModel : SubtitleMenuAction
+
     /** Только подпись — нажатие ничего не делает. */
     data object None : SubtitleMenuAction
 
@@ -123,21 +110,15 @@ sealed interface SubtitleMenuAction {
         fun decode(action: String?): SubtitleMenuAction? = when {
             action == null -> null
             action.startsWith("page:") -> Open(SubtitlePage.valueOf(action.removePrefix("page:")))
-            action.startsWith("download:") -> DownloadModel(WhisperModel.valueOf(action.removePrefix("download:")))
-            action.startsWith("translate:") -> Translate(action.removePrefix("translate:"))
-            action.startsWith("pack:") -> DownloadPack(action.removePrefix("pack:"))
-            action.startsWith("packcancel:") -> CancelPack(action.removePrefix("packcancel:"))
-            action.startsWith("cloud:") -> CloudTranslate(action.removePrefix("cloud:"))
+            action.startsWith("search:") -> SearchLanguage(action.removePrefix("search:"))
+            action.startsWith("generate:") -> Generate(action.removePrefix("generate:"))
+            action == "generate" -> Generate(null)
             action == "sync:check" -> SyncCheck
             action == "sync:cancel" -> SyncCancel
             action == "sync:apply" -> SyncApply
             action == "sync:revert" -> SyncRevert
-            action == "cancel" -> CancelDownload
-            action == "generate" -> Generate
             action == "stop" -> Stop
             action == "show" -> Show
-            action == "language" -> CycleLanguage
-            action == "delete" -> DeleteModel
             else -> None
         }
     }
@@ -146,8 +127,9 @@ sealed interface SubtitleMenuAction {
 /** Единственный активный источник субтитров: показ Whisper перекрывает дорожки плеера. */
 fun activeSubtitleSource(embedded: List<SubtitleOption>, openSubtitles: OpenSubtitlesUi, whisper: WhisperUi): SubtitleSource = when {
     whisper.showing -> SubtitleSource.GENERATED
-    embedded.any { it.isSelected } -> SubtitleSource.EMBEDDED
-    openSubtitles.cloud?.active == true -> SubtitleSource.CLOUD
+    embedded.any { it.isSelected } -> SubtitleSource.SEARCH
+    openSubtitles.cloud?.generatedActive == true -> SubtitleSource.GENERATED
+    openSubtitles.cloud?.searchActive == true -> SubtitleSource.SEARCH
     openSubtitles.active -> SubtitleSource.OPENSUBTITLES
     else -> SubtitleSource.OFF
 }
@@ -157,25 +139,21 @@ fun activeSubtitleSource(embedded: List<SubtitleOption>, openSubtitles: OpenSubt
  * Нажатие на родителя поднимает меню на уровень выше. Id родителя совпадает с id этого же пункта
  * в списке уровнем выше — так шторка двигает ту же строку, а не рисует новую.
  */
-fun subtitleParents(page: SubtitlePage, embeddedCount: Int, ru: Boolean): List<SubtitleOption> {
-    fun parent(id: String, label: String, backTo: SubtitlePage) =
-        SubtitleOption(id, label, false, keepsMenuOpen = true, action = "page:${backTo.name}")
-    val generation = parent("whisper", generationLabel(ru), SubtitlePage.ROOT)
+fun subtitleParents(page: SubtitlePage, ru: Boolean): List<SubtitleOption> {
+    fun parent(id: String, label: String) = SubtitleOption(id, label, false, keepsMenuOpen = true, action = "page:${SubtitlePage.ROOT.name}")
     return when (page) {
         SubtitlePage.ROOT -> emptyList()
-        SubtitlePage.EMBEDDED -> listOf(parent("embedded", embeddedLabel(embeddedCount, ru), SubtitlePage.ROOT))
-        SubtitlePage.OPENSUBTITLES -> listOf(parent("os", "OpenSubtitles", SubtitlePage.ROOT))
-        SubtitlePage.WHISPER -> listOf(generation)
-        SubtitlePage.TRANSLATE -> listOf(generation, parent("w-translate", translationLabel(ru), SubtitlePage.WHISPER))
-        SubtitlePage.CLOUD -> listOf(parent("cloud", cloudLabel(ru), SubtitlePage.ROOT))
-        SubtitlePage.SYNC -> listOf(parent("sync", syncLabel(ru), SubtitlePage.ROOT))
+        SubtitlePage.SEARCH -> listOf(parent("search", searchLabel(ru)))
+        SubtitlePage.GENERATE -> listOf(parent("gen", generationLabel(ru)))
+        SubtitlePage.OPENSUBTITLES -> listOf(parent("os", "OpenSubtitles"))
+        SubtitlePage.SYNC -> listOf(parent("sync", syncLabel(ru)))
     }
 }
 
 /**
- * Меню «Субтитры»: корень — «Выкл», «Встроенные», «OpenSubtitles», «Генерация субтитров»;
- * OpenSubtitles и генерация есть всегда, даже без встроенных дорожек. [embedded] — встроенные
- * дорожки со своим выбором. Возвращает только дочерние пункты страницы; родителей даёт [subtitleParents].
+ * Меню «Субтитры»: корень — «Выкл», «Поиск субтитров», «Генерация субтитров», «OpenSubtitles» (и «Синхронизация», когда включена
+ * подгруженная дорожка). [embedded] — встроенные дорожки со своим выбором и языком. Возвращает только дочерние пункты страницы;
+ * родителей даёт [subtitleParents].
  */
 fun subtitleMenu(
     page: SubtitlePage,
@@ -194,12 +172,9 @@ fun subtitleMenu(
         SubtitlePage.ROOT -> buildList {
             val active = activeSubtitleSource(embedded, openSubtitles, whisper)
             add(SubtitleOption("off", if (ru) "Выкл" else "Off", active == SubtitleSource.OFF, isOff = true))
-            if (embedded.isNotEmpty()) {
-                add(section("embedded", embeddedLabel(embedded.size, ru), SubtitlePage.EMBEDDED, active == SubtitleSource.EMBEDDED))
-            }
+            add(section("search", searchLabel(ru), SubtitlePage.SEARCH, active == SubtitleSource.SEARCH))
+            add(section("gen", generationLabel(ru), SubtitlePage.GENERATE, active == SubtitleSource.GENERATED))
             add(section("os", "OpenSubtitles", SubtitlePage.OPENSUBTITLES, active == SubtitleSource.OPENSUBTITLES))
-            add(section("whisper", generationLabel(ru), SubtitlePage.WHISPER, active == SubtitleSource.GENERATED))
-            if (openSubtitles.cloud != null) add(section("cloud", cloudLabel(ru), SubtitlePage.CLOUD, active == SubtitleSource.CLOUD))
             if (openSubtitles.sync != null) add(section("sync", syncLabel(ru), SubtitlePage.SYNC))
         }
         SubtitlePage.SYNC -> buildList {
@@ -236,27 +211,7 @@ fun subtitleMenu(
                 }
             }
         }
-        SubtitlePage.CLOUD -> buildList {
-            val cloud = openSubtitles.cloud
-            val source = cloudSource(openSubtitles.offers, cloud?.wyzie.orEmpty())
-            when {
-                source == null && (openSubtitles.searching || cloud?.searching == true) -> add(info("cloud-search", if (ru) "Поиск субтитров…" else "Searching subtitles…"))
-                source == null && !openSubtitles.configured && cloud?.sourcesEnabled != true ->
-                    add(info("cloud-key", if (ru) "Нужен ключ OpenSubtitles в «Источниках»" else "Needs an OpenSubtitles key in Sources"))
-                source == null -> add(info("cloud-none", if (ru) "Для этой серии нет файла субтитров" else "No subtitle file for this episode"))
-                cloud?.busy == true -> add(info("cloud-busy", if (ru) "Переводим серию…" else "Translating the episode…"))
-                else -> SubtitleLanguages.all.sortedBy { it.label(ru) }.forEach { language ->
-                    // Уже переведённая серия включается как дорожка плеера (externalKey), без нового запроса.
-                    add(
-                        SubtitleOption(
-                            "cl:${language.code}", language.label(ru), false, keepsMenuOpen = false,
-                            action = "cloud:${language.code}", externalKey = cloudTrackKey(source.key, language.code).toString(),
-                        ),
-                    )
-                }
-            }
-        }
-        SubtitlePage.EMBEDDED -> embedded
+        SubtitlePage.SEARCH -> searchRows(embedded, openSubtitles, ru)
         SubtitlePage.OPENSUBTITLES -> buildList {
             when {
                 !openSubtitles.configured -> add(info("os-key", if (ru) "Добавьте свой ключ в «Источниках»" else "Add your key in Sources"))
@@ -267,102 +222,141 @@ fun subtitleMenu(
                 }
             }
         }
-        SubtitlePage.TRANSLATE -> {
-            val packs = whisper.packs
-            // Языки, для которых пакет уже есть в хранилище, идут первыми; «скоро» — в конце, у каждой группы по алфавиту.
-            SubtitleLanguages.all
-                .sortedWith(compareBy({ packs != null && it.code !in packs }, { it.label(ru) }))
-                .map { language ->
-                    val id = "tr:${language.code}"
-                    val label = language.label(ru)
-                    val status = packs?.get(language.code)
-                    when {
-                        packs == null || status == PackStatus.Ready -> act(
-                            id, label, "translate:${language.code}", keepOpen = false,
-                            selected = whisper.showing && whisper.translateTo == language.code,
-                        )
-                        status == null -> SubtitleOption(
-                            id, label, false, keepsMenuOpen = true, action = "soon", pack = PackBadge(PackBadgeKind.SOON),
-                        )
-                        status is PackStatus.Loading -> SubtitleOption(
-                            id, label, false, keepsMenuOpen = true, action = "packcancel:${language.code}",
-                            pack = PackBadge(PackBadgeKind.LOADING, status.progress),
-                        )
-                        else -> SubtitleOption(
-                            id, label, false, keepsMenuOpen = true, action = "pack:${language.code}",
-                            pack = PackBadge(PackBadgeKind.DOWNLOAD),
-                        )
-                    }
-                }
-        }
-        SubtitlePage.WHISPER -> buildList {
-            if (!whisper.engineAvailable && !whisper.cloudAvailable) {
-                add(info("w-engine", if (ru) "Недоступно в этой сборке" else "Not available in this build"))
+        SubtitlePage.GENERATE -> buildList {
+            if (!whisper.entitled) {
+                add(info("gen-sub", if (ru) "Генерация работает по подписке: звук серии распознаёт облачный Whisper" else "Generation needs a subscription: the cloud Whisper transcribes the episode"))
                 return@buildList
             }
-            // Распознавание: «Оригинал» / «Перевод», прогресс, язык речи. Общее для модели на телефоне и облака.
-            fun recognition() {
-                val progress = whisper.progress
-                val running = progress?.status == WhisperStatus.RUNNING
-                if (whisper.durationKnown) {
-                    // Идёт или закончено — «Оригинал» только показывает; иначе запускает (и продолжает начатое).
-                    val action = if (running || progress?.status == WhisperStatus.DONE) "show" else "generate"
-                    add(act("w-original", if (ru) "Оригинал" else "Original", action, keepOpen = false, selected = whisper.showing && whisper.translateTo == null))
-                    add(section("w-translate", translationLabel(ru), SubtitlePage.TRANSLATE, whisper.showing && whisper.translateTo != null))
-                } else {
-                    add(info("w-wait", if (ru) "Ждём длительность видео…" else "Waiting for the video length…"))
-                }
-                if (running) {
-                    add(info("w-running", (if (ru) "Распознано " else "Recognized ") + percent(progress!!) + "%"))
-                    add(act("w-stop", if (ru) "Остановить" else "Stop", "stop"))
-                }
-                add(act("w-language", (if (ru) "Язык речи: " else "Speech language: ") + languageLabel(whisper.language, ru), "language"))
-            }
-            val state = whisper.modelState
-            if (whisper.engineAvailable && state is ModelState.Ready) {
-                recognition()
-                if (whisper.progress?.slowerThanRealTime == true && whisper.recommended != whisper.model) {
-                    add(info("w-slow", if (ru) "Медленнее видео — попробуйте лёгкую модель" else "Slower than the video — try a lighter model"))
-                }
-                add(act("w-delete", if (ru) "Удалить модель" else "Delete model", "delete"))
+            if (!whisper.durationKnown) {
+                add(info("gen-wait", if (ru) "Ждём длительность видео…" else "Waiting for the video length…"))
                 return@buildList
             }
-            if (whisper.cloudAvailable) {
-                // Модели на телефоне нет — распознаёт Whisper через OpenRouter по ключу из AI Connect.
-                add(info("w-cloud", if (ru) "Через OpenRouter · Whisper Large V3 Turbo" else "Via OpenRouter · Whisper Large V3 Turbo"))
-                recognition()
-                if (!whisper.engineAvailable) return@buildList
+            val progress = whisper.progress
+            val running = progress?.status == WhisperStatus.RUNNING
+            when {
+                running -> {
+                    add(info("gen-running", (if (ru) "Распознано " else "Recognized ") + percent(progress!!) + "%"))
+                    add(act("gen-stop", if (ru) "Остановить" else "Stop", "stop"))
+                }
+                whisper.translating -> add(info("gen-translating", if (ru) "Переводим готовый текст ИИ…" else "Translating the transcript with AI…"))
+                progress?.status == WhisperStatus.FAILED -> add(info("gen-failed", cloudFailureText(whisper.failure, ru)))
             }
-            when (state) {
-                ModelState.Absent, is ModelState.Failed -> {
-                    if (state is ModelState.Failed) add(info("w-failed", failureText(state.reason, ru)))
-                    val offline = if (whisper.cloudAvailable) (if (ru) " — без сети" else " — offline") else ""
-                    add(act("w-download", downloadLabel(whisper.model, ru) + offline, "download:${whisper.model.name}"))
-                    if (whisper.recommended != whisper.model) {
-                        add(info("w-weak", if (ru) "Для этого телефона лучше лёгкая модель" else "A lighter model suits this phone"))
-                        add(act("w-download-light", downloadLabel(whisper.recommended, ru), "download:${whisper.recommended.name}"))
-                    }
-                }
-                is ModelState.Downloading -> {
-                    add(info("w-progress", (if (ru) "Загрузка модели " else "Downloading model ") + "${state.percent}%"))
-                    add(act("w-cancel", if (ru) "Отменить загрузку" else "Cancel download", "cancel"))
-                }
-                ModelState.Verifying -> add(info("w-verify", if (ru) "Проверка файла модели…" else "Checking the model file…"))
-                is ModelState.Ready -> Unit
+            // Идёт или закончено — «Оригинал» только показывает; иначе запускает (и продолжает начатое).
+            val finished = running || progress?.status == WhisperStatus.DONE
+            add(
+                act(
+                    "gen-original", if (ru) "Оригинал" else "Original", if (finished) "show" else "generate",
+                    keepOpen = false, selected = whisper.showing && whisper.target == null,
+                ),
+            )
+            SubtitleLanguages.all.sortedBy { it.label(ru) }.forEach { language ->
+                add(
+                    SubtitleOption(
+                        "gen:${language.code}", language.label(ru),
+                        whisper.target == language.code && (whisper.showing || whisper.translating),
+                        keepsMenuOpen = false, action = "generate:${language.code}",
+                        // Уже переведённая серия включается как дорожка плеера (externalKey), без нового запроса.
+                        externalKey = whisper.generatedSourceKey.takeIf { it != 0L }?.let { cloudTrackKey(it, language.code).toString() },
+                    ),
+                )
             }
         }
     }
 }
 
-private fun embeddedLabel(count: Int, ru: Boolean) = (if (ru) "Встроенные" else "Built-in") + " · $count"
+/**
+ * «Поиск субтитров»: сначала дорожки внутри файла серии, потом Wyzie. Нашлось хоть что-то на любом языке — список языков:
+ * язык есть в файле или на сервере — включается сразу, нет — его переведёт ИИ (по подписке).
+ */
+private fun searchRows(embedded: List<SubtitleOption>, openSubtitles: OpenSubtitlesUi, ru: Boolean): List<SubtitleOption> = buildList {
+    fun info(id: String, label: String) = SubtitleOption(id, label, false, keepsMenuOpen = true, action = "info")
+    val cloud = openSubtitles.cloud
+    val wyzie = cloud?.wyzie.orEmpty()
+    val byEmbeddedLanguage = embedded.filter { it.language != null }.groupBy { it.language!! }
+    val byWyzieLanguage = wyzie.groupBy { iso2(it.language) ?: it.language }
+    val found = embedded.isNotEmpty() || wyzie.isNotEmpty()
+    if (!found) {
+        add(
+            when {
+                cloud?.searching == true -> info("search-wait", if (ru) "Поиск субтитров…" else "Searching subtitles…")
+                cloud == null -> info("search-none", if (ru) "В файле серии субтитров нет. Поиск на сервере и ИИ-перевод — по подписке" else "No subtitles in the file. Server search and AI translation need a subscription")
+                else -> info("search-none", if (ru) "Ничего не найдено. Попробуйте «Генерация субтитров»" else "Nothing found. Try “Generate subtitles”")
+            },
+        )
+        return@buildList
+    }
+    cloud?.busy?.let { code ->
+        add(info("search-busy", (if (ru) "Готовим: " else "Preparing: ") + (SubtitleLanguages.byCode(code)?.label(ru) ?: code) + "…"))
+    }
+    cloud?.failure?.takeIf { cloud.busy == null }?.let { add(info("search-failed", cloudFailureText(it, ru))) }
+
+    val source = cloudSource(openSubtitles.offers, wyzie)
+    // Готовые: встроенные дорожки языка и файлы Wyzie. Остальные языки — ИИ, если есть подписка.
+    val ready = SubtitleLanguages.all.filter { it.code in byEmbeddedLanguage || it.code in byWyzieLanguage }.sortedBy { it.label(ru) }
+    ready.forEach { language ->
+        val tracks = byEmbeddedLanguage[language.code]
+        if (tracks != null) {
+            // Несколько дорожек одного языка (полные, только надписи) — каждая под своим названием.
+            tracks.forEach { track -> add(if (tracks.size == 1) track.copy(label = language.label(ru)) else track) }
+        } else {
+            val offer = byWyzieLanguage.getValue(language.code).first()
+            add(
+                SubtitleOption(
+                    "sr:${language.code}", language.label(ru), false, keepsMenuOpen = false, action = "search:${language.code}",
+                    externalKey = CloudSource.Wyzie(offer).key.toString(),
+                ),
+            )
+        }
+    }
+    // Дорожки без языка в формате — под своими названиями, после языков.
+    embedded.filter { it.language == null }.forEach { add(it) }
+    if (cloud != null) {
+        val aiSuffix = if (ru) " · ИИ" else " · AI"
+        SubtitleLanguages.all.filter { it.code !in byEmbeddedLanguage && it.code !in byWyzieLanguage }.sortedBy { it.label(ru) }.forEach { language ->
+            add(
+                SubtitleOption(
+                    "ai:${language.code}", language.label(ru) + aiSuffix, false, keepsMenuOpen = false, action = "search:${language.code}",
+                    externalKey = source?.let { cloudTrackKey(it.key, language.code).toString() },
+                ),
+            )
+        }
+    }
+}
+
+/** Код языка дорожки → ISO 639-1 (`rus`, `ru-RU`, `ru` → `ru`); неизвестный — null. */
+internal fun iso2(tag: String?): String? {
+    val code = tag?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null
+    val base = code.substringBefore('-').substringBefore('_')
+    if (base.length == 2) return base
+    return ISO3_TO_ISO2[base]
+}
+
+private val ISO3_TO_ISO2: Map<String, String> by lazy {
+    buildMap {
+        Locale.getISOLanguages().forEach { two ->
+            runCatching { Locale.forLanguageTag(two).isO3Language }.getOrNull()?.let { put(it, two) }
+        }
+        // Библиографические коды (fre, ger, chi…) встречаются в контейнерах наравне с терминологическими.
+        putAll(mapOf("fre" to "fr", "ger" to "de", "chi" to "zh", "dut" to "nl", "gre" to "el", "cze" to "cs", "rum" to "ro", "per" to "fa"))
+    }
+}
+
+private fun searchLabel(ru: Boolean) = if (ru) "Поиск субтитров" else "Search subtitles"
 
 private fun generationLabel(ru: Boolean) = if (ru) "Генерация субтитров" else "Generate subtitles"
 
-private fun translationLabel(ru: Boolean) = if (ru) "Перевод" else "Translation"
-
-private fun cloudLabel(ru: Boolean) = if (ru) "Перевод ИИ" else "AI translation"
-
 private fun syncLabel(ru: Boolean) = if (ru) "Синхронизация" else "Synchronization"
+
+private fun cloudFailureText(failure: CloudFailure?, ru: Boolean): String = when (failure) {
+    CloudFailure.SUBSCRIPTION_REQUIRED -> if (ru) "Нужна подписка" else "A subscription is required"
+    CloudFailure.QUOTA_EXCEEDED -> if (ru) "Исчерпан лимит серий в этом месяце" else "This month's episode limit is used up"
+    CloudFailure.TOO_LARGE -> if (ru) "Серия слишком длинная для облака" else "The episode is too long for the cloud"
+    CloudFailure.NO_CUES -> if (ru) "В файле нет реплик" else "The file has no cues"
+    CloudFailure.RATE_LIMITED -> if (ru) "Слишком часто — подождите минуту" else "Too fast — wait a minute"
+    CloudFailure.DISABLED -> if (ru) "Сервис сейчас недоступен" else "The service is unavailable right now"
+    CloudFailure.NETWORK -> if (ru) "Нет связи с сервером" else "Can't reach the server"
+    CloudFailure.SERVER, null -> if (ru) "Не получилось — попробуйте ещё раз" else "That didn't work — try again"
+}
 
 /**
  * Сдвиг > 0 — реплики нужно перенести позже, то есть сейчас они появляются раньше речи («спешат»).
@@ -382,20 +376,13 @@ internal fun syncVerdictText(verdict: SyncVerdict.NeedsFix, ru: Boolean): String
 
 private fun percent(p: WhisperProgress): Int = if (p.durationMs > 0) (p.coveredMs * 100 / p.durationMs).toInt().coerceIn(0, 100) else 0
 
-private fun downloadLabel(model: WhisperModel, ru: Boolean): String {
-    val mb = String.format(Locale.ROOT, "%.0f", model.sizeBytes / 1_000_000.0)
-    val name = if (ru) model.titleRu else model.titleEn
-    return if (ru) "Скачать модель · $name · $mb МБ" else "Download model · $name · $mb MB"
-}
-
-private fun languageLabel(language: WhisperLanguage, ru: Boolean): String = when (language) {
-    WhisperLanguage.AUTO -> if (ru) "определить" else "auto"
-    WhisperLanguage.RU -> if (ru) "русский" else "Russian"
-    WhisperLanguage.EN -> if (ru) "английский" else "English"
-}
-
-private fun failureText(reason: ModelFailure, ru: Boolean): String = when (reason) {
-    ModelFailure.NO_SPACE -> if (ru) "Не хватает места на устройстве" else "Not enough storage"
-    ModelFailure.NETWORK -> if (ru) "Загрузка прервалась — можно продолжить" else "Download interrupted — you can resume"
-    ModelFailure.CORRUPTED -> if (ru) "Файл модели повреждён — скачайте заново" else "The model file is corrupted — download again"
+/**
+ * Где языковой пакет офлайн-переводчика: скачан, не скачан или скачивается ([Loading.progress] от 0 до 1). Меню плеера пакеты
+ * больше не показывает (перевод идёт в облаке), но хранилище пакетов ([com.example.myapplication.media.subtitles.translation.TranslationPackStore])
+ * остаётся и описывает ими своё состояние.
+ */
+sealed interface PackStatus {
+    data object Ready : PackStatus
+    data object Missing : PackStatus
+    data class Loading(val progress: Float) : PackStatus
 }
