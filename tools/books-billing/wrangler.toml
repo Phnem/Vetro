@@ -41,6 +41,11 @@ namespace_id = "1003"
 [observability]
 enabled = false
 
+# Токен установки (va_…) платёжный Worker сам не проверяет: спрашивает books-api (маршрут /v1/subs/whoami), секрет токенов у него один.
+[[services]]
+binding = "API"
+service = "vetro-books-api"
+
 [triggers]
 crons = ["17 * * * *"]
 
@@ -57,20 +62,20 @@ POLAR_PRODUCT_PRO = "0c19fac1-e306-4e0d-9044-f7f619c3dad1"     # Vetro API, $7 �
 POLAR_PRODUCT_ULTRA = "94dc031c-2afa-453e-b716-00e86c824447"   # Vetro API, $12 в месяц
 # POLAR_SERVER = "sandbox"   # репетиция на sandbox.polar.sh; по умолчанию production
 # Подписка приложения (src/app-subs.js, $5 Pro и $10 Ultra в месяц): два отдельных подписочных товара Recurring Monthly в Polar.
-# Создать товары, вписать их ID сюда (раскомментировать) и выдать секрет токенов установки (тот же, что APP_TOKEN_SECRET у vetro-books-api):
-#   npx wrangler secret put APP_TOKEN_SECRET
+# Создать товары, вписать их ID сюда (раскомментировать) токен установки проверяет books-api через привязку API (секрет токенов здесь не нужен):
 # Пока переменные и секрет не заданы, /v1/billing/app/checkout отвечает 503, а /v1/billing/health показывает appSubs: false.
-# POLAR_APP_PRODUCT_PRO = ""      # Vetro приложение Pro, $5 в месяц
-# POLAR_APP_PRODUCT_ULTRA = ""    # Vetro приложение Ultra, $10 в месяц
+POLAR_APP_PRODUCT_PRO = "1343b003-a905-4467-9189-d4cafd67380d"      # Collection Pro, $5 в месяц
+POLAR_APP_PRODUCT_ULTRA = "3a8b6bfc-6347-44c9-80ee-de9c91e270f8"    # Collection ULTRA, $10 в месяц
 # lava.top (lava): разовые пакеты. Здесь ID ЦЕНЫ (offers[].id из GET /api/v2/products), не ID товара из кабинета; все цены сверены с сеткой.
 # Basic на 30 дней в lava.top не продаётся (минимальная цена выше $3).
 # Секреты LAVA_API_KEY, LAVA_WEBHOOK_SECRET (X-Api-Key вебхука «Успешная оплата»), LAVA_WEBHOOK_SECRET_FAILED («Неудачная оплата»)
 # и LAVA_WEBHOOK_SECRET_REFUND («Запрос на возврат») только через `wrangler secret put`.
 LAVA_OFFERS = '''{"basic":{"90":"c42b8f51-1082-48d6-ad45-b878460bc3bc","180":"45efd802-3e94-4831-bcdd-3f0e89ef57a5","365":"36a2044e-3a94-473f-b67a-72854a980985"},"pro":{"30":"f7ed806f-ae12-45fa-b41e-726fa824ed0b","90":"c67e29e4-fe61-48ef-af8c-e04a73470691","180":"b0e23b97-c3ed-4865-8150-ff1b9858a796","365":"e01a67a5-f662-42a3-b7a5-80e78d2b5de9"},"ultra":{"30":"6d4519b4-3bde-4719-b174-8ef9bf02b0ce","90":"321282ba-81c2-4e07-b568-80dc44b80dbb","180":"6cbfc219-a835-4b74-83cf-2640d3df6eed","365":"e4a67fa4-bbb5-46fe-814c-65c578c84c4b"}}'''
 # Подписка приложения пакетами (src/app-subs.js): тот же lava.top, свои 8 офферов, те же ключ и вебхуки. {тариф: {дни: offerId}}.
+# Сверено с GET /api/v2/products?feedVisibility=ALL (06.12.2026): здесь offers[].id, не ID товара из ссылки кабинета; USD-цены совпадают с сеткой.
 # Pro $5 / $14 / $26 / $49 и Ultra $10 / $28 / $53 / $98 за 30 / 90 / 180 / 365 дней; цены сверены с APP_PACK_PRICE_USD в src/pricing.js.
 # Перед деплоем применить schema/billing-004-app-packs.sql. Пока APP_TOKEN_SECRET не задан, пакеты не продаются (503, health: appMethods.lava = false).
-LAVA_APP_OFFERS = '''{"pro":{"30":"c8313346-a1d1-4d7d-b66f-ab9baf9e0852","90":"b275ca55-c38e-4ede-8ec1-0e37aac916cd","180":"27fa24e6-daec-44c7-9651-0f7770943842","365":"1089f376-2bb3-431e-8b2a-e68728a642a8"},"ultra":{"30":"fa98f294-589c-4e0e-a336-ecc1090bb3bd","90":"ac022aaf-edb0-44b6-8c2a-ddda479ed0b6","180":"a021dbef-030d-45a7-9681-3167596f0116","365":"bfd56aee-ede1-4bd8-a21a-4f049318e1ad"}}'''
+LAVA_APP_OFFERS = '''{"pro":{"30":"f069fcd5-253f-4463-8f1d-f6c765ca3f75","90":"5dae3908-d5a0-46c3-a87c-0fa3b409aaa2","180":"b3d6671a-8f4c-4494-b3fa-bc3238718285","365":"b4e99a35-e2a7-4ca0-92c0-652b88da4787"},"ultra":{"30":"d2684434-d3cd-4a3d-8add-252a50ec6ed1","90":"36819a25-f014-4c8f-9e65-d94de6ef627b","180":"61078739-44b8-4043-b970-71e3c381f7f4","365":"3affe2ce-dd5e-4dfd-b512-b5d160adbe64"}}'''
 # Крипта (usdt): NOWPayments. Секреты NOWPAYMENTS_API_KEY и NOWPAYMENTS_IPN_SECRET только через `wrangler secret put`.
 # USDT на Solana в NOWPayments нет, поэтому монета не задана: покупатель выбирает любую включённую на странице оплаты.
 # Чтобы зафиксировать одну монету, раскомментируйте (коды: usdcsol, usdtbsc, usdttrc20, usdtton, usdtarb, usdtmatic, usdtop ...).

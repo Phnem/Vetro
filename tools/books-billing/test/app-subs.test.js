@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { APP_GRACE_MS, APP_PLANS, installIdFromToken } from "../src/app-subs.js";
+import { APP_GRACE_MS, APP_PLANS, installIdFromToken, installIdOf, tokenCheckConfigured } from "../src/app-subs.js";
 import { hmacSha256Base64 } from "../src/signing.js";
 import { call, makeEnv, T0 } from "./helpers.js";
 
@@ -341,4 +341,18 @@ test("events of the API-key flow are not taken over by the app subscription hand
   const out = await hook(env, { type: "order.paid", data: { id: "po_k", billing_reason: "subscription_create", subscription_id: "sub_k", product_id: "prod_pro", net_amount: 700, currency: "usd", metadata: { order_ref: "ord_" + "a".repeat(32), tier: "pro" } } });
   assert.equal(out.data.result, "unknown_order");
   assert.equal(env.sqlite.prepare("SELECT COUNT(*) AS n FROM subs_entitlements").get().n, 0);
+});
+
+test("without its own secret the install token is checked by books-api through the API binding", async () => {
+  const asked = [];
+  const API = { fetch: async (req) => { asked.push(req.headers.get("authorization")); return new Response(JSON.stringify({ installId: "inst-remote" }), { status: 200 }); } };
+  assert.equal(tokenCheckConfigured({ API }), true);
+  assert.equal(tokenCheckConfigured({}), false);
+  assert.equal(await installIdOf({ API }, "Bearer va_abc.def", T0), "inst-remote");
+  assert.deepEqual(asked, ["Bearer va_abc.def"]);
+  assert.equal(await installIdOf({ API }, "Bearer vk_pro_x", T0), null, "чужой ключ даже не уходит в books-api");
+  assert.equal(asked.length, 1);
+  assert.equal(await installIdOf({ API: { fetch: async () => new Response("{}", { status: 401 }) } }, "Bearer va_abc.def", T0), null);
+  assert.equal(await installIdOf({ API: { fetch: async () => { throw new Error("down"); } } }, "Bearer va_abc.def", T0), null);
+  assert.equal((await call(appEnv({ APP_TOKEN_SECRET: undefined, API }), "/v1/billing/health")).data.appSubs, true);
 });

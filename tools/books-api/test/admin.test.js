@@ -185,3 +185,16 @@ test("админ: маршрут подключён в точке входа Wor
   assert.equal(ok.status, 200);
   assert.equal((await ok.json()).admin, true);
 });
+
+test("whoami: токен установки возвращает id установки, всё остальное отказ", async () => {
+  const worker = (await import("../src/worker.js")).default;
+  globalThis.caches ??= { default: { match: async () => undefined, put: async () => {} } };
+  const e = { ...(await env()), ACCESS_MODE: "open", APP_TOKEN_SECRET: "s" };
+  const ask = (headers = {}) => worker.fetch(new Request("https://api.test/v1/subs/whoami", { headers }), e, { waitUntil() {} });
+  assert.equal((await ask()).status, 401);
+  assert.equal((await ask({ authorization: "Bearer va_bad.sig" })).status, 401);
+  assert.equal((await ask({ authorization: "Bearer vk_pro_" + "a".repeat(32) })).status, 403);
+  const ok = await ask({ authorization: `Bearer ${await issueAppToken("s", "inst7", 3600)}` });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { installId: "inst7" });
+});

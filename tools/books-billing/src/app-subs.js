@@ -50,8 +50,28 @@ export const appReturnUrl = (ref) => `${APP_RETURN_BASE}?app_order=${ref}`;
  * card = Polar (ежемесячно, товары POLAR_APP_PRODUCT_*), lava = офферы LAVA_APP_OFFERS, usdt = NOWPayments (цена из сетки, без товаров).
  */
 export function appMethods(env) {
-  const live = !isTest(env) && Boolean(env.APP_TOKEN_SECRET);
+  const live = !isTest(env) && tokenCheckConfigured(env);
   return { card: live && polar.appConfigured(env), lava: live && lava.appConfigured(env), usdt: live && usdt.configured(env) };
+}
+
+/** Токен установки можно проверить: своей копией секрета (тесты) или спросив books-api через привязку API (боевой режим). */
+export const tokenCheckConfigured = (env) => Boolean(env.APP_TOKEN_SECRET) || typeof env.API?.fetch === "function";
+
+/**
+ * Id установки по заголовку Authorization. Боевой Worker секрета токенов не держит: токен спрашивает у books-api
+ * (`/v1/subs/whoami` через привязку API), тот проверяет подпись и срок и отвечает только владельцу токена его же id.
+ */
+export async function installIdOf(env, header, nowMs) {
+  if (env.APP_TOKEN_SECRET) return installIdFromToken(env.APP_TOKEN_SECRET, header, nowMs);
+  if (typeof env.API?.fetch !== "function" || typeof header !== "string" || !/^bearer va_/i.test(header)) return null;
+  try {
+    const res = await env.API.fetch(new Request("https://api.internal/v1/subs/whoami", { headers: { authorization: header } }));
+    if (!res.ok) return null;
+    const data = await res.json();
+    return typeof data?.installId === "string" && data.installId ? data.installId : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Подписку приложения можно продавать хотя бы одним способом. */
@@ -89,7 +109,7 @@ export async function installIdFromToken(secret, header, nowMs) {
 export async function handleAppCheckout(request, env, deps = {}) {
   const now = deps.now ?? Date.now();
   if (!appSubsAvailable(env)) throw new ApiError(503, "method_unavailable");
-  const installId = await installIdFromToken(env.APP_TOKEN_SECRET, request.headers.get("authorization"), now);
+  const installId = await installIdOf(env, request.headers.get("authorization"), now);
   if (!installId) throw new ApiError(401, "unauthorized");
   let body;
   try {

@@ -70,6 +70,8 @@ async function handle(request, env, ctx, principal) {
   const url = new URL(request.url);
   const path = url.pathname;
   if (path.startsWith("/v1/auth/")) return handleAuth(request, env); // выдача токена установки по аттестации (src/auth.js)
+  // Платёжный Worker проверяет токен установки здесь, а не своей копией секрета: токен сам и есть доказательство, id возвращается его владельцу.
+  if (path === "/v1/subs/whoami") return json({ installId: principal?.kind === "app" ? principal.id : null }, principal?.kind === "app" ? 200 : 401, 0);
   if (path.startsWith("/v1/subs/")) return handleSubs(request, env, ctx, principal); // перевод субтитров ИИ для подписчиков (src/subs.js), POST
   if (path.startsWith("/v1/admin/")) return handleAdmin(request, env, principal); // админский доступ по PIN для тестирования (src/admin.js)
   if (path.startsWith("/v1/agent/")) {
