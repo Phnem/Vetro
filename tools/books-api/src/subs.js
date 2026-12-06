@@ -10,6 +10,10 @@
 //                             Если язык файла равен целевому, вместо потока приходит JSON {"same_language":true,"src"}.
 //                             Вместо `srt` можно передать `source_ref` из /v1/subs/sources: файл тогда скачивает Worker.
 //   GET  /v1/subs/sources?imdb=|tmdb=&season=&episode=&languages=en,ru   → {items:[{ref,lang,release,hi,src,n}]}   файлы Wyzie (src/subs-sources.js)
+//   GET  /v1/subs/file?ref=…   → text/plain, файл Wyzie как есть (UTF-8), язык файла в заголовке x-sub-lang; квоту не тратит
+//   POST /v1/subs/transcribe   {audio: base64 WAV/MP3 до ~90 с, job, language?, from_ms?}
+//                              → {text, language, segments:[{a,b,x}]}   Whisper large-v3-turbo (Workers AI); время в мс от начала куска.
+//                              Квота — одно место на `job` (тайтл+серия) за месяц, как у перевода: куски одной серии место не множат.
 //
 // Доступ: только токен установки (va_…). Права на перевод — строка в D1 `subs_entitlements` (её пишет платёжный Worker) или id установки
 // в SUBS_FREE_INSTALLS (владелец, проверка). SUBS_MODE=on включает маршрут; по умолчанию off → 503.
@@ -28,6 +32,9 @@ export const PLAN_QUOTAS = { pro: 60, ultra: 200, admin: 1_000_000 };
 export const UNLIMITED_FROM = 1_000_000;
 const MAX_BODY_CHARS = 700_000;
 const MAX_CUES = 4000;
+/** Кусок звука: base64 символов (≈ 3 МБ → ~90 с моно 16 кГц 16 бит). Больше — 413. */
+const MAX_AUDIO_B64 = 4_200_000;
+const WHISPER_MODEL = "@cf/openai/whisper-large-v3-turbo";
 const CACHE_PREFIX = "subs/tr/";
 const DAY_MS = 86_400_000;
 
@@ -195,6 +202,52 @@ export function batchOrder(cues, size, fromMs) {
   return [...starts.slice(k), ...starts.slice(0, k)].map((from) => ({ from, to: Math.min(cues.length, from + size) }));
 }
 
+/** Whisper отдаёт сегменты в секундах; наружу — миллисекунды от начала куска, пустые и дубли отсеиваются. */
+export function whisperSegments(out) {
+  const raw = Array.isArray(out?.segments) ? out.segments : [];
+  const rows = raw
+    .map((s) => ({ a: Math.max(0, Math.round(Number(s?.start) * 1000)), b: Math.round(Number(s?.end) * 1000), x: String(s?.text ?? "").trim() }))
+    .filter((s) => s.x && Number.isFinite(s.a) && Number.isFinite(s.b) && s.b > s.a);
+  if (!rows.length && typeof out?.text === "string" && out.text.trim()) return [{ a: 0, b: Math.max(1000, Math.round((Number(out?.transcription_info?.duration) || 1) * 1000)), x: out.text.trim() }];
+  return rows;
+}
+
+async function transcribe(request, env, principal, now, enabled, deps) {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (!enabled) return json({ error: "subs_disabled" }, 503);
+  const ent = await entitlementOf(env, principal.id, now);
+  if (!ent) return json({ error: "subscription_required" }, 402);
+  // Куски идут подряд (по одному на ~минуту звука), поэтому лимит частоты шире, чем у перевода: отдельный ключ.
+  if (env.LIMITER && !(await env.LIMITER.limit({ key: `subs-tr:${principal.id}` })).success) return json({ error: "rate_limited" }, 429, { "retry-after": "20" });
+  const text = await request.text();
+  if (text.length > MAX_AUDIO_B64 + 2000) return json({ error: "too_large" }, 413);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json({ error: "bad_request", reason: "not_json" }, 400);
+  }
+  if (typeof body?.audio !== "string" || body.audio.length < 100 || body.audio.length > MAX_AUDIO_B64 || typeof body?.job !== "string" || !body.job || body.job.length > 200) {
+    return json({ error: "bad_request", reason: "audio_or_job" }, 400);
+  }
+  const language = body.language === undefined || body.language === null ? null : normalizeLanguage(body.language);
+  if (body.language && (!language || language === "und")) return json({ error: "bad_request", reason: "language" }, 400);
+  const job = await sha256Hex(JSON.stringify(["transcribe", body.job]));
+  const quota = await claimJob(env, principal.id, ent.plan, job, now);
+  if (!quota.ok) return json({ error: "quota_exceeded", used: quota.used, limit: quota.limit }, 429);
+
+  const input = { audio: body.audio, task: "transcribe", vad_filter: true, ...(language ? { language: base(language) } : {}) };
+  let out;
+  try {
+    out = await (deps.ai ?? ((model, req) => env.AI.run(model, req)))(WHISPER_MODEL, input);
+  } catch {
+    return json({ error: "transcribe_failed" }, 502);
+  }
+  const segments = whisperSegments(out);
+  const detected = out?.transcription_info?.language ?? language ?? null;
+  return json({ text: segments.map((s) => s.x).join(" "), language: detected ? base(detected) : null, segments });
+}
+
 export async function handleSubs(request, env, ctx, principal, deps = {}) {
   const url = new URL(request.url);
   const now = (deps.now ?? Date.now)();
@@ -221,6 +274,21 @@ export async function handleSubs(request, env, ctx, principal, deps = {}) {
     const found = await searchSources(env, query, { id: principal.id, now }, deps);
     return found.ok ? json({ items: found.items }) : json({ error: found.error }, found.status);
   }
+  if (url.pathname === "/v1/subs/file") {
+    if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
+    if (!enabled) return json({ error: "subs_disabled" }, 503);
+    if (!(await entitlementOf(env, principal.id, now))) return json({ error: "subscription_required" }, 402);
+    if (env.LIMITER && !(await env.LIMITER.limit({ key: `subs:${principal.id}` })).success) return json({ error: "rate_limited" }, 429, { "retry-after": "60" });
+    const ref = url.searchParams.get("ref");
+    if (!ref) return json({ error: "bad_request", reason: "ref" }, 400);
+    const file = await fetchSourceText(env, ref, { id: principal.id, now }, deps);
+    if (!file.ok) return json({ error: file.error }, file.status);
+    return new Response(file.text, {
+      status: 200,
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-sub-lang": file.lang ?? "" },
+    });
+  }
+  if (url.pathname === "/v1/subs/transcribe") return transcribe(request, env, principal, now, enabled, deps);
   if (url.pathname !== "/v1/subs/translate") return json({ error: "not_found" }, 404);
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (!enabled) return json({ error: "subs_disabled" }, 503);
