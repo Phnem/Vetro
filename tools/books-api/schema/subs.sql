@@ -30,3 +30,13 @@ CREATE TABLE IF NOT EXISTS subs_title_terms (
   keep     TEXT,                             -- ["田中"] или NULL
   PRIMARY KEY (vetro_id, src, target, match)
 );
+
+-- Звук, распознанный Whisper (/v1/subs/transcribe) в этом месяце по серии: место в квоте одно на серию, поэтому объём звука на серию
+-- ограничен (MAX_AUDIO_PER_JOB в src/subs.js), иначе под одним job можно гнать бесконечно. chars — длина base64 принятых кусков.
+CREATE TABLE IF NOT EXISTS subs_transcribe_usage (
+  install_id TEXT NOT NULL,
+  month      TEXT NOT NULL,                  -- YYYY-MM, UTC
+  job        TEXT NOT NULL,                  -- sha256 hex, тот же что в subs_jobs
+  chars      INTEGER NOT NULL,
+  PRIMARY KEY (install_id, month, job)
+);

@@ -35,6 +35,8 @@ const MAX_CUES = 4000;
 /** Кусок звука: base64 символов (≈ 3 МБ → ~90 с моно 16 кГц 16 бит). Больше — 413. */
 const MAX_AUDIO_B64 = 4_200_000;
 const WHISPER_MODEL = "@cf/openai/whisper-large-v3-turbo";
+/** Звук на одну серию за месяц (base64 символов): ≈ 4 ч WAV 16 кГц моно. Место в квоте одно на серию, так что без потолка job = бесконечный звук. */
+export const MAX_AUDIO_PER_JOB = 650_000_000;
 const CACHE_PREFIX = "subs/tr/";
 const DAY_MS = 86_400_000;
 
@@ -212,6 +214,16 @@ export function whisperSegments(out) {
   return rows;
 }
 
+/** Занять объём звука в потолке серии; один оператор: параллельные куски не пройдут сверх потолка. */
+export async function claimAudio(env, installId, job, chars, now) {
+  if (!env.DB) return true;
+  const res = await env.DB.prepare(
+    "INSERT INTO subs_transcribe_usage (install_id, month, job, chars) VALUES (?1, ?2, ?3, ?4) " +
+      "ON CONFLICT (install_id, month, job) DO UPDATE SET chars = chars + ?4 WHERE chars + ?4 <= ?5",
+  ).bind(installId, monthOf(now), job, chars, MAX_AUDIO_PER_JOB).run();
+  return (res?.meta?.changes ?? 0) > 0;
+}
+
 async function transcribe(request, env, principal, now, enabled, deps) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (!enabled) return json({ error: "subs_disabled" }, 503);
@@ -235,6 +247,7 @@ async function transcribe(request, env, principal, now, enabled, deps) {
   const job = await sha256Hex(JSON.stringify(["transcribe", body.job]));
   const quota = await claimJob(env, principal.id, ent.plan, job, now);
   if (!quota.ok) return json({ error: "quota_exceeded", used: quota.used, limit: quota.limit }, 429);
+  if (!(await claimAudio(env, principal.id, job, body.audio.length, now))) return json({ error: "audio_cap_exceeded" }, 429);
 
   const input = { audio: body.audio, task: "transcribe", vad_filter: true, ...(language ? { language: base(language) } : {}) };
   let out;

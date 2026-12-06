@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { PLAN_QUOTAS, handleSubs, whisperSegments } from "../src/subs.js";
+import { MAX_AUDIO_PER_JOB, PLAN_QUOTAS, claimAudio, handleSubs, whisperSegments } from "../src/subs.js";
 import { makeRef } from "../src/subs-sources.js";
 
 globalThis.caches = { default: { match: async () => undefined, put: async () => {} } };
@@ -89,6 +89,27 @@ test("transcribe: куски одной серии занимают одно м�
   } finally {
     PLAN_QUOTAS.pro = saved;
   }
+});
+
+test("transcribe: звука на серию — не больше потолка, под одним job бесконечно гнать нельзя; другая серия и новый месяц считаются отдельно", async () => {
+  const env = { DB: fakeD1() };
+  const half = Math.floor(MAX_AUDIO_PER_JOB / 2);
+  assert.equal(await claimAudio(env, "inst1", "job-a", half, NOW()), true);
+  assert.equal(await claimAudio(env, "inst1", "job-a", half, NOW()), true);
+  assert.equal(await claimAudio(env, "inst1", "job-a", 1000, NOW()), false, "потолок исчерпан");
+  assert.equal(await claimAudio(env, "inst1", "job-b", 1000, NOW()), true, "другая серия");
+  assert.equal(await claimAudio(env, "inst1", "job-a", 1000, Date.UTC(2027, 0, 1)), true, "новый месяц");
+});
+
+test("transcribe: сверх потолка по серии — 429 audio_cap_exceeded", async () => {
+  const db = fakeD1();
+  // Подкладываем почти полный счётчик за этот месяц и тот же job, что считает сервер.
+  const { sha256Hex } = await import("../src/access.js");
+  const job = await sha256Hex(JSON.stringify(["transcribe", "ep9"]));
+  db.prepare("INSERT INTO subs_transcribe_usage VALUES ('inst1', '2026-12', ?1, ?2)").bind(job, MAX_AUDIO_PER_JOB - 10).run();
+  const r = await transcribe({ audio: AUDIO, job: "ep9" }, { db });
+  assert.equal(r.res.status, 429);
+  assert.equal(r.body.error, "audio_cap_exceeded");
 });
 
 // --- /v1/subs/file ------------------------------------------------------------------------------------------------
