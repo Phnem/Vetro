@@ -91,6 +91,7 @@ internal class AgentQuickState(
     var notice by mutableStateOf<String?>(null)
     private var job: Job? = null
     internal lateinit var attach: AgentAttachController
+    internal lateinit var library: AgentLibrary
 
     fun send() {
         if (draft.isBlank() && attachments.isEmpty()) return
@@ -106,7 +107,10 @@ internal class AgentQuickState(
     fun act(action: SurfaceAction, onOpenEntry: (String) -> Unit = {}) {
         when (action.name) {
             SurfaceAction.ASK -> action.context["text"]?.let { submit(it.take(AgentMode.QUICK.maxChars), emptyList()) }
-            SurfaceAction.OPEN_ENTRY -> action.context["id"]?.let(onOpenEntry)
+            // Id приходит с сервера: открываем только видимую запись коллекции, не из секретной папки.
+            SurfaceAction.OPEN_ENTRY -> action.context["id"]?.let { id ->
+                scope.launch { if (library.item(id)?.anime != null) onOpenEntry(id) }
+            }
         }
     }
 
@@ -216,6 +220,7 @@ internal fun rememberAgentQuick(ru: Boolean, quota: AgentQuota?): AgentQuickStat
     val scope = rememberCoroutineScope()
     val strings = remember(ru) { AgentStrings(ru) }
     val quick = remember(api, registry, ru) { AgentQuickState(AgentLoop(api, registry, quota), strings, ru, scope, store) }
+    quick.library = koinInject()
     quick.attach = rememberAgentAttach(
         strings = strings,
         current = quick.attachments,

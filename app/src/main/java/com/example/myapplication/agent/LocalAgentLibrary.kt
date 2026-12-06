@@ -176,6 +176,7 @@ internal class LocalAgentLibrary(
     }
 
     override suspend fun cover(id: String): Any? = withContext(Dispatchers.IO) {
+        if (id in hiddenIds()) return@withContext null
         val name = repository.getAnimeById(id)?.imageFileName ?: return@withContext null
         images.getImageFilePath(name)?.let(::File) ?: name.takeIf { it.startsWith("http") }
     }

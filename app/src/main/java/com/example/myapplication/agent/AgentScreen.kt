@@ -66,6 +66,7 @@ internal fun AgentScreen(
     val registry: ToolRegistry = koinInject()
     val store: AgentChatHistory = koinInject()
     val preferences: AgentPreferences = koinInject()
+    val library: AgentLibrary = koinInject()
     val status by preferences.status.collectAsStateWithLifecycle()
     val quota = (status as? AgentResult.Success)?.value?.quota
     val scope = rememberCoroutineScope()
@@ -120,7 +121,10 @@ internal fun AgentScreen(
     fun act(action: SurfaceAction) {
         when (action.name) {
             SurfaceAction.ASK -> action.context["text"]?.let { submit(it, emptyList(), false) }
-            SurfaceAction.OPEN_ENTRY -> action.context["id"]?.let(onOpenEntry)
+            // Id приходит с сервера: открываем только видимую запись коллекции, не из секретной папки.
+            SurfaceAction.OPEN_ENTRY -> action.context["id"]?.let { id ->
+                scope.launch { if (library.item(id)?.anime != null) onOpenEntry(id) }
+            }
         }
     }
 
