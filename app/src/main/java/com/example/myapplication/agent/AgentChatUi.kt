@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -218,7 +220,7 @@ internal fun AgentHeader(
     ) {
         leading()
         Row(
-            Modifier.weight(1f).agentFloating(CircleShape, palette).clip(CircleShape).background(palette.surface)
+            Modifier.weight(1f).heightIn(min = 42.dp).agentFloating(CircleShape, palette).clip(CircleShape).background(palette.surface)
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -463,6 +465,10 @@ private fun AgentEmptyState(
     contentPadding: PaddingValues,
     hint: String?,
 ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Под клавиатурой места мало: карточки показываем целыми рядами, а не сжатыми в полоску.
+    val room = maxHeight - contentPadding.calculateTopPadding() - contentPadding.calculateBottomPadding()
+    val rows = ((room.value - 120f) / 122f).toInt().coerceIn(0, 2)
     Column(
         Modifier.fillMaxSize().padding(
             start = 20.dp, end = 20.dp,
@@ -483,13 +489,14 @@ private fun AgentEmptyState(
         }
         Spacer(Modifier.weight(1.1f))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            strings.topics.chunked(2).forEach { row ->
+            strings.topics.chunked(2).take(rows).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { topic -> AgentTopicCard(topic, palette, Modifier.weight(1f)) { onExample(topic.prompt) } }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
+    }
     }
 }
 
