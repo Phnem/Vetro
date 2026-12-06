@@ -122,8 +122,11 @@ private const val SWIPE_BACK_LINEAR_MS = SwipeBackGesture.LINEAR_MS
 
 /** «Назад» только с экрана, который ещё на переднем плане: двойной тап иначе опустошал стек. */
 private fun androidx.navigation.NavController.popFrom(entry: androidx.navigation.NavBackStackEntry) {
-    if (entry.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) popBackStack()
+    if (entry.isForeground()) popBackStack()
 }
+
+private fun androidx.navigation.NavBackStackEntry.isForeground() =
+    lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
 
 /** Действия экрана входа: одни и те же для нового и прежнего вида. */
 private class WelcomeActions(
@@ -474,6 +477,10 @@ fun AppNavGraph(
             ) { backStackEntry ->
                 val route = backStackEntry.toRoute<BookDetailsRoute>()
                 val bookLanguage by homeViewModel.uiLanguage.collectAsStateWithLifecycle()
+                val exteraBackAction = com.example.myapplication.ui.shared.back.rememberExteraBackAction(
+                    canGo = { backStackEntry.isForeground() },
+                    fallback = { navController.popFrom(backStackEntry) },
+                )
                 val extera = LocalExteraBackEnabled.current
                 val windowCorner = if (extera) null else transition.animateDp(label = "bookWindowCorner") { state ->
                     if (state == EnterExitState.Visible) 0.dp else 42.dp
@@ -484,7 +491,7 @@ fun AppNavGraph(
                     title = route.title,
                     cover = route.cover,
                     language = bookLanguage,
-                    onBack = { navController.popFrom(backStackEntry) },
+                    onBack = exteraBackAction,
                     onOpenBook = { b -> navController.navigateToBook(b.ref.source.value, b.ref.key, b.title, b.coverUrl) },
                     modifier = if (extera) {
                         Modifier.exteraClosingPage(transition, backStackEntry, navController)
@@ -517,12 +524,16 @@ fun AppNavGraph(
             ) { backStackEntry ->
                 val route = backStackEntry.toRoute<AgentDetailsRoute>()
                 val agentLanguage by homeViewModel.uiLanguage.collectAsStateWithLifecycle()
+                val exteraBackAction = com.example.myapplication.ui.shared.back.rememberExteraBackAction(
+                    canGo = { backStackEntry.isForeground() },
+                    fallback = { navController.popFrom(backStackEntry) },
+                )
                 val extera = LocalExteraBackEnabled.current
                 val windowCorner = if (extera) null else transition.animateDp(label = "agentWindowCorner") { state ->
                     if (state == EnterExitState.Visible) 0.dp else 42.dp
                 }
                 com.example.myapplication.agent.AgentScreen(
-                    onBack = { navController.popFrom(backStackEntry) },
+                    onBack = exteraBackAction,
                     resumeId = route.resumeId,
                     ru = agentLanguage == com.example.myapplication.network.AppLanguage.RU,
                     onOpenEntry = { id -> navController.navigateToDetails(id) },

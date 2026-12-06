@@ -5,6 +5,7 @@ package com.example.myapplication.ui.shared.back
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
+import android.view.Choreographer
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
@@ -65,6 +66,12 @@ val LocalExteraBackEnabled = compositionLocalOf { false }
 val LocalExteraBackRouter = compositionLocalOf<ExteraBackRouter?> { null }
 
 object ExteraBackSpec {
+    /** Прогресс, до которого кнопка «назад» сама ведёт страницу, прежде чем отпустить её. */
+    const val BUTTON_RAW = 0.3f
+
+    /** За сколько мс кнопка доводит прогресс до [BUTTON_RAW]. */
+    const val BUTTON_RAMP_MS = 170
+
     /** Ползунок «Predictive back» в exteraGram: 0..2, здесь — максимум. */
     const val INTENSITY = 2f
 
@@ -300,6 +307,10 @@ object ExteraBackGesture {
  * Нужен, потому что NavHost ведёт переход сам и не отдаёт координату пальца, а extera двигает
  * страницу и по вертикали.
  */
+private const val MAX_STEP_NANOS = 24_000_000L
+private const val BUTTON_RAW = ExteraBackSpec.BUTTON_RAW
+private const val BUTTON_RAMP_MS = ExteraBackSpec.BUTTON_RAMP_MS
+
 class ExteraBackRouter internal constructor(val dispatcher: OnBackPressedDispatcher) {
     @SuppressLint("VisibleForTests") // dispatchOnBack* помечены «для тестов», но публичны.
     fun started(e: BackEventCompat) {
@@ -316,6 +327,39 @@ class ExteraBackRouter internal constructor(val dispatcher: OnBackPressedDispatc
     fun invoked() {
         ExteraBackGesture.commit()
         dispatcher.onBackPressed()
+    }
+
+    private var driving = false
+
+    /**
+     * «Назад» кнопкой: то же, что жест, только палец играет код. Прямой pop собирал бы нижнюю страницу
+     * заново уже после старта анимации, и главный поток вставал на сотни миллисекунд: анимация
+     * NavHost успевала закончиться до первого кадра. Здесь нижняя страница собирается на старте
+     * (как в начале настоящего жеста), потом прогресс плавно ведётся до [BUTTON_RAW] и «отпускается».
+     * Шаг кадра ограничен, поэтому простой на старте не съедает ход. Пока идёт жест или прошлый такой ход, повторный вызов игнорируется.
+     */
+    @SuppressLint("VisibleForTests")
+    fun animatedBack() {
+        if (driving || ExteraBackGesture.phase != ExteraBackGesture.Phase.Idle) return
+        driving = true
+        val choreographer = Choreographer.getInstance()
+        started(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+        var last = 0L
+        var raw = 0f
+        choreographer.postFrameCallback(object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                val dt = if (last == 0L) 0L else min(frameTimeNanos - last, MAX_STEP_NANOS)
+                last = frameTimeNanos
+                raw = min(BUTTON_RAW, raw + BUTTON_RAW * dt / (BUTTON_RAMP_MS * 1_000_000f))
+                progressed(BackEventCompat(0f, 0f, raw, BackEventCompat.EDGE_LEFT))
+                if (raw < BUTTON_RAW) {
+                    choreographer.postFrameCallback(this)
+                } else {
+                    driving = false
+                    invoked()
+                }
+            }
+        })
     }
 
     @SuppressLint("VisibleForTests")
@@ -407,6 +451,23 @@ private class ChildOwner(
     parent: OnBackPressedDispatcherOwner,
     override val onBackPressedDispatcher: OnBackPressedDispatcher,
 ) : OnBackPressedDispatcherOwner, LifecycleOwner by parent
+
+/**
+ * Действие кнопки «назад» на странице: с режимом extera — [ExteraBackRouter.animatedBack], иначе — [fallback]. [canGo] отсекает двойной тап, когда страница уже не на переднем плане.
+ */
+@Composable
+fun rememberExteraBackAction(canGo: () -> Boolean = { true }, fallback: () -> Unit): () -> Unit {
+    val router = LocalExteraBackRouter.current
+    val go = androidx.compose.runtime.rememberUpdatedState(canGo)
+    val plain = androidx.compose.runtime.rememberUpdatedState(fallback)
+    return remember(router) {
+        {
+            if (go.value()) {
+                if (router == null) plain.value() else router.animatedBack()
+            }
+        }
+    }
+}
 
 // ---- Слои страниц навигации ----------------------------------------------------------------
 

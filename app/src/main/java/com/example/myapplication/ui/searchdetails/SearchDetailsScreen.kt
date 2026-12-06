@@ -89,6 +89,7 @@ fun SearchDetailsScreen(
     modifier: Modifier = Modifier,
     viewModel: SearchDetailsViewModel = koinViewModel(key = "search_details_$key") { parametersOf(key) },
 ) {
+    val exteraBack = com.example.myapplication.ui.shared.back.rememberExteraBackAction { navController.popBackStack() }
     val result = viewModel.result
     if (result == null) {
         LaunchedEffect(Unit) { navController.popBackStack() }
@@ -157,7 +158,7 @@ fun SearchDetailsScreen(
                     performHaptic(view, Haptic.Light)
                     viewModel.add()
                 },
-                onBack = { navController.popBackStack() },
+                onBack = exteraBack,
             )
         }
     }

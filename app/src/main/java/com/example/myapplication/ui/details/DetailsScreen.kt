@@ -138,6 +138,7 @@ fun DetailsScreen(
     modifier: Modifier = Modifier,
     viewModel: DetailsViewModel = koinViewModel(key = animeId) { parametersOf(animeId) },
 ) {
+    val exteraBack = com.example.myapplication.ui.shared.back.rememberExteraBackAction { navController.popBackStack() }
     val anime by viewModel.currentAnime.collectAsStateWithLifecycle()
     val language by viewModel.currentLanguage.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -393,7 +394,7 @@ fun DetailsScreen(
                             isDark = isDark,
                             onClick = {
                                 if (selectingEpisodes) selectedEpisodes = emptySet()
-                                else navController.popBackStack()
+                                else exteraBack()
                             },
                             modifier = Modifier
                                 .align(Alignment.TopStart)
