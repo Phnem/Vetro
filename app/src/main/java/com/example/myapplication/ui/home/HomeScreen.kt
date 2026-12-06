@@ -130,6 +130,7 @@ import com.example.myapplication.sync.supabase.CollectionImageRestoreCoordinator
 import com.example.myapplication.sync.supabase.SupabaseSyncCoordinator
 import com.example.myapplication.utils.getStrings
 import com.example.myapplication.utils.Haptic
+import com.phnem.vetro.R
 import com.example.myapplication.utils.performHaptic
 import com.example.myapplication.ui.home.recommendations.DiscoveryCard
 import com.example.myapplication.ui.home.recommendations.RecommendationsSheet
@@ -1191,6 +1192,10 @@ fun HomeScreen(
                 }
             }
 
+            // Открытый поиск владеет горизонтальным жестом: ряд плашек листается вбок, и остаток флинга
+            // на краю ряда не должен перелистывать страницу рабочей области под ним.
+            com.example.myapplication.ui.shared.SheetGateEffect(isSearchVisible)
+
             AnimatedVisibility(
                 visible = isSearchVisible,
                 enter = slideInVertically { it } + fadeIn(),
@@ -1198,59 +1203,37 @@ fun HomeScreen(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp).windowInsetsPadding(WindowInsets.ime).padding(bottom = 16.dp).zIndex(10f)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        val filters = listOf(
-                            com.example.myapplication.data.models.MediaType.ANIME to strings.typeAnime,
-                            com.example.myapplication.data.models.MediaType.MANGA to strings.typeManga,
-                            // Одна опция на MOVIE+SERIES (был единый TV_SERIES) — при выборе ищем
-                            // раздел SERIES (см. HomeViewModel), MOVIE-раздел отсюда пока не достижим.
-                            com.example.myapplication.data.models.MediaType.SERIES to strings.typeSeries
-                        ) + listOfNotNull(
-                            // null — аудиокниги: у них свой поиск по источникам и своя библиотека.
-                            (null to if (currentLanguage == AppLanguage.RU) "Книги" else "Books").takeIf { viewModel.canSearchBooks }
+                    val ru = currentLanguage == AppLanguage.RU
+                    val searchChips = buildList {
+                        fun media(type: com.example.myapplication.data.models.MediaType, icon: Int, label: String) = add(
+                            SearchTypeChip(
+                                key = type.name, icon = icon, label = label,
+                                selected = !uiState.searchBooks && uiState.searchMediaTypeFilter == type,
+                                onClick = { performHaptic(view, Haptic.Light); viewModel.setSearchMediaTypeFilter(type) },
+                            ),
                         )
-                        filters.forEach { (type, label) ->
-                            val isSelected = if (type == null) uiState.searchBooks else !uiState.searchBooks && uiState.searchMediaTypeFilter == type
-                            val scale by androidx.compose.animation.core.animateFloatAsState(
-                                targetValue = if (isSelected) 1.1f else 1.0f,
-                                animationSpec = MotionTokens.menuPop(),
-                                label = "scale"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .padding(horizontal = 4.dp)
-                                    .scale(scale)
-                                    .clip(CircleShape)
-                                    .clickable { if (type == null) viewModel.setSearchBooks() else viewModel.setSearchMediaTypeFilter(type) }
-                            ) {
-                                com.example.myapplication.SimpGlassCard(
-                                    backdrop = backdrop,
-                                    shape = CircleShape,
-                                    modifier = Modifier.matchParentSize()
-                                ) {}
-                                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                                    // Цвет от темы, как у поля поиска под чипами: матовое стекло в
-                                    // светлой теме почти белое, и белые подписи на нём пропадали.
-                                    Text(
-                                        text = label,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onSurface
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                                        },
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        fontFamily = SnProFamily
-                                    )
-                                }
-                            }
-                        }
+                        media(com.example.myapplication.data.models.MediaType.ANIME, R.drawable.ph_television_simple, strings.typeAnime)
+                        // Одна опция на MOVIE+SERIES (был единый TV_SERIES) — при выборе ищем
+                        // раздел SERIES (см. HomeViewModel), MOVIE-раздел отсюда пока не достижим.
+                        media(com.example.myapplication.data.models.MediaType.SERIES, R.drawable.ph_monitor_play, strings.typeSeries)
+                        media(com.example.myapplication.data.models.MediaType.MANGA, R.drawable.ph_book_open, strings.typeManga)
+                        // Аудиокниги: свой поиск по источникам и своя библиотека.
+                        if (viewModel.canSearchBooks) add(
+                            SearchTypeChip(
+                                key = "books", icon = R.drawable.ph_headphones, label = if (ru) "Книги" else "Books",
+                                selected = uiState.searchBooks,
+                                onClick = { performHaptic(view, Haptic.Light); viewModel.setSearchBooks() },
+                            ),
+                        )
+                        // VETRO-TAIL[search-games]: раздел заведён заранее, источника пока нет.
+                        add(SearchTypeChip(key = "games", icon = R.drawable.ph_game_controller, label = if (ru) "Игры" else "Games", selected = false, soon = true, onClick = {}))
                     }
+                    SearchTypeChips(
+                        chips = searchChips,
+                        backdrop = backdrop,
+                        edge = 16.dp,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                     SimpGlassCard(backdrop = backdrop, shape = RoundedCornerShape(28.dp), modifier = Modifier.weight(1f).height(56.dp)) {
                         SpringyBasicTextField(
