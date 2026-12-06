@@ -1,5 +1,25 @@
 # Vetro changelog
 
+## v3.7.9-Alpha — December 6, 2026
+
+App version: `v3.7.9-Alpha`. Android version code: `379`.
+
+### New
+
+- AI island (experimental, off by default; switch "AI island" in the Developer section). It replaces pull-to-refresh on the home screen and the quick-AI button next to the search field: pull the list down and a black drop stretches out of the camera; release past the threshold and it unfolds into the quick chat window, closing folds it back into the camera.
+- The empty AI chat now greets you with a large "Hello! How can I help you today?" and four topic cards.
+
+### Changed
+
+- Both AI chats follow the details page more closely: your messages and the send button are black in the light theme and white in the dark theme, with orange kept for accents.
+- The sync notification no longer pops up on every launch: at least 30 minutes pass between appearances.
+
+### Fixed
+
+- "Stats" in the "..." menu was dimmer than the other rows because the last of seven rows was still fading in; all rows now settle at full brightness.
+- The title pill in the AI chat header was thinner than the round buttons beside it; it now matches their height.
+- With the keyboard open, the second row of topic cards was squeezed into a thin strip; the chat now shows only the rows that fit.
+
 ## v3.7.8-Alpha — December 6, 2026
 
 App version: `v3.7.8-Alpha`. Android version code: `378`.
