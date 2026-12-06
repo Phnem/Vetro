@@ -1,5 +1,21 @@
 # Vetro changelog
 
+## v3.7.10-Alpha — December 6, 2026
+
+App version: `v3.7.10-Alpha`. Android version code: `380`.
+
+### Changed
+
+- The subtitles menu in the stream player is rebuilt around four items: Off, Search subtitles, Generate subtitles, OpenSubtitles.
+- Search looks in the file first (embedded tracks), then in Wyzie. If anything is found in any language, the row slides up and opens a language list. A language that exists in the file or in Wyzie is delivered as is; any other language is translated by AI.
+- Generate sends the audio to cloud Whisper (large-v3-turbo, through the Vetro server) and offers a language too: if it differs from the language of the video, the transcript is translated by AI. Cues appear progressively while the episode is being recognised.
+- Subscription only: cloud recognition and AI translation use the monthly quota, one episode takes one slot however long it is. Generated subtitles restored on the next episode count against it as well.
+- On the phone the only local model left in the player is the small one that checks whether audio and text match (Synchronization). The local Whisper models and translation packs are gone from the player menu; audiobooks keep theirs.
+
+### Added
+
+- Server routes `/v1/subs/transcribe` and `/v1/subs/file` on api.vetrostudio.bid (cloud Whisper and Wyzie files without spending quota), with an audio cap per episode.
+
 ## v3.7.9-Alpha — December 6, 2026
 
 App version: `v3.7.9-Alpha`. Android version code: `379`.
