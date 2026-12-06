@@ -43,7 +43,7 @@ enabled = false
 ACCESS_MODE = "open"
 # Перевод субтитров ИИ (src/subs.js, skills/subtitle-translate): "off" → маршрут отвечает 503. Включать после платёжного Worker и
 # строки в subs_entitlements у подписчика (schema/subs.sql). Владельцу для проверки: секрет SUBS_FREE_INSTALLS = id установок через запятую.
-SUBS_MODE = "off"
+SUBS_MODE = "on"
 # Разговорный агент (src/agent.js, skills/agent/tools.json): "off" → маршрут отвечает 503. Включать после schema/agent.sql в D1 и подписки у установки
 # (права общие с переводом: subs_entitlements или SUBS_FREE_INSTALLS у владельца). Модель Workers AI тратит нейроны аккаунта.
 AGENT_MODE = "on"
