@@ -60,4 +60,16 @@ class TtmMenuRevealTest {
             }
         }
     }
+
+    @Test
+    fun `top row of a seven-item menu is fully visible when the shell is open`() {
+        (0..6).forEach { index ->
+            assertEquals(
+                "строка $index тусклая при семи пунктах",
+                1f,
+                rowReveal(shell = 1f, indexFromBottom = index, rows = 7),
+                0.0001f,
+            )
+        }
+    }
 }

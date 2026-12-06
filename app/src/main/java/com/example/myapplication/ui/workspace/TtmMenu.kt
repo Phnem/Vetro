@@ -195,7 +195,7 @@ fun TtmMenu(
                             item = item,
                             // Каскад: нижние строки ближе к кнопке, поэтому и проявляются первыми.
                             revealProgress = {
-                                rowReveal(shell = morph.shell, indexFromBottom = items.lastIndex - index)
+                                rowReveal(shell = morph.shell, indexFromBottom = items.lastIndex - index, rows = items.size)
                             },
                             isDark = isDark,
                             onClick = {
@@ -216,12 +216,21 @@ private const val ROW_STAGGER_FRACTION = 0.07f
 /** Насколько раскрытой должна быть оболочка, чтобы первая строка начала проявляться. */
 private const val ROW_REVEAL_START = 0.45f
 
-/** Прозрачность строки по прогрессу оболочки — см. каскад в kdoc [TtmMenu]. */
-internal fun rowReveal(shell: Float, indexFromBottom: Int): Float {
-    val start = ROW_REVEAL_START + ROW_STAGGER_FRACTION * indexFromBottom
+/**
+ * Прозрачность строки по прогрессу оболочки — см. каскад в kdoc [TtmMenu]. Шаг каскада сжимается, если
+ * строк много: верхняя строка обязана дойти до полной непрозрачности к концу раскрытия, иначе при семи
+ * пунктах её окно (0.87..1.09) обрезается оболочкой на 59% и «Статистика» остаётся тусклой.
+ */
+internal fun rowReveal(shell: Float, indexFromBottom: Int, rows: Int = 0): Float {
     val span = 0.22f
+    val steps = (rows - 1).coerceAtLeast(1)
+    val stagger = minOf(ROW_STAGGER_FRACTION, (ROW_REVEAL_END - ROW_REVEAL_START - span) / steps)
+    val start = ROW_REVEAL_START + stagger * indexFromBottom
     return ((shell - start) / span).coerceIn(0f, 1f)
 }
+
+/** К этой доле раскрытия последняя (верхняя) строка уже полностью видна. */
+private const val ROW_REVEAL_END = 0.97f
 
 @Composable
 private fun TtmMenuRow(
