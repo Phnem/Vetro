@@ -15,9 +15,12 @@ CREATE TABLE IF NOT EXISTS reviews (
   watched    INTEGER,                        -- серий просмотрено на момент отзыва (со слов приложения, сервер не проверяет)
   total      INTEGER,
   text_hash  TEXT NOT NULL,                  -- SHA-256 текста: перевод считается устаревшим, когда хеш не совпал
+  status     TEXT NOT NULL DEFAULT 'ok',     -- 'ok' — проверен и виден; 'pending' — принят, но ИИ-модератор был недоступен: скрыт, пока cron не проверит
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+-- Очередь непроверенных: cron (scheduled в worker.js) разбирает её, когда модель снова отвечает.
+CREATE INDEX IF NOT EXISTS reviews_pending ON reviews (status, updated_at);
 -- Один отзыв на пару (тайтл, автор): повторная отправка заменяет прежний.
 CREATE UNIQUE INDEX IF NOT EXISTS reviews_one_per_author ON reviews (vetro_id, author);
 CREATE INDEX IF NOT EXISTS reviews_by_title ON reviews (vetro_id, created_at DESC, id DESC);

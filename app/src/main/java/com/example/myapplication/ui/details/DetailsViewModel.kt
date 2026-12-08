@@ -218,6 +218,11 @@ class DetailsViewModel(
                 say("Отзыв опубликован анонимно", "Review published anonymously")
                 loadReviews()
             }
+            com.example.myapplication.reviews.PublishOutcome.Pending ->
+                say(
+                    "Отзыв принят и появится после проверки",
+                    "Review received, it will appear after a check",
+                )
             is com.example.myapplication.reviews.PublishOutcome.Rejected -> {
                 // Запоминаем отказ про этот текст: иначе каждое открытие экрана снова предлагало бы его отправить.
                 runSuspendCatching { svc.decline(animeId, text) }

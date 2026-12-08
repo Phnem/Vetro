@@ -61,6 +61,9 @@ data class ReviewDraft(
 sealed interface PublishOutcome {
     data class Published(val spoiler: Boolean) : PublishOutcome
 
+    /** Сервер принял отзыв, но ИИ-модератор был недоступен: отзыв скрыт и появится после проверки (подписка не нужна). */
+    data object Pending : PublishOutcome
+
     /** Модератор отклонил текст: [reason] — `slur`, `hate`, `threat`, `insult`, `spam`, `pii`. */
     data class Rejected(val reason: String) : PublishOutcome
 
@@ -189,6 +192,7 @@ internal fun parseReviewPage(json: Json, body: String): ReviewPage {
 internal fun parsePublishOutcome(json: Json, code: Int, body: String): PublishOutcome {
     val o = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
     return when {
+        code == 202 || o?.get("pending")?.jsonPrimitive?.booleanOrNull == true -> PublishOutcome.Pending
         code in 200..299 -> PublishOutcome.Published(o?.get("spoiler")?.jsonPrimitive?.booleanOrNull ?: false)
         code == 422 -> PublishOutcome.Rejected(o?.get("reason")?.jsonPrimitive?.contentOrNull ?: "insult")
         code == 401 -> PublishOutcome.AccountRequired

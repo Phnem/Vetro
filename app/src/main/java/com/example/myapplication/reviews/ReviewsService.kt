@@ -84,7 +84,7 @@ class ReviewsService(
     suspend fun publish(animeId: String, draft: ReviewDraft): PublishOutcome {
         val token = accountToken() ?: return PublishOutcome.AccountRequired
         val outcome = api.publish(token, draft)
-        if (outcome is PublishOutcome.Published) store.markShared(animeId)
+        if (outcome is PublishOutcome.Published || outcome is PublishOutcome.Pending) store.markShared(animeId)
         return outcome
     }
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { cleanText, handleReviews, moderate, MODERATION_SYSTEM, translationIsSafe } from "../src/reviews.js";
+import { cleanText, handleReviews, moderate, MODERATION_SYSTEM, processPending, translationIsSafe } from "../src/reviews.js";
 
 const principal = { kind: "app", id: "inst1", tier: "app" };
 const TITLE = "A00000001";
@@ -128,16 +128,61 @@ test("модератор: n-слово отсекается без обраще�
   assert.equal((await call("GET", `/v1/reviews?id=${TITLE}&lang=ru`, { db })).body.summary.count, 2, "отклонённое не записано");
 });
 
-test("модератор: сбой или мусор от модели и исчерпанный потолок не публикуют текст (503)", async () => {
+const brokenAi = async () => ({ choices: [{ message: { content: "не json" } }] });
+
+test("модератор недоступен: отзыв принят (202), но скрыт — ни в списке, ни в сводке", async () => {
   const db = fakeD1();
-  const broken = await post(db, {}, { ai: async () => ({ choices: [{ message: { content: "не json" } }] }) });
-  assert.equal(broken.res.status, 503);
-  assert.equal(broken.body.error, "moderation_unavailable");
-  assert.equal((await post(db, {}, { ai: async () => { throw new Error("capacity"); } })).res.status, 503);
-  assert.equal((await post(db, {}, { env: { REVIEWS_MOD_DAILY: "3" }, user: "user-5" })).res.status, 201);
-  const over = await post(db, { text: "Второй отзыв сверх суточного потолка" }, { env: { REVIEWS_MOD_DAILY: "3" }, user: "user-6" });
-  assert.equal(over.res.status, 503, "потолок на день исчерпан");
+  const broken = await post(db, {}, { ai: brokenAi });
+  assert.equal(broken.res.status, 202);
+  assert.equal(broken.body.pending, true);
+  assert.equal((await post(db, { text: "Второй отзыв при упавшей модели" }, { ai: async () => { throw new Error("capacity"); }, user: "user-2" })).res.status, 202);
+  assert.equal((await post(db, { text: "Третий отзыв сверх суточного потолка" }, { env: { REVIEWS_MOD_DAILY: "1" }, user: "user-3" })).res.status, 202, "потолок на день исчерпан");
+  const { body } = await call("GET", `/v1/reviews?id=${TITLE}`, { db });
+  assert.equal(body.summary.count, 0);
+  assert.deepEqual(body.items, []);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM reviews WHERE status = 'pending'").first()).n, 3, "тексты лежат в очереди");
+});
+
+test("очередь: когда модель вернулась, processPending публикует чистые и удаляет оскорбительные; при сбое останавливается", async () => {
+  const db = fakeD1();
+  await post(db, { text: "Хороший отзыв из очереди" }, { ai: brokenAi, now: NOW });
+  await post(db, { text: "Сценаристы — конченые уроды, вы все тупые" }, { ai: brokenAi, user: "user-2", now: NOW + 1 });
+  await post(db, { text: "Ещё один нормальный отзыв" }, { ai: brokenAi, user: "user-3", now: NOW + 2 });
+
+  const still = await processPending({ ...ENV, DB: db }, { ai: brokenAi }, NOW + 1000);
+  assert.deepEqual(still, { approved: 0, rejected: 0, left: 3 }, "пока модель лежит, ничего не меняется");
+  assert.equal((await call("GET", `/v1/reviews?id=${TITLE}`, { db })).body.summary.count, 0);
+
+  const ai = async (_model, request) => {
+    const { text } = JSON.parse(request.messages[1].content);
+    const reject = text.includes("уроды");
+    return { choices: [{ message: { content: JSON.stringify({ verdict: reject ? "reject" : "ok", reason: reject ? "insult" : "none", lang: "ru", spoiler: false }) } }] };
+  };
+  const done = await processPending({ ...ENV, DB: db }, { ai }, NOW + 2000);
+  assert.deepEqual(done, { approved: 2, rejected: 1, left: 0 });
+  const { body } = await call("GET", `/v1/reviews?id=${TITLE}&lang=ru`, { db });
+  assert.equal(body.summary.count, 2);
+  assert.deepEqual(body.items.map((i) => i.text).sort(), ["Ещё один нормальный отзыв", "Хороший отзыв из очереди"]);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM reviews").first()).n, 2, "отклонённый удалён");
+});
+
+test("очередь: повторная отправка висящего текста снова проверяется; правка текста во время проверки не публикует старое", async () => {
+  const db = fakeD1();
+  assert.equal((await post(db, {}, { ai: brokenAi })).res.status, 202);
+  const again = await post(db, {}, { now: NOW + 1000 });
+  assert.equal(again.res.status, 200, "тот же текст, модель ответила: отзыв сразу виден");
   assert.equal((await call("GET", `/v1/reviews?id=${TITLE}`, { db })).body.summary.count, 1);
+
+  await post(db, { text: "Новая версия отзыва, пока модель лежит" }, { ai: brokenAi, now: NOW + 2000 });
+  assert.equal((await call("GET", `/v1/reviews?id=${TITLE}`, { db })).body.summary.count, 0, "правка при сбое прячет отзыв до проверки");
+  // Автор успел поменять текст между выборкой очереди и записью вердикта: старый вердикт к новому тексту не применяется.
+  const row = await db.prepare("SELECT id, text_hash FROM reviews").first();
+  const racing = async () => {
+    await db.prepare("UPDATE reviews SET text_hash = 'other' WHERE id = ?1").bind(row.id).run();
+    return { choices: [{ message: { content: JSON.stringify({ verdict: "ok", reason: "none", lang: "ru", spoiler: false }) } }] };
+  };
+  assert.deepEqual(await processPending({ ...ENV, DB: db }, { ai: racing }, NOW + 3000), { approved: 0, rejected: 0, left: 0 });
+  assert.equal((await db.prepare("SELECT status FROM reviews").first()).status, "pending");
 });
 
 test("модератор: запасная модель отвечает, если основная вернула мусор", async () => {

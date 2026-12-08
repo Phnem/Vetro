@@ -32,6 +32,10 @@ namespace_id = "1001"
   limit = 120
   period = 60
 
+# Каждые 10 минут проверяем отзывы, принятые без модерации (ИИ был недоступен): src/reviews.js, processPending. Метаданных запросов это не пишет.
+[triggers]
+crons = ["*/10 * * * *"]
+
 # Same promise as the other Vetro workers: no request metadata is logged.
 [observability]
 enabled = false

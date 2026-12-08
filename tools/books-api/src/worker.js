@@ -23,7 +23,7 @@ import { handleAuth } from "./auth.js";
 import { handleSubs } from "./subs.js";
 import { handleAdmin } from "./admin.js";
 import { handleAgent } from "./agent.js";
-import { handleReviews } from "./reviews.js";
+import { handleReviews, processPending } from "./reviews.js";
 import { norm } from "./norm.js";
 import { MEDIA_COVER_PATH, MEDIA_ID_PATH, find, mediaBatch, mediaByExt, mediaById, mediaSearch } from "./media.js";
 
@@ -63,6 +63,11 @@ export default {
     for (const [k, v] of Object.entries(CORS)) out.headers.set(k, v);
     for (const [k, v] of Object.entries(gate.headers ?? {})) out.headers.set(k, v);
     return out;
+  },
+  // Расписание из wrangler.toml [triggers]: проверяем отзывы, принятые, пока ИИ-модератор был недоступен (src/reviews.js, processPending).
+  async scheduled(_event, env, ctx) {
+    if ((env.REVIEWS_MODE ?? "off") !== "on") return;
+    ctx.waitUntil(processPending(env).catch(() => {}));
   },
 };
 

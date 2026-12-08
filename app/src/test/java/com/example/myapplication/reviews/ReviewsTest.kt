@@ -53,7 +53,8 @@ class ReviewsTest {
         assertEquals(PublishOutcome.Rejected("slur"), parsePublishOutcome(json, 422, """{"error":"rejected","reason":"slur"}"""))
         assertEquals(PublishOutcome.Rejected("insult"), parsePublishOutcome(json, 422, "not json"))
         assertEquals(PublishOutcome.AccountRequired, parsePublishOutcome(json, 401, """{"error":"account_invalid"}"""))
-        assertEquals(PublishOutcome.Busy, parsePublishOutcome(json, 503, """{"error":"moderation_unavailable"}"""))
+        assertEquals(PublishOutcome.Pending, parsePublishOutcome(json, 202, """{"ok":true,"pending":true,"spoiler":false}"""))
+        assertEquals(PublishOutcome.Busy, parsePublishOutcome(json, 503, """{"error":"reviews_unavailable"}"""))
         assertEquals(PublishOutcome.Busy, parsePublishOutcome(json, 429, """{"error":"rate_limited"}"""))
         assertEquals(PublishOutcome.Failed, parsePublishOutcome(json, 500, ""))
     }
