@@ -52,6 +52,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import com.example.myapplication.ui.shared.components.pulltorefresh.PullRefreshIndicator
 import com.example.myapplication.ui.shared.components.pulltorefresh.rememberPullRefreshController
@@ -122,10 +123,6 @@ import com.example.myapplication.domain.seasons.regularSeasons
 import com.example.myapplication.network.ApiSearchResult
 import com.example.myapplication.network.AppLanguage
 import com.example.myapplication.agent.AgentQuickBubble
-import com.example.myapplication.ui.home.island.AiIslandLayer
-import com.example.myapplication.ui.home.island.HomePullHost
-import com.example.myapplication.ui.home.island.LocalAiIsland
-import com.example.myapplication.ui.home.island.rememberAiIsland
 import com.example.myapplication.agent.rememberAgentQuick
 import com.example.myapplication.agent.rememberAgentQuickQuota
 import com.example.myapplication.sync.ExternalListSyncCoordinator
@@ -520,9 +517,6 @@ fun HomeScreen(
 
     val agentQuota = if (hostedInWorkspace) rememberAgentQuickQuota() else null
     val agentQuick = rememberAgentQuick(currentLanguage == AppLanguage.RU, agentQuota)
-    // Экспериментальный «остров ИИ»: вместо pull-to-refresh и пузырька у поиска (флаг в «Разработчик»).
-    val islandOn = hostedInWorkspace && LocalAiIsland.current && agentQuota != null
-    val island = if (islandOn) rememberAiIsland(onOpened = { agentQuick.reset() }) else null
     LaunchedEffect(isSearchVisible, agentQuota == null) { if (!isSearchVisible || agentQuota == null) quickOpen = false }
     // Зарегистрирован после обработчика поиска, поэтому «назад» сначала закрывает быстрый вопрос, потом сам поиск.
     BackHandler(enabled = quickOpen) { quickOpen = false }
@@ -676,7 +670,7 @@ fun HomeScreen(
     // соседний узел, сам про эти состояния не знает.
     // Бабл оценки по тапу на рейтинг закрывает экран целиком: док под ним просвечивал сквозь стекло.
     val anyOverlayVisible = shouldBlur || anyHomeSheetOpen || showRecsSheet || isSearchVisible ||
-        notificationCenterOpen || ratingPickerShown || island?.open == true
+        notificationCenterOpen || ratingPickerShown
     LaunchedEffect(anyOverlayVisible) {
         onOverlayVisibleChange(anyOverlayVisible)
         if (anyOverlayVisible) collapseUpdatesToBell()
@@ -873,11 +867,10 @@ fun HomeScreen(
                             // дока остаётся целым.
                             .offset {
                                 val reveal = (refreshController.revealFraction() * refreshRevealMax.toPx()).roundToInt()
-                                IntOffset(0, reveal + (island?.contentOffsetPx() ?: 0))
+                                IntOffset(0, reveal)
                             }
                     ) {
-                        HomePullHost(
-                            island = island,
+                        PullToRefreshBox(
                             isRefreshing = isRefreshing,
                             onRefresh = {
                                 // Жест сработал → индикатор фиксируется в оттянутом положении
@@ -1280,7 +1273,7 @@ fun HomeScreen(
                             })
                         )
                     }
-                    if (hostedInWorkspace && agentQuota != null && !islandOn) {
+                    if (hostedInWorkspace && agentQuota != null) {
                         Spacer(Modifier.width(10.dp))
                         AgentQuickBubble(
                             backdrop = backdrop,
@@ -1305,29 +1298,7 @@ fun HomeScreen(
             // Быстрый вопрос к ИИ: отдельное окно на весь экран (без стекла), въезжает снизу над поиском.
             // Закрыли поиск — закрылось и оно.
             LaunchedEffect(isSearchVisible) { if (!isSearchVisible) quickOpen = false }
-            if (island != null) {
-                val openAgent = com.example.myapplication.agent.LocalAgentOpener.current
-                AiIslandLayer(island, Modifier.zIndex(32f)) {
-                    agentQuick.Screen(
-                        onClose = {
-                            kbd?.hide()
-                            island.close()
-                        },
-                        focusDelayMs = 420L,
-                        onOpenFull = openAgent?.let { open ->
-                            { id: String? ->
-                                island.closeInstant()
-                                open(id)
-                            }
-                        },
-                        onOpenEntry = { id ->
-                            island.closeInstant()
-                            navController.navigateToDetails(id)
-                        },
-                    )
-                }
-            }
-            if (hostedInWorkspace && agentQuota != null && !islandOn) {
+            if (hostedInWorkspace && agentQuota != null) {
                 val openAgent = com.example.myapplication.agent.LocalAgentOpener.current
                 AnimatedVisibility(
                     visible = quickOpen && isSearchVisible,

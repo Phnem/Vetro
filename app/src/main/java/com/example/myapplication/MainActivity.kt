@@ -241,7 +241,6 @@ class MainActivity : FragmentActivity() {
                     LocalAdaptiveGlassEnabled provides false,
                     LocalModernUi provides settingsState.modernUi,
                     LocalFullBleedCards provides settingsState.devFullBleedCards,
-                    com.example.myapplication.ui.home.island.LocalAiIsland provides settingsState.devAiIsland,
                     LocalExteraBackEnabled provides settingsState.devExteraBack,
                     LocalWorkspaceSearch provides workspaceSearch,
                     // iOS-«резинка» на краю всех списков и скроллов приложения (IosScroll.kt).

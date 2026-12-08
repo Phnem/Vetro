@@ -96,7 +96,6 @@ private fun mergeSettingsUi(
         availabilityThreshold = prefs[com.example.myapplication.data.local.AvailabilityThresholdPrefs.ENABLED] ?: false,
         devFullBleedCards = prefs[DevPreferencesKeys.FULL_BLEED_CARDS] ?: true,
         devExperimentalGrid = prefs[DevPreferencesKeys.EXPERIMENTAL_GRID] ?: true,
-        devAiIsland = prefs[DevPreferencesKeys.AI_ISLAND] ?: false,
         devLegacySplash = prefs[DevPreferencesKeys.LEGACY_SPLASH] ?: false,
         devAlphaUpdates = prefs[DevPreferencesKeys.ALPHA_UPDATES] ?: false,
         isExportingLogs = t.isExportingLogs,
@@ -266,12 +265,6 @@ class SettingsViewModel(
     fun setDevFullBleedCards(enabled: Boolean) {
         viewModelScope.launch {
             settingsDataStore.edit { it[DevPreferencesKeys.FULL_BLEED_CARDS] = enabled }
-        }
-    }
-
-    fun setDevAiIsland(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsDataStore.edit { it[DevPreferencesKeys.AI_ISLAND] = enabled }
         }
     }
 
