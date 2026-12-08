@@ -208,6 +208,38 @@ test("очередь: текст, который модель не разбир�
   assert.equal((await call("GET", `/v1/reviews?id=${TITLE}&lang=ru`, { db })).body.summary.count, 3);
 });
 
+test("очередь: модель упала посреди прохода — штрафа получает только строка, после которой контрольный текст прошёл", async () => {
+  const db = fakeD1();
+  await post(db, { text: "Первая отравленная строка" }, { ai: brokenAi, now: NOW });
+  await post(db, { text: "Вторая отравленная строка" }, { ai: brokenAi, user: "u2", now: NOW + 1 });
+  let canaryCalls = 0;
+  const ai = async (_model, request) => {
+    const { text } = JSON.parse(request.messages[1].content);
+    if (text.startsWith("Great pacing") && (canaryCalls += 1) === 1) {
+      return { choices: [{ message: { content: JSON.stringify({ verdict: "ok", reason: "none", lang: "en", spoiler: false }) } }] };
+    }
+    return { choices: [{ message: { content: "не json" } }] };
+  };
+  const res = await processPending({ ...ENV, DB: db }, { ai }, NOW + 1000);
+  assert.deepEqual(res, { approved: 0, rejected: 0, left: 2, dropped: 0 });
+  const attempts = (await db.prepare("SELECT attempts FROM reviews ORDER BY id").all()).results.map((r) => r.attempts);
+  assert.deepEqual(attempts, [1, 0], "вторая строка штрафа не получила: к её неудаче модель уже лежала");
+});
+
+test("очередь: суточный потолок исчерпан — проход останавливается без штрафов и без обращения к модели", async () => {
+  const db = fakeD1();
+  await post(db, { text: "Отзыв ждёт, пока вернётся потолок" }, { ai: brokenAi, now: NOW });
+  await post(db, { text: "Второй отзыв ждёт вместе с первым" }, { ai: brokenAi, user: "u2", now: NOW + 1 });
+  const day = new Date(NOW + 1000).toISOString().slice(0, 10);
+  await db.prepare("INSERT OR REPLACE INTO reviews_budget (key, n) VALUES (?1, 5)").bind(`${day}:mod`).run();
+  let calls = 0;
+  const ai = async () => { calls += 1; return { choices: [{ message: { content: JSON.stringify({ verdict: "ok", reason: "none", lang: "ru", spoiler: false }) } }] }; };
+  const res = await processPending({ ...ENV, REVIEWS_MOD_DAILY: "5", DB: db }, { ai }, NOW + 1000);
+  assert.deepEqual(res, { approved: 0, rejected: 0, left: 2, dropped: 0 });
+  assert.equal(calls, 0);
+  assert.equal((await db.prepare("SELECT SUM(attempts) AS n FROM reviews").first()).n, 0);
+});
+
 test("очередь: модель не отвечает даже на контрольный текст — проход останавливается на первой строке, попыток нет", async () => {
   const db = fakeD1();
   for (let i = 0; i < 6; i += 1) await post(db, { text: `Отзыв в очереди ${i + 1}` }, { ai: brokenAi, user: `u${i}`, now: NOW + i });

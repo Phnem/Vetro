@@ -141,7 +141,7 @@ const capOf = (env, name, fallback) => {
  */
 export async function moderate(env, text, deps, now) {
   if (SLUR_PATTERNS.some((re) => re.test(text))) return { ok: false, reason: "slur" };
-  if (!(await claimBudget(env, "mod", now, 1, capOf(env, "REVIEWS_MOD_DAILY", DEFAULT_MOD_DAILY)))) return { unavailable: true };
+  if (!(await claimBudget(env, "mod", now, 1, capOf(env, "REVIEWS_MOD_DAILY", DEFAULT_MOD_DAILY)))) return { unavailable: true, reason: "budget" };
   const user = JSON.stringify({ text });
   for (const fallback of [false, true]) {
     const { model, request } = aiRequest(fallback, MODERATION_SYSTEM, user, "review_moderation", MOD_SCHEMA, 120);
@@ -157,7 +157,7 @@ export async function moderate(env, text, deps, now) {
       return { ok: true, lang: lang || "und", spoiler: verdict.spoiler === true };
     }
   }
-  return { unavailable: true };
+  return { unavailable: true, reason: "model" };
 }
 
 const LINK_PATTERN = /https?:\/\/|www\.|\b[\w.+-]+@[\w-]+\.[\w.-]+|\b[\w-]+\.(?:com|net|org|ru|io|me|gg|tv|xyz)\b/iu;
@@ -365,9 +365,9 @@ const CANARY_TEXT = "Great pacing and a satisfying ending";
  * удаляются; если автор успел поменять текст (хеш не совпал), строку не трогаем — её разберёт следующий проход.
  *
  * «Модератор недоступен» бывает по двум причинам: модель лежит или не может разобрать именно этот текст (ответ мимо схемы). Чтобы
- * такой текст не застревал в голове очереди и не блокировал остальных, на первой неудаче проход модерирует заведомо безобидный
+ * такой текст не застревал в голове очереди и не блокировал остальных, после каждой неудачи проход модерирует заведомо безобидный
  * текст (CANARY_TEXT):
- *  - контрольный текст тоже не прошёл (модель лежит или суточный потолок исчерпан) → проход останавливается, попыток не засчитываем:
+ *  - потолок исчерпан или контрольный текст тоже не прошёл (модель лежит) → проход останавливается, попыток не засчитываем:
  *    простой модели не съедает чистые отзывы и не жжёт потолок;
  *  - контрольный прошёл (модель жива, дело в самой строке) → строка получает +1 к attempts и уходит за остальных; на
  *    [MAX_MODERATION_TRIES]-й неудаче текст считается непроверяемым и удаляется, проход идёт дальше.
@@ -378,13 +378,16 @@ export async function processPending(env, deps = {}, now = Date.now(), limit = 1
   if (!env.DB) return out;
   const ai = { ai: deps.ai ?? ((model, req) => env.AI.run(model, req)) };
   const { results } = await env.DB.prepare("SELECT id, body, text_hash, spoiler, attempts FROM reviews WHERE status = 'pending' ORDER BY attempts, updated_at LIMIT ?1").bind(limit).all();
-  let modelAlive = null; // выясняется лениво, один раз за проход
   for (let i = 0; i < results.length; i += 1) {
     const row = results[i];
     const verdict = await moderate(env, row.body, ai, now);
     if (verdict.unavailable) {
-      if (modelAlive === null) modelAlive = !(await moderate(env, CANARY_TEXT, ai, now)).unavailable;
-      if (!modelAlive) { out.left += results.length - i; break; }
+      // Потолок на день исчерпан — это не вина текста. Модель могла упасть между строками, поэтому «жива ли она» проверяется заново
+      // после КАЖДОЙ неудачи, а не один раз за проход: штраф получает только строка, на которой контрольный текст сразу прошёл.
+      if (verdict.reason === "budget" || (await moderate(env, CANARY_TEXT, ai, now)).unavailable) {
+        out.left += results.length - i;
+        break;
+      }
       if ((row.attempts ?? 0) + 1 >= MAX_MODERATION_TRIES) {
         await env.DB.prepare("DELETE FROM review_translations WHERE review_id = ?1 AND EXISTS (SELECT 1 FROM reviews WHERE id = ?1 AND status = 'pending' AND text_hash = ?2)").bind(row.id, row.text_hash).run();
         const res = await env.DB.prepare("DELETE FROM reviews WHERE id = ?1 AND status = 'pending' AND text_hash = ?2").bind(row.id, row.text_hash).run();
