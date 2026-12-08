@@ -37,6 +37,14 @@ class SubscriptionEntry(private val access: CatalogAccess, private val api: Clou
 class SubscriptionStrings(private val ru: Boolean) {
     val title get() = text("Подписка Vetro", "Vetro subscription")
 
+    // Карточка сверху настроек (ui/settings/SubscriptionCard.kt).
+    val cardLabel get() = text("Текущий план", "Current plan")
+    val upgrade get() = text("Улучшить", "Upgrade")
+    val renew get() = text("Продлить", "Renew")
+
+    /** Имя плана: у подписчика — его тариф, у остальных (в том числе пока ответ не пришёл) — Free. */
+    fun planTitle(status: CloudStatus?): String = if (status is CloudStatus.Entitled) planName(status.plan) else "Free"
+
     /** [status] == null — ответ ещё не пришёл; [tokenFailed] — последнее нажатие не смогло подтвердить установку. */
     fun subtitle(status: CloudStatus?, tokenFailed: Boolean): String = when {
         tokenFailed -> text("Не удалось подтвердить установку. Попробуйте позже", "Couldn't verify this install. Try again later")

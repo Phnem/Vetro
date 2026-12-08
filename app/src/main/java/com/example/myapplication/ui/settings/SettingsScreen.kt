@@ -201,6 +201,7 @@ private val IconDeveloper = IosDesign.Category.Storage
  * LazyListState поиска по ключу нет. Меняете порядок `item(key = …)` ниже — меняйте и здесь.
  */
 private val SETTINGS_ITEM_ORDER = listOf(
+    "subscription_card",
     "group_general",
     "group_security",
     "group_reminders",
@@ -499,6 +500,24 @@ fun SettingsScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(30.dp),
                 ) {
+                    // Карточка подписки (2×4): первой в списке. Покупка — на сайте, нажатие открывает страницу с токеном установки.
+                    item(key = "subscription_card") {
+                        SubscriptionCard(
+                            strings = subscriptionStrings,
+                            status = subscriptionStatus,
+                            tokenFailed = subscriptionTokenFailed,
+                            isDark = isDark,
+                            onClick = {
+                                performHaptic(view, Haptic.Light)
+                                agentScope.launch {
+                                    val url = subscriptionEntry.checkoutUrl()
+                                    subscriptionTokenFailed = url == null
+                                    if (url != null) context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                                }
+                            },
+                        )
+                    }
+
                     // ГРУППА: Общие (picker-строки → bottom sheet со списком).
                     item(key = "group_general") {
                         IosListGroup(
@@ -650,24 +669,6 @@ fun SettingsScreen(
                                                     agentScope.launch { agentPreferences.setEnabled(value) }
                                                 },
                                             )
-                                        },
-                                    )
-                                },
-                                {
-                                    IosRow(
-                                        title = subscriptionStrings.title,
-                                        subtitle = subscriptionStrings.subtitle(subscriptionStatus, subscriptionTokenFailed),
-                                        isDark = isDark,
-                                        iconRes = R.drawable.ph_star_fill,
-                                        iconWell = false,
-                                        showChevron = true,
-                                        onClick = {
-                                            performHaptic(view, Haptic.Light)
-                                            agentScope.launch {
-                                                val url = subscriptionEntry.checkoutUrl()
-                                                subscriptionTokenFailed = url == null
-                                                if (url != null) context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                                            }
                                         },
                                     )
                                 },
