@@ -72,6 +72,8 @@ class DetailsViewModel(
     private val autoWatchStatus: com.example.myapplication.domain.status.AutoWatchStatusResolver? = null,
     /** Метки для дообучения моделей по согласию: выбор и отклонение источника. Без согласия ничего не делает. */
     private val contribution: com.example.myapplication.microml.contribution.ContributionService? = null,
+    /** Публичные отзывы под тайтлом (сервер api.vetrostudio.bid). null — функции нет (тесты). */
+    private val reviews: com.example.myapplication.reviews.ReviewsService? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<DetailsUiState>(DetailsUiState.Idle)
@@ -117,10 +119,119 @@ class DetailsViewModel(
     fun setCardComment(text: String) {
         viewModelScope.launch {
             runSuspendCatching { commentStore.set(animeId, text) }
+                .onSuccess { onCommentSaved(text) }
                 .onFailure {
                     if (it is kotlinx.coroutines.CancellationException) throw it
                     say("Не удалось сохранить", "Couldn't save")
                 }
+        }
+    }
+
+    // ——— Публичные отзывы: комментарий + оценка, по согласию пользователя, анонимно ———
+
+    private val _reviews = MutableStateFlow<ReviewsUiState>(ReviewsUiState.Hidden)
+
+    /** Секция «Отзывы»: пока под тайтлом нет ни одного отзыва (или он не привязан к каталогу Vetro), её нет вовсе. */
+    val reviewsState: StateFlow<ReviewsUiState> = _reviews.asStateFlow()
+
+    private val _shareOffer = MutableStateFlow<String?>(null)
+
+    /** Текст комментария, которым предлагают поделиться с сообществом; null — вопроса нет. */
+    val shareOffer: StateFlow<String?> = _shareOffer.asStateFlow()
+
+    private var reviewsJob: kotlinx.coroutines.Job? = null
+
+    private fun reviewsLang() = if (_currentLanguage.value == AppLanguage.RU) "ru" else "en"
+
+    /** Читает первую страницу отзывов на языке приложения; ошибка сети оставляет прежнее состояние. */
+    fun loadReviews() {
+        val svc = reviews ?: return
+        reviewsJob?.cancel()
+        reviewsJob = viewModelScope.launch {
+            val vetroId = runSuspendCatching { svc.vetroIdOf(animeId) }.getOrNull()
+            if (vetroId == null) {
+                _reviews.value = ReviewsUiState.Hidden
+                return@launch
+            }
+            svc.page(vetroId, reviewsLang()).onSuccess { page ->
+                _reviews.value = if (page.items.isEmpty()) ReviewsUiState.Hidden else ReviewsUiState.Shown(page.summary, page.items, page.next)
+            }
+        }
+    }
+
+    fun loadMoreReviews() {
+        val svc = reviews ?: return
+        val shown = _reviews.value as? ReviewsUiState.Shown ?: return
+        val cursor = shown.next ?: return
+        if (shown.loadingMore) return
+        _reviews.value = shown.copy(loadingMore = true)
+        viewModelScope.launch {
+            val vetroId = runSuspendCatching { svc.vetroIdOf(animeId) }.getOrNull()
+            val page = vetroId?.let { svc.page(it, reviewsLang(), cursor).getOrNull() }
+            _reviews.value = if (page == null) shown.copy(loadingMore = false)
+            else ReviewsUiState.Shown(page.summary, shown.items + page.items, page.next)
+        }
+    }
+
+    /**
+     * После сохранения комментария: пустой — снять опубликованный отзыв; новый — спросить про публикацию (только вошедшего в аккаунт
+     * и только если тайтл есть в каталоге Vetro); уже опубликованный — молча обновить отзыв.
+     */
+    private suspend fun onCommentSaved(text: String) {
+        val svc = reviews ?: return
+        val clean = text.trim()
+        val vetroId = runSuspendCatching { svc.vetroIdOf(animeId) }.getOrNull() ?: return
+        if (clean.isEmpty()) {
+            if (svc.retract(animeId, vetroId)) loadReviews() else say("Отзыв не удалось снять, повторите позже", "Couldn't take the review down, try again later")
+            return
+        }
+        if (!svc.canPublish()) return
+        val state = svc.stateOf(animeId)
+        when {
+            state == com.example.myapplication.reviews.ReviewShareState.Shared -> publishReview(clean, spoiler = false)
+            svc.shouldOffer(state, clean) -> _shareOffer.value = clean
+        }
+    }
+
+    fun confirmShare(spoiler: Boolean) {
+        val text = _shareOffer.value ?: return
+        _shareOffer.value = null
+        viewModelScope.launch { publishReview(text, spoiler) }
+    }
+
+    fun declineShare() {
+        val text = _shareOffer.value ?: return
+        _shareOffer.value = null
+        viewModelScope.launch { runSuspendCatching { reviews?.decline(animeId, text) } }
+    }
+
+    private suspend fun publishReview(text: String, spoiler: Boolean) {
+        val svc = reviews ?: return
+        val vetroId = runSuspendCatching { svc.vetroIdOf(animeId) }.getOrNull() ?: return
+        val anime = _currentAnime.value
+        val rating = anime?.rating?.let { com.example.myapplication.data.models.RatingScale.displayToStored(it) }?.takeIf { it > 0 }
+        // У аниме счётчик серий — это «сколько просмотрено»; у фильмов и сериалов он «сколько вышло», такой подписью его не выдаём.
+        val watched = anime?.takeIf { it.mediaType == MediaType.ANIME && it.episodes > 0 }?.episodes
+        val draft = com.example.myapplication.reviews.ReviewDraft(vetroId, rating, text, spoiler, watched, null)
+        when (val outcome = svc.publish(animeId, draft)) {
+            is com.example.myapplication.reviews.PublishOutcome.Published -> {
+                say("Отзыв опубликован анонимно", "Review published anonymously")
+                loadReviews()
+            }
+            is com.example.myapplication.reviews.PublishOutcome.Rejected -> {
+                // Запоминаем отказ про этот текст: иначе каждое открытие экрана снова предлагало бы его отправить.
+                runSuspendCatching { svc.decline(animeId, text) }
+                say(
+                    "Отзыв не опубликован: оскорбления в сообществе не допускаются. Комментарий остаётся только у вас",
+                    "The review wasn't published: insults aren't allowed in the community. The comment stays on your device",
+                )
+            }
+            com.example.myapplication.reviews.PublishOutcome.AccountRequired ->
+                say("Войдите в аккаунт, чтобы делиться отзывами", "Sign in to share reviews")
+            com.example.myapplication.reviews.PublishOutcome.Busy ->
+                say("Сейчас не получилось проверить отзыв, попробуйте позже", "Couldn't check the review right now, try again later")
+            com.example.myapplication.reviews.PublishOutcome.Failed ->
+                say("Не удалось отправить отзыв", "Couldn't send the review")
         }
     }
 
@@ -232,6 +343,7 @@ class DetailsViewModel(
         enrichmentJob = viewModelScope.launch {
             val prefs = settingsDataStore.data.first()
             _currentLanguage.value = AppLanguagePrefs.from(prefs)
+            loadReviews()
             _currentAnime.value?.let { loadDetails(it, _currentLanguage.value) }
             loadEnrichment(refresh = false)
             // Источник не ответил (AniList сразу после старта отвечает 429, пока идёт проверка

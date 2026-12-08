@@ -138,6 +138,7 @@ val viewModelModule = module {
             autoWatchStatus = get(),
             titleTrackingStore = get(),
             contribution = get(),
+            reviews = get(),
         )
     }
     viewModel { (anime: com.example.myapplication.data.models.Anime) ->

@@ -98,6 +98,9 @@ class AuthRepository(
         get() = prefs.getBoolean("is_guest", false)
         set(value) = prefs.edit().putBoolean("is_guest", value).apply()
 
+    /** Access-токен текущей сессии для серверов Vetro (публичные отзывы); null — гость или вход не выполнен. */
+    fun accessTokenOrNull(): String? = if (isGuest) null else supabase.auth.currentSessionOrNull()?.accessToken
+
     val currentUserEmail: String?
         get() = supabase.auth.currentUserOrNull()?.email
 

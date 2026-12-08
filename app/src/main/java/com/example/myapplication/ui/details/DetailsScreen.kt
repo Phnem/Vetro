@@ -149,6 +149,8 @@ fun DetailsScreen(
     val tracking by viewModel.tracking.collectAsStateWithLifecycle()
     val notificationsOn by viewModel.notificationsOn.collectAsStateWithLifecycle()
     val cardComment by viewModel.cardComment.collectAsStateWithLifecycle()
+    val reviewsState by viewModel.reviewsState.collectAsStateWithLifecycle()
+    val shareOffer by viewModel.shareOffer.collectAsStateWithLifecycle()
     val isDark = isAppInDarkTheme()
 
     val current = anime
@@ -338,6 +340,8 @@ fun DetailsScreen(
                                     viewModel.deleteCardComment()
                                     commentLeaving = false
                                 },
+                                reviewsState = reviewsState,
+                                onLoadMoreReviews = viewModel::loadMoreReviews,
                                 onHeroUnderStatusBar = { heroUnderStatusBar = it },
                                 onFindTitle = onFindTitle,
                             )
@@ -493,6 +497,15 @@ fun DetailsScreen(
                             if (commentReturnsToCard) showCardSheet = true
                         },
                         onDismiss = { showCommentSheet = false },
+                    )
+                    // Вопрос «поделиться?» ждёт, пока закроются шторка комментария и карточка, которую открывает пузырь: две шторки подряд не ставим.
+                    ShareReviewSheet(
+                        visible = shareOffer != null && !showCommentSheet && !showCardSheet,
+                        comment = shareOffer.orEmpty(),
+                        ru = language == AppLanguage.RU,
+                        isDark = isDark,
+                        onShare = viewModel::confirmShare,
+                        onDecline = viewModel::declineShare,
                     )
                     DeleteCardCommentSheet(
                         visible = showDeleteComment,
@@ -750,6 +763,8 @@ private fun DetailsInfoPage(
     onEditCardComment: () -> Unit,
     onAskDeleteCardComment: () -> Unit,
     onCardCommentLeft: () -> Unit,
+    reviewsState: ReviewsUiState,
+    onLoadMoreReviews: () -> Unit,
     onHeroUnderStatusBar: (Boolean) -> Unit,
     onFindTitle: (() -> Unit)? = null,
 ) {
@@ -1188,6 +1203,9 @@ private fun DetailsInfoPage(
                     }
                 }
             }
+
+                // ——— Отзывы других пользователей: пока их нет, секции нет вовсе; первый же отзыв появляется здесь, внизу ———
+                ReviewsSection(state = reviewsState, ru = ru, isDark = isDark, onLoadMore = onLoadMoreReviews)
 
                 // Запас под мини-док.
                 Spacer(Modifier.height(140.dp))

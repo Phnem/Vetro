@@ -129,6 +129,15 @@ val audiobookModule = module {
     single<com.example.myapplication.agent.AgentApi> {
         com.example.myapplication.agent.HttpAgentApi(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
     }
+    // Публичные анонимные отзывы под тайтлами: читает и пишет Worker api.vetrostudio.bid/v1/reviews, пишет только вошедший в аккаунт.
+    single<com.example.myapplication.reviews.ReviewsApi> {
+        com.example.myapplication.reviews.HttpReviewsApi(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
+    }
+    single { com.example.myapplication.reviews.ReviewShareStore(get(named("settings"))) }
+    single {
+        val auth = get<com.example.myapplication.sync.supabase.AuthRepository>()
+        com.example.myapplication.reviews.ReviewsService(api = get(), links = get(), store = get(), accountToken = { auth.accessTokenOrNull() })
+    }
     single {
         val source = get<com.example.myapplication.media.subtitles.ExternalSubtitleService>()
         com.example.myapplication.media.subtitles.cloud.CloudSubtitleService(

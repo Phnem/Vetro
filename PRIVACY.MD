@@ -1,11 +1,11 @@
 # Privacy Policy for Vetro
 
-**Last updated: November 15, 2026**
+**Last updated: December 8, 2026**
 
 This Privacy Policy describes how **Vetro** (the "Application") handles your information. The Application is a media manager designed to respect user privacy; an account is optional.
 
 ### 1. Information Collection and Use
-Vetro does not collect, store, or transmit any personal identification information (such as your name, email address, or phone number) to the developer or any third-party servers, except for the synchronization process described below and the optional, off-by-default model-training contribution described in section 5.
+Vetro does not collect, store, or transmit any personal identification information (such as your name, email address, or phone number) to the developer or any third-party servers, except for the synchronization process described below, the optional, off-by-default model-training contribution described in section 5, and the optional public reviews described in section 6.
 
 ### 2. Dropbox Integration
 The Application uses the Dropbox API to provide cloud synchronization and backup features.
@@ -32,8 +32,15 @@ The second part is book records: when a search finds a book on another book site
 
 It never contains the titles of your collection, what you typed in a search, file names or paths, notes, comments, your account, your IP address (the server does not store it), or timestamps finer than a day. The only identifier, used for the numbers for the models, is 16 random bytes created when you switch the option on, unrelated to your device or account, and replaced every 30 days. The data is used to retrain and calibrate the models and to extend the catalogue offline; files are deleted after at most 400 days.
 
-### 6. Changes to This Privacy Policy
+### 6. Optional public reviews (only when you say yes)
+Your card comment and rating stay on your device. Only when you are signed in to a Vetro account and answer **"Yes, share"** to the question that appears after you save a comment, Vetro publishes it as an anonymous public review under that title for other users of the app.
+* **What is sent:** the catalogue id of the title, your comment, your rating, the number of episodes you have watched (anime only) and whether you marked the review as containing spoilers. Nothing else from your collection.
+* **Anonymous:** the review shows no name, e-mail or avatar. The server checks your account token with the sign-in provider only to confirm that you are signed in, and keeps a one-way hash of your account id (so that you have one review per title and can edit or delete it) and the random identifier of your installation (for rate limits). Neither is shown to other users.
+* **AI processing:** the text is checked by an AI moderator before it is published (insults and hate speech are rejected, ordinary profanity is not) and is translated by AI into the language of each reader who opens it. The text goes to Cloudflare Workers AI for this; translations are stored on the developer's Cloudflare database so that each is made only once.
+* **Control:** if you say no, nothing is sent. If you delete the comment, the published review is deleted too. The first answer is remembered per title and asked again only for a different text.
+
+### 7. Changes to This Privacy Policy
 The developer may update this Privacy Policy from time to time. Any changes will be reflected by updating the "Last updated" date at the top of this page.
 
-### 7. Contact Information
+### 8. Contact Information
 If you have any questions about this Privacy Policy, you can contact the developer via GitHub: https://github.com/Phnem
