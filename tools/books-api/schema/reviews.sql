@@ -16,11 +16,13 @@ CREATE TABLE IF NOT EXISTS reviews (
   total      INTEGER,
   text_hash  TEXT NOT NULL,                  -- SHA-256 текста: перевод считается устаревшим, когда хеш не совпал
   status     TEXT NOT NULL DEFAULT 'ok',     -- 'ok' — проверен и виден; 'pending' — принят, но ИИ-модератор был недоступен: скрыт, пока cron не проверит
+  attempts   INTEGER NOT NULL DEFAULT 0,     -- сколько проходов очереди модель не смогла разобрать именно этот текст (на 3-м он удаляется)
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
--- Очередь непроверенных: cron (scheduled в worker.js) разбирает её, когда модель снова отвечает.
-CREATE INDEX IF NOT EXISTS reviews_pending ON reviews (status, updated_at);
+-- Очередь непроверенных: cron (scheduled в worker.js) разбирает её, когда модель снова отвечает; порядок (attempts, updated_at).
+-- Если таблица создана до колонки attempts: ALTER TABLE reviews ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0; DROP INDEX IF EXISTS reviews_pending;
+CREATE INDEX IF NOT EXISTS reviews_pending ON reviews (status, attempts, updated_at);
 -- Один отзыв на пару (тайтл, автор): повторная отправка заменяет прежний.
 CREATE UNIQUE INDEX IF NOT EXISTS reviews_one_per_author ON reviews (vetro_id, author);
 CREATE INDEX IF NOT EXISTS reviews_by_title ON reviews (vetro_id, created_at DESC, id DESC);

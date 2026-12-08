@@ -150,7 +150,8 @@ test("очередь: когда модель вернулась, processPending
   await post(db, { text: "Ещё один нормальный отзыв" }, { ai: brokenAi, user: "user-3", now: NOW + 2 });
 
   const still = await processPending({ ...ENV, DB: db }, { ai: brokenAi }, NOW + 1000);
-  assert.deepEqual(still, { approved: 0, rejected: 0, left: 3 }, "пока модель лежит, ничего не меняется");
+  assert.deepEqual(still, { approved: 0, rejected: 0, left: 3, dropped: 0 }, "пока модель лежит, ничего не меняется");
+  assert.equal((await db.prepare("SELECT SUM(attempts) AS n FROM reviews").first()).n, 0, "простой модели попыток не засчитывает");
   assert.equal((await call("GET", `/v1/reviews?id=${TITLE}`, { db })).body.summary.count, 0);
 
   const ai = async (_model, request) => {
@@ -159,7 +160,7 @@ test("очередь: когда модель вернулась, processPending
     return { choices: [{ message: { content: JSON.stringify({ verdict: reject ? "reject" : "ok", reason: reject ? "insult" : "none", lang: "ru", spoiler: false }) } }] };
   };
   const done = await processPending({ ...ENV, DB: db }, { ai }, NOW + 2000);
-  assert.deepEqual(done, { approved: 2, rejected: 1, left: 0 });
+  assert.deepEqual(done, { approved: 2, rejected: 1, left: 0, dropped: 0 });
   const { body } = await call("GET", `/v1/reviews?id=${TITLE}&lang=ru`, { db });
   assert.equal(body.summary.count, 2);
   assert.deepEqual(body.items.map((i) => i.text).sort(), ["Ещё один нормальный отзыв", "Хороший отзыв из очереди"]);
@@ -181,8 +182,41 @@ test("очередь: повторная отправка висящего те�
     await db.prepare("UPDATE reviews SET text_hash = 'other' WHERE id = ?1").bind(row.id).run();
     return { choices: [{ message: { content: JSON.stringify({ verdict: "ok", reason: "none", lang: "ru", spoiler: false }) } }] };
   };
-  assert.deepEqual(await processPending({ ...ENV, DB: db }, { ai: racing }, NOW + 3000), { approved: 0, rejected: 0, left: 0 });
+  assert.deepEqual(await processPending({ ...ENV, DB: db }, { ai: racing }, NOW + 3000), { approved: 0, rejected: 0, left: 0, dropped: 0 });
   assert.equal((await db.prepare("SELECT status FROM reviews").first()).status, "pending");
+});
+
+test("очередь: текст, который модель не разбирает, не блокирует остальных и после трёх проходов удаляется", async () => {
+  const db = fakeD1();
+  const POISON = "Текст, на котором модель выдаёт мусор";
+  await post(db, { text: POISON }, { ai: brokenAi, now: NOW });
+  // Модель жива для всего, кроме отравленного текста.
+  const ai = async (_model, request) => {
+    const { text } = JSON.parse(request.messages[1].content);
+    if (text === POISON) return { choices: [{ message: { content: "не json" } }] };
+    return { choices: [{ message: { content: JSON.stringify({ verdict: "ok", reason: "none", lang: "ru", spoiler: false }) } }] };
+  };
+  const env = { ...ENV, DB: db };
+  const results = [];
+  for (let i = 0; i < 3; i += 1) {
+    await post(db, { text: `Нормальный отзыв номер ${i + 1}` }, { ai: brokenAi, user: `u${i}`, now: NOW + 10 + i });
+    results.push(await processPending(env, { ai }, NOW + 1000 + i));
+  }
+  assert.deepEqual(results.map((r) => r.approved), [1, 1, 1], "каждый чистый отзыв прошёл, хотя отравленный стоял в очереди первым");
+  assert.deepEqual(results.map((r) => r.dropped), [0, 0, 1]);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM reviews WHERE status = 'pending'").first()).n, 0, "отравленный удалён после трёх неудач");
+  assert.equal((await call("GET", `/v1/reviews?id=${TITLE}&lang=ru`, { db })).body.summary.count, 3);
+});
+
+test("очередь: модель не отвечает даже на контрольный текст — проход останавливается на первой строке, попыток нет", async () => {
+  const db = fakeD1();
+  for (let i = 0; i < 6; i += 1) await post(db, { text: `Отзыв в очереди ${i + 1}` }, { ai: brokenAi, user: `u${i}`, now: NOW + i });
+  let calls = 0;
+  const ai = async () => { calls += 1; return { choices: [{ message: { content: "не json" } }] }; };
+  const res = await processPending({ ...ENV, DB: db }, { ai }, NOW + 5000);
+  assert.deepEqual(res, { approved: 0, rejected: 0, left: 6, dropped: 0 });
+  assert.equal(calls, 4, "строка и контрольный текст × основная и запасная модели, остальные пять строк не трогали");
+  assert.equal((await db.prepare("SELECT SUM(attempts) AS n FROM reviews").first()).n, 0);
 });
 
 test("модератор: запасная модель отвечает, если основная вернула мусор", async () => {

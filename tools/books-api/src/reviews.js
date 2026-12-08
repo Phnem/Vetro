@@ -345,7 +345,7 @@ async function publish(request, env, principal, deps, now) {
 
   if (existing) {
     await env.DB.prepare(
-      "UPDATE reviews SET rating = ?2, body = ?3, lang = ?4, spoiler = ?5, watched = ?6, total = ?7, text_hash = ?8, install_id = ?9, status = ?10, updated_at = ?11 WHERE id = ?1",
+      "UPDATE reviews SET rating = ?2, body = ?3, lang = ?4, spoiler = ?5, watched = ?6, total = ?7, text_hash = ?8, install_id = ?9, status = ?10, attempts = 0, updated_at = ?11 WHERE id = ?1",
     ).bind(existing.id, rating, review, lang, spoiler ? 1 : 0, watched, total, hash, principal.id, status, now).run();
     if (existing.text_hash !== hash) await env.DB.prepare("DELETE FROM review_translations WHERE review_id = ?1").bind(existing.id).run();
     return json({ ok: true, id: existing.id, updated: true, spoiler, lang, ...(status === "pending" ? { pending: true } : {}) }, status === "pending" ? 202 : 200);
@@ -356,21 +356,46 @@ async function publish(request, env, principal, deps, now) {
   return json({ ok: true, id: res?.meta?.last_row_id ?? null, updated: false, spoiler, lang, ...(status === "pending" ? { pending: true } : {}) }, status === "pending" ? 202 : 201);
 }
 
+const MAX_MODERATION_TRIES = 3;
+/** Безобидный текст для проверки «жива ли модель»: см. processPending. */
+const CANARY_TEXT = "Great pacing and a satisfying ending";
+
 /**
- * Разбор очереди отзывов, принятых без проверки (status='pending'). Зовётся по расписанию. Останавливается на первом «модератор недоступен»,
- * чтобы не жечь суточный потолок, пока модель лежит. Прошедшие становятся видимыми, отклонённые удаляются; если автор успел поменять текст
- * (хеш не совпал), строку не трогаем — её разберёт следующий проход. Возвращает {approved, rejected, left}.
+ * Разбор очереди отзывов, принятых без проверки (status='pending'). Зовётся по расписанию. Прошедшие становятся видимыми, отклонённые
+ * удаляются; если автор успел поменять текст (хеш не совпал), строку не трогаем — её разберёт следующий проход.
+ *
+ * «Модератор недоступен» бывает по двум причинам: модель лежит или не может разобрать именно этот текст (ответ мимо схемы). Чтобы
+ * такой текст не застревал в голове очереди и не блокировал остальных, на первой неудаче проход модерирует заведомо безобидный
+ * текст (CANARY_TEXT):
+ *  - контрольный текст тоже не прошёл (модель лежит или суточный потолок исчерпан) → проход останавливается, попыток не засчитываем:
+ *    простой модели не съедает чистые отзывы и не жжёт потолок;
+ *  - контрольный прошёл (модель жива, дело в самой строке) → строка получает +1 к attempts и уходит за остальных; на
+ *    [MAX_MODERATION_TRIES]-й неудаче текст считается непроверяемым и удаляется, проход идёт дальше.
+ * Возвращает {approved, rejected, left, dropped}.
  */
 export async function processPending(env, deps = {}, now = Date.now(), limit = 10) {
-  const out = { approved: 0, rejected: 0, left: 0 };
+  const out = { approved: 0, rejected: 0, left: 0, dropped: 0 };
   if (!env.DB) return out;
   const ai = { ai: deps.ai ?? ((model, req) => env.AI.run(model, req)) };
-  const { results } = await env.DB.prepare("SELECT id, body, text_hash, spoiler FROM reviews WHERE status = 'pending' ORDER BY updated_at LIMIT ?1").bind(limit).all();
-  let stopped = false;
-  for (const row of results) {
-    if (stopped) { out.left += 1; continue; }
+  const { results } = await env.DB.prepare("SELECT id, body, text_hash, spoiler, attempts FROM reviews WHERE status = 'pending' ORDER BY attempts, updated_at LIMIT ?1").bind(limit).all();
+  let modelAlive = null; // выясняется лениво, один раз за проход
+  for (let i = 0; i < results.length; i += 1) {
+    const row = results[i];
     const verdict = await moderate(env, row.body, ai, now);
-    if (verdict.unavailable) { stopped = true; out.left += 1; continue; }
+    if (verdict.unavailable) {
+      if (modelAlive === null) modelAlive = !(await moderate(env, CANARY_TEXT, ai, now)).unavailable;
+      if (!modelAlive) { out.left += results.length - i; break; }
+      if ((row.attempts ?? 0) + 1 >= MAX_MODERATION_TRIES) {
+        await env.DB.prepare("DELETE FROM review_translations WHERE review_id = ?1 AND EXISTS (SELECT 1 FROM reviews WHERE id = ?1 AND status = 'pending' AND text_hash = ?2)").bind(row.id, row.text_hash).run();
+        const res = await env.DB.prepare("DELETE FROM reviews WHERE id = ?1 AND status = 'pending' AND text_hash = ?2").bind(row.id, row.text_hash).run();
+        if ((res?.meta?.changes ?? 0) > 0) out.dropped += 1;
+      } else {
+        // Порядок очереди — (attempts, updated_at): неразбираемый текст уходит за остальных, не трогая updated_at (по нему считается частота записей).
+        await env.DB.prepare("UPDATE reviews SET attempts = attempts + 1 WHERE id = ?1 AND status = 'pending' AND text_hash = ?2").bind(row.id, row.text_hash).run();
+        out.left += 1;
+      }
+      continue;
+    }
     if (verdict.ok) {
       const res = await env.DB.prepare("UPDATE reviews SET status = 'ok', lang = ?2, spoiler = ?3 WHERE id = ?1 AND status = 'pending' AND text_hash = ?4")
         .bind(row.id, verdict.lang, row.spoiler || verdict.spoiler ? 1 : 0, row.text_hash).run();
