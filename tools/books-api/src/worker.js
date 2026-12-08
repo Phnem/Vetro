@@ -11,6 +11,7 @@
 //   GET /v1/media/search, /v1/media/{id}, /v1/media?ids=, /v1/media/ext?ids=, /covers/media/{small|large}/{id}.avif   anime, films, series (src/media.js)
 //
 //   GET /v1/subs/status, POST /v1/subs/translate   AI subtitle translation for subscribed installs (src/subs.js; install token only)
+//   GET/POST/DELETE /v1/reviews   public anonymous reviews under catalogue titles, AI-moderated, cached AI translation (src/reviews.js; install token + account for writes)
 //   GET /v1/agent/status, GET /v1/agent/tools, POST /v1/agent/chat   conversational agent with tool calls for subscribed installs (src/agent.js; install token only)
 //
 // Access: every route but /v1/health needs a key when ACCESS_MODE=enforce (src/access.js, docs/adr/0003-api-access-keys-and-tiers.md).
@@ -22,6 +23,7 @@ import { handleAuth } from "./auth.js";
 import { handleSubs } from "./subs.js";
 import { handleAdmin } from "./admin.js";
 import { handleAgent } from "./agent.js";
+import { handleReviews } from "./reviews.js";
 import { norm } from "./norm.js";
 import { MEDIA_COVER_PATH, MEDIA_ID_PATH, find, mediaBatch, mediaByExt, mediaById, mediaSearch } from "./media.js";
 
@@ -74,6 +76,7 @@ async function handle(request, env, ctx, principal) {
   if (path === "/v1/subs/whoami") return json({ installId: principal?.kind === "app" ? principal.id : null }, principal?.kind === "app" ? 200 : 401, 0);
   if (path.startsWith("/v1/subs/")) return handleSubs(request, env, ctx, principal); // перевод субтитров ИИ для подписчиков (src/subs.js), POST
   if (path.startsWith("/v1/admin/")) return handleAdmin(request, env, principal); // админский доступ по PIN для тестирования (src/admin.js)
+  if (path === "/v1/reviews" || path.startsWith("/v1/reviews/")) return handleReviews(request, env, ctx, principal); // публичные отзывы с ИИ-модерацией и переводом (src/reviews.js)
   if (path.startsWith("/v1/agent/")) {
     // Инструменты каталога агента идут по тем же маршрутам, что и приложение; свой cf-connecting-ip нужен для ограничения частоты в find/media.
     const catalog = async (p) => {

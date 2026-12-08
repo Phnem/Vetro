@@ -47,6 +47,11 @@ SUBS_MODE = "on"
 # Разговорный агент (src/agent.js, skills/agent/tools.json): "off" → маршрут отвечает 503. Включать после schema/agent.sql в D1 и подписки у установки
 # (права общие с переводом: subs_entitlements или SUBS_FREE_INSTALLS у владельца). Модель Workers AI тратит нейроны аккаунта.
 AGENT_MODE = "on"
+# Публичные отзывы (src/reviews.js, schema/reviews.sql): "off" → маршрут отвечает 503. Писать может только вошедший в аккаунт: токен Supabase проверяется
+# запросом к SUPABASE_URL/auth/v1/user. Секрет (wrangler secret put, в репозиторий не писать): SUPABASE_ANON_KEY — публикуемый ключ проекта.
+# Суточные потолки обращений к модели: REVIEWS_MOD_DAILY (проверка текста, по умолчанию 4000) и REVIEWS_TR_DAILY (переводы, 6000).
+REVIEWS_MODE = "on"
+SUPABASE_URL = "https://annsvbnpogsuwgcjwuda.supabase.co"
 # Файлы субтитров Wyzie (src/subs-sources.js). Секреты (wrangler secret put, в репозиторий не писать): WYZIE_KEY — Pro-ключ Wyzie;
 # SUBS_REF_SECRET — необязательный, иначе ссылки шифруются APP_TOKEN_SECRET. Необязательная переменная WYZIE_SOURCES — коды источников
 # через запятую (по умолчанию charlie,oscar,foxtrot,juliet,romeo,zulu; поиск стоит 1 запрос Wyzie за каждый источник).

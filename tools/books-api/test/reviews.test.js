@@ -1,0 +1,247 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+import { cleanText, handleReviews, moderate, MODERATION_SYSTEM } from "../src/reviews.js";
+
+const principal = { kind: "app", id: "inst1", tier: "app" };
+const TITLE = "A00000001";
+const NOW = 1_800_000_000_000;
+const ENV = { REVIEWS_MODE: "on", APP_TOKEN_SECRET: "test-secret" };
+
+function fakeD1() {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec("CREATE TABLE media (id TEXT PRIMARY KEY)");
+  sqlite.exec(readFileSync(new URL("../schema/reviews.sql", import.meta.url), "utf8"));
+  sqlite.prepare("INSERT INTO media VALUES (?)").run(TITLE);
+  sqlite.prepare("INSERT INTO media VALUES (?)").run("M00000002");
+  return {
+    prepare(sql) {
+      const stmt = sqlite.prepare(sql);
+      const make = (args) => ({
+        all: async () => ({ results: stmt.all(...args) }),
+        first: async () => stmt.get(...args) ?? null,
+        run: async () => {
+          const r = stmt.run(...args);
+          return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
+        },
+      });
+      return { ...make([]), bind: (...args) => make(args) };
+    },
+  };
+}
+
+/** Модель-заглушка: отвечает по тому, какой системный промпт пришёл. */
+function fakeAi({ verdict = { verdict: "ok", reason: "none", lang: "ru", spoiler: false }, translate = (items) => items.map((i) => ({ i: i.i, x: `EN:${i.text}` })), calls = [] } = {}) {
+  return async (model, request) => {
+    calls.push({ model, request });
+    const system = request.messages[0].content;
+    if (system === MODERATION_SYSTEM) return { choices: [{ message: { content: JSON.stringify(verdict) } }] };
+    const input = JSON.parse(request.messages[1].content);
+    return { choices: [{ message: { content: JSON.stringify({ t: translate(input.items) }) } }] };
+  };
+}
+
+async function call(method, path, { body, account = "acct-token-0123456789abcdef", user = "user-1", db, ai = fakeAi(), env = {}, who = principal, now = NOW } = {}) {
+  const headers = {};
+  if (account) headers["x-vetro-account"] = account;
+  const res = await handleReviews(
+    new Request(`https://api.test${path}`, { method, headers, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) }),
+    { ...ENV, DB: db, ...env }, null, who,
+    { ai, now: () => now, verifyAccount: async (_env, token) => (token.startsWith("acct-token") ? user : null) },
+  );
+  return { res, body: await res.json() };
+}
+
+const post = (db, over = {}, opts = {}) => call("POST", "/v1/reviews", { db, body: { id: TITLE, rating: 80, text: "Отличная концовка, смотрел на одном дыхании", watched: 12, total: 12, ...over }, ...opts });
+
+test("cleanText: переносы и управляющие символы в пробел, края срезаются, длина ограничена", () => {
+  assert.equal(cleanText("  а\n\nб\tв  "), "а б в");
+  assert.equal(cleanText(42), "");
+  assert.equal([...cleanText("я".repeat(900))].length, 500);
+});
+
+test("без токена установки 401, при REVIEWS_MODE=off 503, чужой метод 405, чужой путь 404", async () => {
+  const db = fakeD1();
+  assert.equal((await call("GET", `/v1/reviews?id=${TITLE}`, { db, who: null })).res.status, 401);
+  assert.equal((await call("GET", `/v1/reviews?id=${TITLE}`, { db, env: { REVIEWS_MODE: "off" } })).res.status, 503);
+  assert.equal((await call("PUT", "/v1/reviews", { db })).res.status, 405);
+  assert.equal((await call("GET", "/v1/reviews/other", { db })).res.status, 404);
+});
+
+test("публикация: нужен аккаунт; токен без прав и плохие поля отклоняются", async () => {
+  const db = fakeD1();
+  assert.equal((await post(db, {}, { account: null })).res.status, 401);
+  assert.equal((await post(db, {}, { account: "plain-token-0123456789abcdef" })).res.status, 401, "токен Supabase не прошёл проверку");
+  assert.equal((await post(db, { id: "zzz" })).res.status, 400);
+  assert.equal((await post(db, { rating: 5 })).res.status, 400);
+  assert.equal((await post(db, { rating: 101 })).res.status, 400);
+  assert.equal((await post(db, { text: " x " })).res.status, 400);
+  assert.equal((await post(db, { id: "A99999999" })).res.status, 404, "тайтла нет в каталоге");
+  assert.equal((await call("POST", "/v1/reviews", { db, body: "не json" })).res.status, 400);
+});
+
+test("публикация: отзыв записан анонимно, список отдаёт сводку и гистограмму без автора", async () => {
+  const db = fakeD1();
+  assert.equal((await post(db)).res.status, 201);
+  assert.equal((await post(db, { rating: 100, text: "Шедевр без вопросов" }, { user: "user-2", now: NOW + 1000 })).res.status, 201);
+
+  const { body } = await call("GET", `/v1/reviews?id=${TITLE}&lang=ru`, { db });
+  assert.deepEqual(body.summary, { count: 2, rated: 2, avg: 9, hist: [0, 0, 0, 0, 0, 0, 0, 1, 0, 1] });
+  assert.equal(body.items.length, 2);
+  assert.equal(body.items[0].text, "Шедевр без вопросов", "новые выше");
+  assert.equal(body.items[1].watched, 12);
+  assert.ok(!JSON.stringify(body).includes("user-1") && !("author" in body.items[0]), "ни id аккаунта, ни хеша автора наружу не идёт");
+  const stored = (await db.prepare("SELECT author FROM reviews").all()).results;
+  assert.ok(stored.length === 2 && stored.every((r) => /^[0-9a-f]{32}$/.test(r.author)));
+});
+
+test("один отзыв на тайтл: повторная отправка заменяет прежний, а не добавляет второй", async () => {
+  const db = fakeD1();
+  assert.equal((await post(db)).res.status, 201);
+  const again = await post(db, { rating: 60, text: "Пересмотрел, уже не так хорошо" }, { now: NOW + 1000 });
+  assert.equal(again.res.status, 200);
+  assert.equal(again.body.updated, true);
+  const { body } = await call("GET", `/v1/reviews?id=${TITLE}&lang=ru`, { db });
+  assert.equal(body.summary.count, 1);
+  assert.equal(body.items[0].rating, 60);
+  assert.equal(body.items[0].text, "Пересмотрел, уже не так хорошо");
+});
+
+test("модератор: n-слово отсекается без обращения к модели, мат допустим, оскорбление от модели даёт 422", async () => {
+  const calls = [];
+  const db = fakeD1();
+  const slur = await post(db, { text: "this show is for n1gger fans" }, { ai: fakeAi({ calls }) });
+  assert.equal(slur.res.status, 422);
+  assert.deepEqual(slur.body, { error: "rejected", reason: "slur" });
+  assert.equal(calls.length, 0, "явные формы ловятся без модели");
+
+  assert.equal((await post(db, { text: "ниггер в каждой серии" }, { ai: fakeAi({ calls }) })).res.status, 422);
+  const niger = await post(db, { text: "Действие в Нигере, а главный герой из Нигерии" }, { ai: fakeAi({ calls }), user: "user-2" });
+  assert.equal(niger.res.status, 201, "страна не задета");
+
+  const rude = await post(db, { text: "Сценаристы — конченые уроды, вы все тупые" }, { ai: fakeAi({ verdict: { verdict: "reject", reason: "insult", lang: "ru", spoiler: false } }), user: "user-3" });
+  assert.equal(rude.res.status, 422);
+  assert.equal(rude.body.reason, "insult");
+  const mat = await post(db, { text: "Чёрт возьми, какая охренительная серия, пиздец как круто" }, { ai: fakeAi(), user: "user-4" });
+  assert.equal(mat.res.status, 201, "мат без адресата проходит");
+  assert.equal((await call("GET", `/v1/reviews?id=${TITLE}&lang=ru`, { db })).body.summary.count, 2, "отклонённое не записано");
+});
+
+test("модератор: сбой или мусор от модели и исчерпанный потолок не публикуют текст (503)", async () => {
+  const db = fakeD1();
+  const broken = await post(db, {}, { ai: async () => ({ choices: [{ message: { content: "не json" } }] }) });
+  assert.equal(broken.res.status, 503);
+  assert.equal(broken.body.error, "moderation_unavailable");
+  assert.equal((await post(db, {}, { ai: async () => { throw new Error("capacity"); } })).res.status, 503);
+  assert.equal((await post(db, {}, { env: { REVIEWS_MOD_DAILY: "3" }, user: "user-5" })).res.status, 201);
+  const over = await post(db, { text: "Второй отзыв сверх суточного потолка" }, { env: { REVIEWS_MOD_DAILY: "3" }, user: "user-6" });
+  assert.equal(over.res.status, 503, "потолок на день исчерпан");
+  assert.equal((await call("GET", `/v1/reviews?id=${TITLE}`, { db })).body.summary.count, 1);
+});
+
+test("модератор: запасная модель отвечает, если основная вернула мусор", async () => {
+  let n = 0;
+  const ai = async () => {
+    n += 1;
+    return n === 1 ? { choices: [{ message: { content: "???" } }] } : { choices: [{ message: { content: JSON.stringify({ verdict: "ok", reason: "none", lang: "en", spoiler: false }) } }] };
+  };
+  assert.deepEqual(await moderate({}, "Great pacing", { ai }, NOW), { ok: true, lang: "en", spoiler: false });
+});
+
+test("спойлер: помечает автор или модель", async () => {
+  const db = fakeD1();
+  const byModel = await post(db, {}, { ai: fakeAi({ verdict: { verdict: "ok", reason: "none", lang: "ru", spoiler: true } }) });
+  assert.equal(byModel.body.spoiler, true);
+  const byAuthor = await post(db, { spoiler: true }, { user: "user-2" });
+  assert.equal(byAuthor.body.spoiler, true);
+  const plain = await post(db, { text: "Обычный отзыв без раскрытия сюжета" }, { user: "user-3" });
+  assert.equal(plain.body.spoiler, false);
+  const items = (await call("GET", `/v1/reviews?id=${TITLE}&lang=ru`, { db })).body.items;
+  assert.deepEqual(items.map((i) => i.spoiler), [false, true, true]);
+});
+
+test("перевод: первый запрос на новом языке зовёт модель, второй берёт из D1; оригинал рядом", async () => {
+  const db = fakeD1();
+  await post(db, { text: "Отличная концовка" });
+  const calls = [];
+  const ai = fakeAi({ calls });
+  const translateCalls = () => calls.filter((c) => c.request.messages[0].content !== MODERATION_SYSTEM).length;
+  const first = await call("GET", `/v1/reviews?id=${TITLE}&lang=en`, { db, ai });
+  assert.equal(first.body.items[0].translated, true);
+  assert.equal(first.body.items[0].text, "EN:Отличная концовка");
+  assert.equal(first.body.items[0].original, "Отличная концовка");
+  assert.equal(translateCalls(), 1);
+
+  const second = await call("GET", `/v1/reviews?id=${TITLE}&lang=en`, { db, ai });
+  assert.equal(second.body.items[0].text, "EN:Отличная концовка");
+  assert.equal(translateCalls(), 1, "кэш: модель второй раз не зовётся");
+
+  const same = await call("GET", `/v1/reviews?id=${TITLE}&lang=ru`, { db, ai });
+  assert.equal(same.body.items[0].translated, false, "язык совпал с оригиналом: перевода нет");
+  assert.equal(translateCalls(), 1);
+});
+
+test("перевод: правка текста стирает старые переводы; сбой модели отдаёт оригинал и ничего не кэширует", async () => {
+  const db = fakeD1();
+  await post(db, { text: "Отличная концовка" });
+  await call("GET", `/v1/reviews?id=${TITLE}&lang=en`, { db });
+  await post(db, { text: "Совсем другой текст теперь" }, { now: NOW + 1000 });
+  const stale = await call("GET", `/v1/reviews?id=${TITLE}&lang=en`, { db, ai: fakeAi({ translate: () => [] }) });
+  assert.equal(stale.body.items[0].translated, false, "старый перевод не показывается под новым текстом");
+  assert.equal(stale.body.items[0].text, "Совсем другой текст теперь");
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM review_translations").first()).n, 0);
+  const ok = await call("GET", `/v1/reviews?id=${TITLE}&lang=en`, { db });
+  assert.equal(ok.body.items[0].text, "EN:Совсем другой текст теперь");
+});
+
+test("перевод: ответ модели с чужим id или слишком длинным текстом отбрасывается", async () => {
+  const db = fakeD1();
+  await post(db, { text: "Круто" });
+  const long = await call("GET", `/v1/reviews?id=${TITLE}&lang=en`, { db, ai: fakeAi({ translate: (items) => items.map((i) => ({ i: i.i, x: "x".repeat(500) })) }) });
+  assert.equal(long.body.items[0].translated, false);
+  const foreign = await call("GET", `/v1/reviews?id=${TITLE}&lang=en`, { db, ai: fakeAi({ translate: () => [{ i: 999, x: "Hi" }] }) });
+  assert.equal(foreign.body.items[0].translated, false);
+});
+
+test("постраничная выдача: курсор не повторяет и не теряет отзывы", async () => {
+  const db = fakeD1();
+  for (let i = 0; i < 5; i += 1) assert.equal((await post(db, { text: `Отзыв номер ${i + 1}` }, { user: `user-${i}`, now: NOW + i * 1000 })).res.status, 201);
+  const page1 = await call("GET", `/v1/reviews?id=${TITLE}&lang=ru&limit=2`, { db });
+  assert.deepEqual(page1.body.items.map((i) => i.text), ["Отзыв номер 5", "Отзыв номер 4"]);
+  const page2 = await call("GET", `/v1/reviews?id=${TITLE}&lang=ru&limit=2&cursor=${page1.body.next}`, { db });
+  assert.deepEqual(page2.body.items.map((i) => i.text), ["Отзыв номер 3", "Отзыв номер 2"]);
+  const page3 = await call("GET", `/v1/reviews?id=${TITLE}&lang=ru&limit=2&cursor=${page2.body.next}`, { db });
+  assert.deepEqual(page3.body.items.map((i) => i.text), ["Отзыв номер 1"]);
+  assert.equal(page3.body.next, null);
+});
+
+test("пустой тайтл: сводка нулевая; отзыв без оценки не входит в среднее", async () => {
+  const db = fakeD1();
+  assert.deepEqual((await call("GET", `/v1/reviews?id=${TITLE}`, { db })).body, { summary: { count: 0, rated: 0, avg: null, hist: Array(10).fill(0) }, items: [], next: null });
+  await post(db, { rating: null, text: "Без оценки, просто мысль" });
+  await post(db, { rating: 70, text: "Хорошо, но затянуто" }, { user: "user-2" });
+  const { summary } = (await call("GET", `/v1/reviews?id=${TITLE}`, { db })).body;
+  assert.equal(summary.count, 2);
+  assert.equal(summary.rated, 1);
+  assert.equal(summary.avg, 7);
+});
+
+test("удаление: свой отзыв по тайтлу, все свои отзывы разом; чужие остаются", async () => {
+  const db = fakeD1();
+  await post(db);
+  await post(db, { id: "M00000002", text: "Фильм тоже понравился" });
+  await post(db, { text: "Чужой отзыв остаётся" }, { user: "user-2" });
+  assert.equal((await call("DELETE", `/v1/reviews?id=${TITLE}`, { db })).body.deleted, 1);
+  assert.equal((await call("GET", `/v1/reviews?id=${TITLE}`, { db })).body.summary.count, 1);
+  assert.equal((await call("DELETE", "/v1/reviews/mine", { db })).body.deleted, 1);
+  assert.equal((await call("GET", `/v1/reviews?id=${TITLE}`, { db })).body.summary.count, 1, "отзыв user-2 цел");
+  assert.equal((await call("DELETE", "/v1/reviews/mine", { db, account: null })).res.status, 401);
+});
+
+test("частота: больше 30 записей за сутки с одной установки — 429, на следующие сутки можно снова", async () => {
+  const db = fakeD1();
+  for (let i = 0; i < 30; i += 1) assert.equal((await post(db, { text: `Отзыв ${i} достаточно длинный` }, { user: `user-${i}`, now: NOW + i })).res.status, 201);
+  assert.equal((await post(db, { text: "Тридцать первый отзыв за сутки" }, { user: "user-x", now: NOW + 100 })).res.status, 429);
+  assert.equal((await post(db, { text: "Тридцать первый, но на следующий день" }, { user: "user-x", now: NOW + 86_400_000 + 1000 })).res.status, 201);
+});
