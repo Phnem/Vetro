@@ -247,6 +247,8 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
             finish()
             return
         }
+        // Токен забирается один раз: при пересоздании экрана слот уже пуст, и плеер собирается заново.
+        val prewarmToken = intent.getStringExtra(EXTRA_PREWARM_TOKEN)
         val animeId = intent.getStringExtra(EXTRA_ANIME_ID).orEmpty()
         val animeTitle = intent.getStringExtra(EXTRA_ANIME_TITLE).orEmpty()
         val animeTitleEn = intent.getStringExtra(EXTRA_ANIME_TITLE_EN)
@@ -415,14 +417,20 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     }
 
                     val playbackSession = remember(current.url, current.resolvedAt) {
-                        StreamingPlaybackSessionFactory.createSession(
-                            this@StreamPlayerActivity,
-                            okHttpClient,
-                            current,
-                            // VETRO-TAIL[stream-cache]: пока выключен и возвращает null.
-                            cache = com.example.myapplication.media.player.StreamDiskCache
-                                .forPlayback(this@StreamPlayerActivity),
-                        ).also { session ->
+                        // Первый показ: Details уже прогрел плеер, пока шёл поиск потока (PlaybackPrewarm). Остальные
+                        // пересборки (другая озвучка, повтор) токена не находят и собирают сессию, как раньше.
+                        (
+                            com.example.myapplication.media.player.PlaybackPrewarm.claim(prewarmToken, current.url)
+                                ?: StreamingPlaybackSessionFactory.createSession(
+                                    this@StreamPlayerActivity,
+                                    okHttpClient,
+                                    current,
+                                    // VETRO-TAIL[stream-cache]: пока выключен и возвращает null.
+                                    cache = com.example.myapplication.media.player.StreamDiskCache
+                                        .forPlayback(this@StreamPlayerActivity),
+                                )
+                            ).also { session ->
+                            // prepare() у уже готовой сессии ничего не делает, а playWhenReady запускает прогретое видео.
                             session.player.apply {
                                 playWhenReady = true
                                 prepare()
@@ -431,8 +439,8 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     }
                     val player = playbackSession.player
                     // Дошёл ли этот плеер хоть раз до READY: до того буферизация — это старт источника,
-                    // а не обрыв посреди показа, и ждать её можно дольше.
-                    var reachedReady by remember(player) { mutableStateOf(false) }
+                    // а не обрыв посреди показа, и ждать её можно дольше. Прогретый плеер уже там.
+                    var reachedReady by remember(player) { mutableStateOf(player.playbackState == Player.STATE_READY) }
 
                     // Предпочтения, которые следуют за контентом: озвучка, язык звука и субтитры,
                     // выбранные раньше для этого тайтла (или, если нет, для его типа).
@@ -1036,7 +1044,8 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                         if (target == null && stored == null) return@LaunchedEffect
                         restoreAppliedTo = restoreKey
                         resumePosition = null
-                        if (target != null) player.seekTo(target)
+                        // Прогретый плеер уже стартовал с сохранённой позиции: перемотка на то же место сбросила бы буфер.
+                        if (target != null && kotlin.math.abs(player.currentPosition - target) > RESUME_SEEK_TOLERANCE_MS) player.seekTo(target)
                     }
 
                     // Прогресс — с того, что сейчас играет: телефона или телевизора.
@@ -1824,6 +1833,8 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
         /** Старт источника (до первого READY): первый кадр, HLS-манифест, перемотка — ждём дольше. */
         private const val WATCHDOG_STARTUP_MS = 20_000L
         private const val WATCHDOG_POLL_MS = 250L
+        /** Ближе к цели, чем на столько, плеер не перематывают: он и так на месте. */
+        private const val RESUME_SEEK_TOLERANCE_MS = 1_500L
         private const val REASON_WATCHDOG = "buffering_watchdog"
         /** Сколько висит плашка «Источник переключён». */
         private const val SOURCE_NOTICE_MS = 3_500L
@@ -1841,6 +1852,7 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
         private const val EXTRA_EPISODE = "episode"
         private const val EXTRA_SEASON_JSON = "season_json"
         private const val EXTRA_PLAYBACK_IDENTITY_JSON = "playback_identity_json"
+        private const val EXTRA_PREWARM_TOKEN = "prewarm_token"
         private val intentJson = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
         fun intent(
@@ -1857,7 +1869,10 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
             anilistId: Int? = null,
             seasonInfo: SeasonInfo? = null,
             playbackIdentity: PlaybackIdentity? = null,
+            /** Токен плеера, прогретого до открытия экрана ([PlaybackPrewarm]); null — экран соберёт плеер сам. */
+            prewarmToken: String? = null,
         ): Intent = Intent(context, StreamPlayerActivity::class.java).apply {
+            prewarmToken?.let { putExtra(EXTRA_PREWARM_TOKEN, it) }
             putExtra(
                 EXTRA_VIDEO_JSON,
                 intentJson.encodeToString(VetroVideo.serializer(), video),

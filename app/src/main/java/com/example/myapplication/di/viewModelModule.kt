@@ -150,6 +150,8 @@ val viewModelModule = module {
             playbackStore = get(),
             ratingStore = get(),
             seasonDiscovery = get(),
+            playbackPrefs = get(),
+            okHttpClient = get(),
         )
     }
     // Manga engine (isolated feature — remove to unwire it).

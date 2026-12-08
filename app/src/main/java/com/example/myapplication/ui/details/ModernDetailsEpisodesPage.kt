@@ -207,6 +207,7 @@ fun ModernDetailsEpisodesPage(
                             anilistId = event.anilistId,
                             seasonInfo = event.seasonInfo,
                             playbackIdentity = event.playbackIdentity,
+                            prewarmToken = event.prewarmToken,
                         )
                     )
                 }

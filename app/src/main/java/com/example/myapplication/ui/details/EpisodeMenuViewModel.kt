@@ -154,6 +154,8 @@ sealed interface EpisodeMenuEvent {
         val malId: Int?,
         val anilistId: Int?,
         val playbackIdentity: PlaybackIdentity,
+        /** Токен прогретого плеера ([com.example.myapplication.media.player.PlaybackPrewarm]); null — экран плеера соберёт свой. */
+        val prewarmToken: String? = null,
     ) : EpisodeMenuEvent
 
     data class PlayLocal(
@@ -175,6 +177,8 @@ class EpisodeMenuViewModel(
     private val playbackStore: EpisodePlaybackStore,
     private val ratingStore: EpisodeRatingStore,
     private val seasonDiscovery: com.example.myapplication.domain.seasons.StreamingSeasonDiscovery,
+    private val playbackPrefs: com.example.myapplication.media.prefs.ContentPlaybackPreferences,
+    private val okHttpClient: okhttp3.OkHttpClient,
 ) : AndroidViewModel(application) {
 
     private val _state = MutableStateFlow(EpisodeMenuUiState())
@@ -584,6 +588,27 @@ class EpisodeMenuViewModel(
         }
     }
 
+    private class WarmPlayback(val candidates: List<VetroVideo>, val token: String?)
+
+    /**
+     * Готовит плеер до открытия экрана: выбирает озвучку и позицию так же, как экран плеера делал бы после старта (иначе он сменил бы
+     * источник или перемотал уже играющий поток — это вторая загрузка), и греет первый источник. Любой сбой — просто без прогрева.
+     */
+    private suspend fun prewarmPlayback(season: SeasonInfo, episode: Int, ranked: List<VetroVideo>): WarmPlayback {
+        val choice = runSuspendCatching { playbackPrefs.choiceFor(anime.id, PlaybackIdentity.from(anime).mediaType.name) }.getOrNull()
+        val studioIndex = choice?.sourceName?.let { studio -> ranked.indexOfFirst { it.sourceName == studio } } ?: -1
+        val candidates = if (studioIndex > 0) listOf(ranked[studioIndex]) + ranked.filterIndexed { i, _ -> i != studioIndex } else ranked
+        val stored = runSuspendCatching { playbackStore.episodeFlow(anime.id, season.seasonNumber, episode).first() }.getOrNull()
+        val start = stored?.takeIf { !it.watched && it.positionMs > 0L }?.positionMs ?: 0L
+        val token = runSuspendCatching {
+            // ExoPlayer привязан к потоку, на котором создан; экран плеера заберёт его на главном.
+            withContext(Dispatchers.Main) {
+                com.example.myapplication.media.player.PlaybackPrewarm.warm(getApplication(), okHttpClient, candidates.first(), start, choice)
+            }
+        }.getOrNull()
+        return WarmPlayback(candidates, token)
+    }
+
     private suspend fun executeResolvedIntent(
         intent: EpisodeQualityIntent,
         resolvedVideos: List<VetroVideo>,
@@ -591,13 +616,17 @@ class EpisodeMenuViewModel(
     ) {
         when (intent) {
             is EpisodeQualityIntent.Watch -> {
-                val candidates = rankVideosForResolution(resolvedVideos, resolution)
-                val video = candidates.firstOrNull()
-                    ?: error("Selected quality is unavailable")
+                val ranked = rankVideosForResolution(resolvedVideos, resolution)
+                if (ranked.isEmpty()) error("Selected quality is unavailable")
+                // Пока остров показывает фразы поиска, плеер уже грузит поток: экран плеера открывается на готовом видео.
+                val warm = prewarmPlayback(intent.season, intent.episode, ranked)
+                val candidates = warm.candidates
+                val video = candidates.first()
                 _events.emit(
                     EpisodeMenuEvent.Play(
                         video = video,
                         candidates = candidates,
+                        prewarmToken = warm.token,
                         seasonNumber = intent.season.seasonNumber,
                         episodeNumber = intent.episode,
                         animeTitle = intent.season.title?.takeIf { it.isNotBlank() } ?: anime.title,
