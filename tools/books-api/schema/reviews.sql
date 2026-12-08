@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS review_translations (
 );
 
 -- Суточный потолок обращений к модели (проверка текста и перевод): нейроны Workers AI общие с субтитрами и агентом.
--- key = 'mod:YYYY-MM-DD' или 'tr:YYYY-MM-DD'.
+-- key = 'YYYY-MM-DD:mod' | 'YYYY-MM-DD:tr' (общие потолки) | 'YYYY-MM-DD:try-install:<id>' | 'YYYY-MM-DD:try-author:<хеш>' (попытки модерации,
+-- включая отклонённые). Строки прошлых дней удаляются при создании первой строки нового дня.
 CREATE TABLE IF NOT EXISTS reviews_budget (
   key TEXT PRIMARY KEY,
   n   INTEGER NOT NULL DEFAULT 0

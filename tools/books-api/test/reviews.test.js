@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { cleanText, handleReviews, moderate, MODERATION_SYSTEM } from "../src/reviews.js";
+import { cleanText, handleReviews, moderate, MODERATION_SYSTEM, translationIsSafe } from "../src/reviews.js";
 
 const principal = { kind: "app", id: "inst1", tier: "app" };
 const TITLE = "A00000001";
@@ -244,4 +244,36 @@ test("частота: больше 30 записей за сутки с одно
   for (let i = 0; i < 30; i += 1) assert.equal((await post(db, { text: `Отзыв ${i} достаточно длинный` }, { user: `user-${i}`, now: NOW + i })).res.status, 201);
   assert.equal((await post(db, { text: "Тридцать первый отзыв за сутки" }, { user: "user-x", now: NOW + 100 })).res.status, 429);
   assert.equal((await post(db, { text: "Тридцать первый, но на следующий день" }, { user: "user-x", now: NOW + 86_400_000 + 1000 })).res.status, 201);
+});
+
+test("перевод: слово, которого не было в отзыве (оскорбление, ссылка, почта), не публикуется и не кэшируется", async () => {
+  assert.equal(translationIsSafe("Отличная концовка", "Great ending"), true);
+  assert.equal(translationIsSafe("Отличная концовка", "Great ending, nigger"), false);
+  assert.equal(translationIsSafe("Отличная концовка", "Great ending, see https://spam.example"), false);
+  assert.equal(translationIsSafe("Отличная концовка", "Great ending, mail me bad@spam.com"), false);
+  assert.equal(translationIsSafe("Смотрите на spam.com", "Watch it on spam.com"), true, "ссылка была в оригинале");
+
+  const db = fakeD1();
+  await post(db, { text: "Отличная концовка" });
+  const bad = await call("GET", `/v1/reviews?id=${TITLE}&lang=en`, { db, ai: fakeAi({ translate: (items) => items.map((i) => ({ i: i.i, x: "Great ending, nigger" })) }) });
+  assert.equal(bad.body.items[0].translated, false);
+  assert.equal(bad.body.items[0].text, "Отличная концовка");
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM review_translations").first()).n, 0);
+});
+
+test("попытки модерации: отклонённые тексты тоже считаются на установку и на аккаунт (429), старые дни чистятся", async () => {
+  const db = fakeD1();
+  const rude = { verdict: "reject", reason: "insult", lang: "ru", spoiler: false };
+  for (let i = 0; i < 40; i += 1) assert.equal((await post(db, { text: `Оскорбление номер ${i} для проверки` }, { ai: fakeAi({ verdict: rude }), user: `u${i % 30}` })).res.status, 422, `попытка ${i}`);
+  const blocked = await post(db, { text: "Сорок первая попытка с этой установки" }, { ai: fakeAi({ verdict: rude }), user: "fresh" });
+  assert.equal(blocked.res.status, 429);
+  assert.equal(blocked.body.scope, "attempts");
+  // Один аккаунт с другой установки упирается в свой счётчик.
+  const other = { kind: "app", id: "inst2", tier: "app" };
+  for (let i = 0; i < 40; i += 1) assert.equal((await post(db, { text: `Попытка аккаунта ${i} с новой установки` }, { ai: fakeAi({ verdict: rude }), user: "same", who: other })).res.status, 422);
+  assert.equal((await post(db, { text: "Попытка аккаунта сверх лимита" }, { ai: fakeAi({ verdict: rude }), user: "same", who: { ...other, id: "inst3" } })).res.status, 429);
+  // Следующий день: счётчики прошлого дня удалены.
+  await post(db, { text: "Нормальный отзыв на следующий день" }, { user: "morning", now: NOW + 86_400_000 + 5000 });
+  const days = (await db.prepare("SELECT DISTINCT substr(key, 1, 10) AS d FROM reviews_budget").all()).results.map((r) => r.d);
+  assert.equal(days.length, 1);
 });

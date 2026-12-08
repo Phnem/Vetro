@@ -23,6 +23,7 @@ const TRANSLATE_PER_REQUEST = 10;
 const WRITES_PER_DAY = 30;
 const DEFAULT_MOD_DAILY = 4000;
 const DEFAULT_TR_DAILY = 6000;
+const DEFAULT_ATTEMPTS_DAILY = 40;
 const TITLE_ID = /^[AMS]\d{8}$/;
 const DAY_MS = 86_400_000;
 
@@ -117,8 +118,11 @@ function parseAi(out) {
 /** Берёт места из суточного потолка; false — потолок исчерпан (модель сегодня больше не зовём). */
 async function claimBudget(env, kind, now, count, cap) {
   if (!env.DB) return true;
-  const key = `${kind}:${new Date(now).toISOString().slice(0, 10)}`;
-  await env.DB.prepare("INSERT INTO reviews_budget (key, n) VALUES (?1, 0) ON CONFLICT(key) DO NOTHING").bind(key).run();
+  const day = new Date(now).toISOString().slice(0, 10);
+  const key = `${day}:${kind}`;
+  const fresh = await env.DB.prepare("INSERT INTO reviews_budget (key, n) VALUES (?1, 0) ON CONFLICT(key) DO NOTHING").bind(key).run();
+  // Ключи начинаются с даты: строки прошлых дней отсекаются одним сравнением, счётчики установок не копятся.
+  if ((fresh?.meta?.changes ?? 0) > 0) await env.DB.prepare("DELETE FROM reviews_budget WHERE key < ?1").bind(`${day}:`).run();
   const res = await env.DB.prepare("UPDATE reviews_budget SET n = n + ?2 WHERE key = ?1 AND n + ?2 <= ?3").bind(key, count, cap).run();
   return (res?.meta?.changes ?? 0) > 0;
 }
@@ -153,6 +157,17 @@ export async function moderate(env, text, deps, now) {
   return { unavailable: true };
 }
 
+const LINK_PATTERN = /https?:\/\/|www\.|\b[\w.+-]+@[\w-]+\.[\w.-]+|\b[\w-]+\.(?:com|net|org|ru|io|me|gg|tv|xyz)\b/iu;
+
+/**
+ * Перевод публикуется, только если модель не принесла того, чего не было в отзыве: ни явного оскорбления, ни ссылки, ни почты.
+ * Исходный текст уже прошёл модератора, поэтому всё новое в переводе пришло от самой модели (или от инъекции в тексте).
+ */
+export function translationIsSafe(source, translated) {
+  if (SLUR_PATTERNS.some((re) => re.test(translated)) && !SLUR_PATTERNS.some((re) => re.test(source))) return false;
+  return !LINK_PATTERN.test(translated) || LINK_PATTERN.test(source);
+}
+
 /** Перевод пачки отзывов: Map(id → текст). Не вернувшиеся или непрошедшие проверку id в карте не появляются (приложение покажет оригинал). */
 export async function translateReviews(env, items, target, deps, now) {
   const out = new Map();
@@ -174,7 +189,7 @@ export async function translateReviews(env, items, target, deps, now) {
       const src = byId.get(row?.i);
       const x = typeof row?.x === "string" ? cleanText(row.x) : "";
       // Разумные границы длины отсекают пустоту и разговорчивую модель, которая вместо перевода отвечает на отзыв.
-      if (!src || !x || out.has(src.id) || x.length > src.text.length * 4 + 40) continue;
+      if (!src || !x || out.has(src.id) || x.length > src.text.length * 4 + 40 || !translationIsSafe(src.text, x)) continue;
       out.set(src.id, x);
     }
   }
@@ -303,6 +318,11 @@ async function publish(request, env, principal, deps, now) {
   let spoiler;
   // Тот же текст уже проверен: правка оценки или галочки не должна снова тратить модель.
   if (!existing || existing.text_hash !== hash) {
+    // Отклонённые и неудавшиеся попытки тоже тратят модель, а в таблицу не попадают, поэтому считаются отдельно: на установку и на аккаунт.
+    const attempts = capOf(env, "REVIEWS_ATTEMPTS_DAILY", DEFAULT_ATTEMPTS_DAILY);
+    if (!(await claimBudget(env, `try-install:${principal.id}`, now, 1, attempts)) || !(await claimBudget(env, `try-author:${who.author}`, now, 1, attempts))) {
+      return json({ error: "rate_limited", scope: "attempts" }, 429, { "retry-after": "3600" });
+    }
     const verdict = await moderate(env, review, { ai: deps.ai ?? ((model, req) => env.AI.run(model, req)) }, now);
     if (verdict.unavailable) return json({ error: "moderation_unavailable" }, 503, { "retry-after": "60" });
     if (!verdict.ok) return json({ error: "rejected", reason: verdict.reason }, 422);
