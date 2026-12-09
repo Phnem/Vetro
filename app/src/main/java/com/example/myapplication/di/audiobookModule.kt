@@ -116,8 +116,13 @@ val audiobookModule = module {
         com.example.myapplication.mediacatalog.HttpVetroCatalog(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
     }
     // Облачный перевод субтитров ИИ (по подписке): исходный файл берётся тем же ExternalSubtitleService, перевод делает Worker api.vetrostudio.bid/v1/subs.
-    single<com.example.myapplication.media.subtitles.cloud.CloudSubtitleApi> {
+    single<com.example.myapplication.media.subtitles.cloud.CloudSubtitleApi>(named(SERVER_SUBTITLES)) {
         com.example.myapplication.media.subtitles.cloud.HttpCloudSubtitleApi(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
+    }
+    // BYOK: свой ключ пользователя заменяет подписку. Есть подключение, и переводит телефон; нет, и работает сервер по подписке.
+    single { com.example.myapplication.media.subtitles.cloud.ByokSubtitleTranslator(get(), get()) }
+    single<com.example.myapplication.media.subtitles.cloud.CloudSubtitleApi> {
+        com.example.myapplication.media.subtitles.cloud.ByokAwareCloudSubtitleApi(get(named(SERVER_SUBTITLES)), get())
     }
     // Распознавание речи для «Генерации субтитров»: Whisper на Workers AI, по подписке, звук идёт на тот же api.vetrostudio.bid/v1/subs/transcribe.
     single {
@@ -126,8 +131,20 @@ val audiobookModule = module {
     single<com.example.myapplication.agent.AdminAccessApi> {
         com.example.myapplication.agent.HttpAdminAccess(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
     }
-    single<com.example.myapplication.agent.AgentApi> {
+    single<com.example.myapplication.agent.AgentApi>(named(SERVER_AGENT)) {
         com.example.myapplication.agent.HttpAgentApi(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))
+    }
+    // Агент на своём ключе (BYOK) без квоты; без подключения работает серверный агент по подписке.
+    single {
+        val context = androidContext()
+        com.example.myapplication.agent.ByokAgentApi(
+            connector = get(),
+            endpoint = get(),
+            loadTools = { context.assets.open("byok/agent-tools.json").bufferedReader().use { it.readText() } },
+        )
+    }
+    single<com.example.myapplication.agent.AgentApi> {
+        com.example.myapplication.agent.RoutingAgentApi(get(named(SERVER_AGENT)), get())
     }
     // Публичные анонимные отзывы под тайтлами: читает и пишет Worker api.vetrostudio.bid/v1/reviews, пишет только вошедший в аккаунт.
     single<com.example.myapplication.reviews.ReviewsApi> {
@@ -340,6 +357,9 @@ private const val SOURCES = AUDIOBOOK_SOURCES
 /** Сеть сайта-источника: общий клиент и свой вежливый лимит — 2 запроса в секунду с запасом 3. */
 /** Имя клиента с перехватчиком токена установки (его берёт и загрузчик изображений: обложки каталога тоже требуют токен). */
 const val CATALOG_HTTP = "catalogHttp"
+/** Серверные (по подписке) реализации, под которые надстроен BYOK: см. [audiobookModule]. */
+const val SERVER_SUBTITLES = "serverSubtitles"
+const val SERVER_AGENT = "serverAgent"
 
 /**
  * Адрес API каталога. В debug-сборке его можно подменить файлом `files/audiobooks/api-base.txt` (например, `http://localhost:8787/v1` через

@@ -54,6 +54,13 @@ private val rateAnilistGraphql = named("anilist_graphql")
 /** Ktor-клиент для ИИ-запросов: ответы с большим промптом идут минутами. */
 val AI_HTTP_CLIENT = named("ai")
 
+/**
+ * Ktor-клиент для запросов с ключами пользователя (BYOK): тот же пул, что и у остальных, но без редиректов.
+ * OkHttp снимает `Authorization` при уходе на чужой хост, а `x-api-key` и `x-goog-api-key` оставил бы:
+ * ключ мог бы уйти на адрес, который провайдер или промежуточный сервер подсунул редиректом.
+ */
+val BYOK_HTTP_CLIENT = named("byok")
+
 val coreNetworkModule = module {
     /**
      * Корневой OkHttp — один пул соединений и один диспетчер на всё приложение.
@@ -126,6 +133,28 @@ val coreNetworkModule = module {
             }
             install(HttpTimeout) {
                 // Gemini с большим промптом (блэклист) + structured output — ответ часто >10s; иначе OkHttp: Socket timeout.
+                requestTimeoutMillis = 300_000
+                connectTimeoutMillis = 30_000
+                socketTimeoutMillis = 300_000
+            }
+        }
+    }
+    single(BYOK_HTTP_CLIENT) {
+        val noRedirects = get<OkHttpClient>().newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+        HttpClient(OkHttp) {
+            engine { preconfigured = noRedirects }
+            followRedirects = false
+            install(ContentNegotiation) {
+                json(Json { ignoreUnknownKeys = true })
+            }
+            install(UserAgent) {
+                agent = VETRO_USER_AGENT
+            }
+            install(HttpTimeout) {
+                // Те же пределы, что у AI_HTTP_CLIENT: большой промпт у медленной модели отвечает минутами.
                 requestTimeoutMillis = 300_000
                 connectTimeoutMillis = 30_000
                 socketTimeoutMillis = 300_000

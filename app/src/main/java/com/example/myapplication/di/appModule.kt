@@ -143,9 +143,19 @@ val appModule = module {
     // Одна область корутин уровня процесса (см. AppScope).
     single { com.example.myapplication.AppScope() }
     single { GeminiStructuredClient(get(com.example.myapplication.network.di.AI_HTTP_CLIENT)) }
-    single { AiLlmEndpoint(get(com.example.myapplication.network.di.AI_HTTP_CLIENT)) }
+    // Ключи пользователя идут только через клиент без редиректов (см. BYOK_HTTP_CLIENT).
+    single { AiLlmEndpoint(get(com.example.myapplication.network.di.BYOK_HTTP_CLIENT)) }
+    single {
+        com.example.myapplication.data.ai.byok.ProviderRegistryRepository(
+            loadBuiltIn = {
+                androidContext().assets.open("byok/providers.json").bufferedReader().use { it.readText() }
+            },
+        )
+    }
+    single { com.example.myapplication.data.ai.byok.ByokVault(androidContext(), get()) }
+    single { com.example.myapplication.data.ai.byok.ByokConnector(get(), get(), get(), get()) }
     single { AiProviderLatencyProber(get(), get()) }
-    single { AiLlmFallbackRouter(get(), get(), get()) }
+    single { AiLlmFallbackRouter(get(), get(), get(), get()) }
     single { InspectImageUseCase(get(), get(), get(), get()) }
     single { AddFromApiUseCase(get(), get(), get(), get(), get()) }
     // «Порог доступности»: придерживает пуш о серии, пока у неё мало озвучек и она вышла только что.

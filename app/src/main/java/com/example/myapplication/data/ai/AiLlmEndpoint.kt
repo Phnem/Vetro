@@ -1,15 +1,26 @@
 package com.example.myapplication.data.ai
 
+import com.example.myapplication.data.ai.byok.AgentWire
+import com.example.myapplication.data.ai.byok.ModelCatalogParser
+import com.example.myapplication.data.ai.byok.ModelInfo
+import com.example.myapplication.data.ai.byok.ProbeOutcome
+import com.example.myapplication.data.ai.byok.ToolTurn
+import com.example.myapplication.data.ai.byok.classifyFailure
 import com.example.myapplication.utils.runSuspendCatching
 import com.example.myapplication.network.AppJson
 import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -47,9 +58,68 @@ class AiLlmEndpoint(
     suspend fun validateApiKey(provider: AiProvider, apiKey: String): Result<Unit> = runSuspendCatching {
         val key = apiKey.trim()
         require(key.isNotEmpty()) { "Empty API key" }
-        val url = "${provider.baseUrl}${provider.modelsPath}"
-        val response = httpClient.get(url) { applyAuth(provider, key) }
+        val config = provider.endpointConfig
+        val response = httpClient.get(config.modelsUrl()) { applyAuth(config, key) }
         ensureSuccess(response)
+    }
+
+    /**
+     * Read-only проверка подключения с разбором статуса: 401 — ключ не принят, 403 и 429 — не доказывают
+     * недействительность, 5xx и сеть — временные ошибки. Редиректы не выполняются: ключ уходит только
+     * на проверенный адрес. Платных запросов не делает.
+     */
+    suspend fun probe(config: EndpointConfig, apiKey: String): ProbeOutcome {
+        val key = apiKey.trim()
+        if (key.isEmpty() && !config.keyOptional) return ProbeOutcome.Rejected
+        return try {
+            val response = httpClient.get(config.modelsUrl()) { applyAuth(config, key) }
+            classifyStatus(response)
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            classifyFailure(e)
+        }
+    }
+
+    /**
+     * Полный список моделей, доступных этому подключению, с пагинацией (не больше [MAX_MODEL_PAGES] страниц).
+     * Список публичного каталога сюда не подмешивается: он не доказывает доступ.
+     */
+    suspend fun listModels(config: EndpointConfig, apiKey: String): Result<List<ModelInfo>> = runSuspendCatching {
+        val key = apiKey.trim()
+        require(key.isNotEmpty() || config.keyOptional) { "Empty API key" }
+        val all = LinkedHashMap<String, ModelInfo>()
+        var token: String? = null
+        for (page in 0 until MAX_MODEL_PAGES) {
+            val response = httpClient.get(config.modelsUrl()) {
+                applyAuth(config, key)
+                pageParameters(config.apiStyle, token)
+            }
+            val text = response.bodyAsText()
+            ensureSuccess(response, text)
+            val parsed = ModelCatalogParser.parsePage(config.apiStyle, text)
+            parsed.models.forEach { all.putIfAbsent(it.id, it) }
+            token = parsed.nextToken ?: break
+        }
+        all.values.toList()
+    }
+
+    private fun io.ktor.client.request.HttpRequestBuilder.pageParameters(style: AiApiStyle, token: String?) {
+        when (style) {
+            AiApiStyle.OPENAI -> Unit
+            AiApiStyle.ANTHROPIC -> {
+                parameter("limit", PAGE_SIZE)
+                token?.let { parameter("after_id", it) }
+            }
+            AiApiStyle.GEMINI -> {
+                parameter("pageSize", PAGE_SIZE)
+                token?.let { parameter("pageToken", it) }
+            }
+            AiApiStyle.COHERE -> {
+                parameter("page_size", PAGE_SIZE)
+                token?.let { parameter("page_token", it) }
+            }
+        }
     }
 
     /** Текстовый запрос. Возвращает сырой текст ответа модели. */
@@ -61,11 +131,24 @@ class AiLlmEndpoint(
         jsonMode: Boolean = false,
         maxTokens: Int = DEFAULT_MAX_TOKENS,
         model: String = provider.defaultModel,
+    ): Result<String> =
+        completeText(provider.endpointConfig, apiKey, userPrompt, systemPrompt, jsonMode, maxTokens, model)
+
+    /** То же для произвольного подключения; [model] обязателен, если у конфигурации нет модели по умолчанию. */
+    suspend fun completeText(
+        config: EndpointConfig,
+        apiKey: String,
+        userPrompt: String,
+        systemPrompt: String? = null,
+        jsonMode: Boolean = false,
+        maxTokens: Int = DEFAULT_MAX_TOKENS,
+        model: String? = config.defaultModel,
     ): Result<String> = runSuspendCatching {
         val key = apiKey.trim()
-        require(key.isNotEmpty()) { "Empty API key" }
-        val body = buildChatBody(provider, model, systemPrompt, userPrompt, null, null, jsonMode, maxTokens)
-        postChat(provider, key, model, body)
+        require(key.isNotEmpty() || config.keyOptional) { "Empty API key" }
+        val useModel = requireNotNull(model?.takeIf { it.isNotBlank() }) { "${config.label}: no model selected" }
+        val body = buildChatBody(config.apiStyle, useModel, systemPrompt, userPrompt, null, null, jsonMode, maxTokens)
+        postChat(config, key, useModel, body)
     }
 
     /**
@@ -81,40 +164,142 @@ class AiLlmEndpoint(
         systemPrompt: String? = null,
         jsonMode: Boolean = false,
         maxTokens: Int = DEFAULT_MAX_TOKENS,
+    ): Result<String> = completeWithImage(
+        provider.endpointConfig, apiKey, provider.effectiveVisionModel,
+        userPrompt, imageBase64, mimeType, systemPrompt, jsonMode, maxTokens,
+    )
+
+    /** То же для произвольного подключения: [model] должна принимать изображения (решает вызывающий). */
+    suspend fun completeWithImage(
+        config: EndpointConfig,
+        apiKey: String,
+        model: String?,
+        userPrompt: String,
+        imageBase64: String,
+        mimeType: String,
+        systemPrompt: String? = null,
+        jsonMode: Boolean = false,
+        maxTokens: Int = DEFAULT_MAX_TOKENS,
     ): Result<String> = runSuspendCatching {
-        require(provider.supportsVision) { "${provider.displayName} does not support image input" }
+        require(config.supportsVision) { "${config.label} does not support image input" }
         val key = apiKey.trim()
-        require(key.isNotEmpty()) { "Empty API key" }
-        val model = provider.effectiveVisionModel
-        val body = buildChatBody(provider, model, systemPrompt, userPrompt, imageBase64, mimeType, jsonMode, maxTokens)
-        postChat(provider, key, model, body)
+        require(key.isNotEmpty() || config.keyOptional) { "Empty API key" }
+        val useModel = requireNotNull(model?.takeIf { it.isNotBlank() }) { "${config.label}: no model selected" }
+        val body = buildChatBody(config.apiStyle, useModel, systemPrompt, userPrompt, imageBase64, mimeType, jsonMode, maxTokens)
+        postChat(config, key, useModel, body)
+    }
+
+    /**
+     * Ход разговора с инструментами. Поддержаны OpenAI-совместимые API и Anthropic Messages; у остальных
+     * семейств (Gemini, Cohere) вызов инструментов другой, для них — ошибка с понятным текстом.
+     * [messages] — разговор в формате OpenAI, [tools] — `{name, description, parameters}`.
+     */
+    suspend fun chatTurn(
+        config: EndpointConfig,
+        apiKey: String,
+        model: String?,
+        system: String,
+        messages: List<JsonObject>,
+        tools: List<JsonObject>,
+        maxTokens: Int = DEFAULT_MAX_TOKENS,
+    ): Result<ToolTurn> = runSuspendCatching {
+        val key = apiKey.trim()
+        require(key.isNotEmpty() || config.keyOptional) { "Empty API key" }
+        val useModel = requireNotNull(model?.takeIf { it.isNotBlank() }) { "${config.label}: no model selected" }
+        val body = when (config.apiStyle) {
+            AiApiStyle.OPENAI -> buildJsonObject {
+                put("model", useModel)
+                put("messages", AgentWire.openAiMessages(system, messages))
+                if (tools.isNotEmpty()) {
+                    put("tools", AgentWire.openAiTools(tools))
+                    put("tool_choice", "auto")
+                }
+            }
+            AiApiStyle.ANTHROPIC -> buildJsonObject {
+                put("model", useModel)
+                put("max_tokens", maxTokens)
+                put("system", system)
+                put("messages", AgentWire.anthropicMessages(messages))
+                if (tools.isNotEmpty()) put("tools", AgentWire.anthropicTools(tools))
+            }
+            AiApiStyle.GEMINI, AiApiStyle.COHERE -> error("${config.label}: tool calling is not supported for this API family yet")
+        }
+        val text = postRaw(config, key, useModel, body)
+        if (config.apiStyle == AiApiStyle.ANTHROPIC) AgentWire.parseAnthropicTurn(text) else AgentWire.parseOpenAiTurn(text)
+    }
+
+    /**
+     * Распознавание речи через OpenAI-совместимый `/audio/transcriptions` (OpenAI, Groq): multipart, WAV.
+     * Возвращает сырое тело `verbose_json`; разбирает его вызывающий.
+     */
+    suspend fun transcribeAudio(
+        config: EndpointConfig,
+        apiKey: String,
+        model: String,
+        wav: ByteArray,
+        language: String?,
+        words: Boolean,
+    ): Result<String> = runSuspendCatching {
+        val key = apiKey.trim()
+        require(key.isNotEmpty() || config.keyOptional) { "Empty API key" }
+        val response = httpClient.submitFormWithBinaryData(
+            url = "${config.baseUrl}/audio/transcriptions",
+            formData = formData {
+                append("model", model)
+                append("response_format", "verbose_json")
+                append("timestamp_granularities[]", if (words) "word" else "segment")
+                language?.let { append("language", it) }
+                append(
+                    "file", wav,
+                    Headers.build {
+                        append(HttpHeaders.ContentType, "audio/wav")
+                        append(HttpHeaders.ContentDisposition, "filename=\"audio.wav\"")
+                    },
+                )
+            },
+        ) { applyAuth(config, key) }
+        val text = response.bodyAsText()
+        ensureSuccess(response, text)
+        text
     }
 
     // region HTTP
 
     private suspend fun postChat(
-        provider: AiProvider,
+        config: EndpointConfig,
+        apiKey: String,
+        model: String,
+        body: JsonObject,
+    ): String = parseChatText(config, postRaw(config, apiKey, model, body))
+
+    private suspend fun postRaw(
+        config: EndpointConfig,
         apiKey: String,
         model: String,
         body: JsonObject,
     ): String {
-        val url = when (provider.apiStyle) {
+        val url = when (config.apiStyle) {
             AiApiStyle.GEMINI ->
-                "${provider.baseUrl}/models/$model:generateContent"
-            else -> "${provider.baseUrl}${provider.chatPath}"
+                "${config.baseUrl}/models/$model:generateContent"
+            else -> "${config.baseUrl}${config.chatPath}"
         }
         val response = httpClient.post(url) {
-            applyAuth(provider, apiKey)
+            applyAuth(config, apiKey)
             contentType(ContentType.Application.Json)
             setBody(json.encodeToString(JsonElement.serializer(), body))
         }
         val text = response.bodyAsText()
         ensureSuccess(response, text)
-        return parseChatText(provider, text)
+        return text
     }
 
-    private fun io.ktor.client.request.HttpRequestBuilder.applyAuth(provider: AiProvider, apiKey: String) {
-        when (provider.authScheme) {
+    /** Ключ идёт только заголовком и только на адрес из [config]. Пустой необязательный ключ не шлётся. */
+    private fun io.ktor.client.request.HttpRequestBuilder.applyAuth(config: EndpointConfig, apiKey: String) {
+        if (apiKey.isEmpty()) {
+            if (config.authScheme == AiAuthScheme.X_API_KEY) header("anthropic-version", ANTHROPIC_VERSION)
+            return
+        }
+        when (config.authScheme) {
             AiAuthScheme.BEARER -> header("Authorization", "Bearer $apiKey")
             AiAuthScheme.X_API_KEY -> {
                 header("x-api-key", apiKey)
@@ -130,7 +315,21 @@ class AiLlmEndpoint(
         val message = bodyText?.let { extractError(it) }
         val full = "HTTP $code${message?.let { ": $it" }.orEmpty()}"
         if (code == 429) throw AiRateLimitException(parseRetryAfterMs(response, bodyText), full)
-        error(full)
+        throw AiHttpException(code, full)
+    }
+
+    private fun classifyStatus(response: HttpResponse): ProbeOutcome {
+        val code = response.status.value
+        return when {
+            code in 200..299 -> ProbeOutcome.Valid
+            code in 300..399 -> ProbeOutcome.Redirected
+            code == 401 -> ProbeOutcome.Rejected
+            code == 403 -> ProbeOutcome.Restricted
+            code == 404 -> ProbeOutcome.NotFound
+            code == 429 -> ProbeOutcome.RateLimited(parseRetryAfterMs(response, null))
+            code >= 500 -> ProbeOutcome.ServerError(code)
+            else -> ProbeOutcome.Other(code)
+        }
     }
 
     /** Задержка до повтора из 429: заголовок `Retry-After` (секунды) или Gemini `RetryInfo.retryDelay`. */
@@ -176,7 +375,7 @@ class AiLlmEndpoint(
     // region Request body builders
 
     private fun buildChatBody(
-        provider: AiProvider,
+        style: AiApiStyle,
         model: String,
         systemPrompt: String?,
         userPrompt: String,
@@ -184,7 +383,7 @@ class AiLlmEndpoint(
         mimeType: String?,
         jsonMode: Boolean,
         maxTokens: Int,
-    ): JsonObject = when (provider.apiStyle) {
+    ): JsonObject = when (style) {
         AiApiStyle.OPENAI -> buildOpenAiBody(model, systemPrompt, userPrompt, imageBase64, mimeType, jsonMode)
         AiApiStyle.ANTHROPIC -> buildAnthropicBody(model, systemPrompt, userPrompt, imageBase64, mimeType, maxTokens)
         AiApiStyle.GEMINI -> buildGeminiBody(model, systemPrompt, userPrompt, imageBase64, mimeType, jsonMode, maxTokens)
@@ -335,9 +534,9 @@ class AiLlmEndpoint(
 
     // region Response parsing
 
-    private fun parseChatText(provider: AiProvider, bodyText: String): String {
+    private fun parseChatText(config: EndpointConfig, bodyText: String): String {
         val root = json.parseToJsonElement(bodyText).jsonObject
-        val text = when (provider.apiStyle) {
+        val text = when (config.apiStyle) {
             AiApiStyle.OPENAI -> root["choices"]?.jsonArray
                 ?.firstOrNull()?.jsonObject
                 ?.get("message")?.jsonObject
@@ -357,7 +556,7 @@ class AiLlmEndpoint(
                 ?.firstNonEmptyText()
         }
         return text?.trim()?.takeIf { it.isNotEmpty() }
-            ?: error("${provider.displayName}: empty response")
+            ?: error("${config.label}: empty response")
     }
 
     /** Первый непустой `text` в массиве content-частей (Anthropic/Gemini/Cohere). */
@@ -382,8 +581,13 @@ class AiLlmEndpoint(
         const val ANTHROPIC_VERSION = "2023-06-01"
         const val GOOG_API_KEY_HEADER = "x-goog-api-key"
         const val DEFAULT_RATE_LIMIT_BACKOFF_MS = 30_000L
+        const val MAX_MODEL_PAGES = 10
+        const val PAGE_SIZE = 1000
     }
 }
+
+/** Провайдер вернул не-2xx (кроме 429, для него [AiRateLimitException]). Текст как раньше: `HTTP <код>: <сообщение>`. */
+class AiHttpException(val code: Int, message: String) : Exception(message)
 
 /** Провайдер вернул HTTP 429 (rate limit / quota). [retryAfterMs] — рекомендованная пауза до повтора. */
 class AiRateLimitException(val retryAfterMs: Long, message: String) : Exception(message)

@@ -1,0 +1,233 @@
+{
+  "id": "agent",
+  "version": 5,
+  "model": "@cf/google/gemma-4-26b-a4b-it",
+  "fallback": "@cf/zai-org/glm-4.7-flash",
+  "params": {
+    "temperature": 0.2,
+    "top_p": 0.9,
+    "maxCompletion": 2000,
+    "quickMaxCompletion": 700,
+    "thinkingMaxCompletion": 4000,
+    "chat_template_kwargs": { "enable_thinking": false }
+  },
+  "modes": {
+    "quick": { "userChars": 600 },
+    "full": { "userChars": 50000, "thinkingWeight": 3 }
+  },
+  "attachments": {
+    "max": 4,
+    "images": 2,
+    "imageBase64Chars": 600000,
+    "imageMime": ["image/jpeg", "image/png", "image/webp"],
+    "fileChars": 20000,
+    "titleChars": 200,
+    "surfaceItems": 5
+  },
+  "limits": {
+    "steps": 6,
+    "questionSeconds": 900,
+    "inputTokens": 100000,
+    "historyMessages": 10,
+    "historyChars": 48000,
+    "userChars": 4000,
+    "resultChars": 16000,
+    "writePerQuestion": 3,
+    "questionsPerWindow": 10,
+    "windowSeconds": 600,
+    "lockSeconds": 90
+  },
+  "quotas": {
+    "pro": { "question": 150 },
+    "ultra": { "question": 500 },
+    "admin": { "question": 1000000 }
+  },
+  "tools": [
+    {
+      "name": "search_catalog",
+      "where": "server",
+      "write": false,
+      "description": "Search the Vetro catalogue of anime, films, series and books by title (any language, romaji or original). Returns up to 10 candidates with a Vetro id, kind, titles, authors, year and external ids, in text-match order, NOT by fame: judge them yourself. Titles equal to the query come first. Add the author or the original title to the query to pin down a known work; set kind when the request says what it is.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "description": "Title or part of a title." },
+          "kind": { "type": "string", "enum": ["all", "anime", "movie", "tv", "book"], "description": "Restrict the search; default all." },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 10 }
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "get_catalog_item",
+      "where": "server",
+      "write": false,
+      "description": "Full catalogue card of one title by Vetro id (letter plus 8 digits for anime/film/series, 9 digits for a book): synopsis, genres, episodes, ids in other databases.",
+      "parameters": {
+        "type": "object",
+        "properties": { "vetro_id": { "type": "string", "description": "For example A00000050 or 000123456." } },
+        "required": ["vetro_id"]
+      }
+    },
+    {
+      "name": "show_titles",
+      "where": "server",
+      "write": false,
+      "description": "Choose which catalogue titles the user sees as cards under your reply, best match first. Call it once after you have studied the search results: one id for a clear request, up to 5 when it is ambiguous. Only Vetro ids returned by search_catalog or get_catalog_item in this question are accepted. Without this call the cards are the raw search results in catalogue order.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 5, "description": "Vetro ids in the order to show them." }
+        },
+        "required": ["ids"]
+      }
+    },
+    {
+      "name": "show_collection",
+      "where": "server",
+      "write": false,
+      "description": "Choose which entries of the user's own collection they see as cards under your reply, in the order to show. Call it after search_collection, get_collection_item or find_duplicates and write only one short sentence: never list titles as text. For duplicates pass every entry of each group, group after group (at most 12 ids). Only local ids returned by the collection tools in this question are accepted. The cards open the entry, so the user can check it themselves.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 12, "description": "Local collection ids in the order to show them." }
+        },
+        "required": ["ids"]
+      }
+    },
+    {
+      "name": "search_collection",
+      "where": "phone",
+      "write": false,
+      "description": "Search the user's own collection on the phone. Returns up to 20 entries with local id, title, type, status, rating (0-10) and progress.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "description": "Part of a title; empty lists the most recent entries." },
+          "type": { "type": "string", "enum": ["anime", "movie", "tv", "book", "manga"] },
+          "status": { "type": "string", "enum": ["planned", "watching", "completed", "dropped", "on_hold"] }
+        }
+      }
+    },
+    {
+      "name": "get_collection_item",
+      "where": "phone",
+      "write": false,
+      "description": "One entry of the user's collection by local id, with title, type, status, rating and progress.",
+      "parameters": {
+        "type": "object",
+        "properties": { "id": { "type": "string" } },
+        "required": ["id"]
+      }
+    },
+    {
+      "name": "collection_stats",
+      "where": "phone",
+      "write": false,
+      "description": "Counts of the user's collection by type and status, average rating, total episodes watched.",
+      "parameters": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "find_duplicates",
+      "where": "phone",
+      "write": false,
+      "description": "Groups of entries in the user's collection that look like the same title (same franchise entry saved twice). Does not change anything.",
+      "parameters": {
+        "type": "object",
+        "properties": { "scope": { "type": "string", "enum": ["all", "anime", "movie", "tv", "book", "manga"] } }
+      }
+    },
+    {
+      "name": "where_to_watch",
+      "where": "phone",
+      "write": false,
+      "description": "Legal places to watch or read an entry of the user's collection (links the app already resolved).",
+      "parameters": {
+        "type": "object",
+        "properties": { "id": { "type": "string" } },
+        "required": ["id"]
+      }
+    },
+    {
+      "name": "check_subtitle_sync",
+      "where": "phone",
+      "write": false,
+      "description": "Check whether the subtitles of the video the user is playing right now are shifted in time. Works only while the player is open.",
+      "parameters": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "add_to_collection",
+      "where": "phone",
+      "write": true,
+      "description": "Propose adding a catalogue title to the user's collection. The user sees a confirmation card; nothing is added until they press it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action_id": { "type": "string", "description": "Unique id of this proposal." },
+          "vetro_id": { "type": "string" },
+          "status": { "type": "string", "enum": ["planned", "watching", "completed", "dropped", "on_hold"] }
+        },
+        "required": ["action_id", "vetro_id"]
+      }
+    },
+    {
+      "name": "set_status",
+      "where": "phone",
+      "write": true,
+      "description": "Propose a new watch status for an entry. Needs the user's confirmation.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action_id": { "type": "string" },
+          "id": { "type": "string" },
+          "status": { "type": "string", "enum": ["planned", "watching", "completed", "dropped", "on_hold"] }
+        },
+        "required": ["action_id", "id", "status"]
+      }
+    },
+    {
+      "name": "set_rating",
+      "where": "phone",
+      "write": true,
+      "description": "Propose a rating for an entry on the 0-10 scale (one decimal allowed). Needs the user's confirmation.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action_id": { "type": "string" },
+          "id": { "type": "string" },
+          "rating": { "type": "number", "minimum": 0, "maximum": 10 }
+        },
+        "required": ["action_id", "id", "rating"]
+      }
+    },
+    {
+      "name": "merge_duplicates",
+      "where": "phone",
+      "write": true,
+      "description": "Propose merging duplicate entries into one: keep one id, the others are folded into it. Needs the user's confirmation. Use after find_duplicates.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action_id": { "type": "string" },
+          "keep_id": { "type": "string" },
+          "drop_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 10 }
+        },
+        "required": ["action_id", "keep_id", "drop_ids"]
+      }
+    },
+    {
+      "name": "delete_from_collection",
+      "where": "phone",
+      "write": true,
+      "description": "Propose removing entries from the user's collection (not a merge: nothing is transferred). Only after the user clearly asked to delete or remove them. The user sees a confirmation card listing the titles; nothing is deleted until they press it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action_id": { "type": "string" },
+          "ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 5, "description": "Local collection ids to remove." }
+        },
+        "required": ["action_id", "ids"]
+      }
+    }
+  ]
+}

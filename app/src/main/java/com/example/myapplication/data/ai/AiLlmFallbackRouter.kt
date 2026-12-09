@@ -1,9 +1,16 @@
 package com.example.myapplication.data.ai
 
-/** Успешный ответ + провайдер, который его вернул. */
+import com.example.myapplication.data.ai.byok.ByokConnector
+import com.example.myapplication.data.ai.byok.ByokRoute
+
+/**
+ * Успешный ответ + кто его вернул. [provider] — встроенный провайдер или null, если ответило
+ * подключение из Universal BYOK (новый провайдер, свой адрес); для журналов есть [providerName].
+ */
 data class AiRoutedResult(
-    val provider: AiProvider,
+    val providerName: String,
     val text: String,
+    val provider: AiProvider? = null,
 )
 
 /**
@@ -19,14 +26,20 @@ class AiLlmFallbackRouter(
     private val credentialsStore: AiCredentialsStore,
     private val endpoint: AiLlmEndpoint,
     private val prober: AiProviderLatencyProber,
+    /** Подключения Universal BYOK, которых нет в старом хранилище. Пробуются после встроенных. */
+    private val byok: ByokConnector,
 ) {
     suspend fun completeText(
         userPrompt: String,
         systemPrompt: String? = null,
         jsonMode: Boolean = false,
-    ): Result<AiRoutedResult> = route(visionOnly = false) { provider, key ->
-        endpoint.completeText(provider, key, userPrompt, systemPrompt, jsonMode)
-    }
+    ): Result<AiRoutedResult> = route(
+        visionOnly = false,
+        call = { provider, key -> endpoint.completeText(provider, key, userPrompt, systemPrompt, jsonMode) },
+        extraCall = { r ->
+            endpoint.completeText(r.config, r.apiKey, userPrompt, systemPrompt, jsonMode, model = r.model)
+        },
+    )
 
     suspend fun completeWithImage(
         userPrompt: String,
@@ -34,31 +47,47 @@ class AiLlmFallbackRouter(
         mimeType: String,
         systemPrompt: String? = null,
         jsonMode: Boolean = false,
-    ): Result<AiRoutedResult> = route(visionOnly = true) { provider, key ->
-        endpoint.completeWithImage(provider, key, userPrompt, imageBase64, mimeType, systemPrompt, jsonMode)
-    }
+    ): Result<AiRoutedResult> = route(
+        visionOnly = true,
+        call = { provider, key ->
+            endpoint.completeWithImage(provider, key, userPrompt, imageBase64, mimeType, systemPrompt, jsonMode)
+        },
+        extraCall = { r ->
+            endpoint.completeWithImage(r.config, r.apiKey, r.model, userPrompt, imageBase64, mimeType, systemPrompt, jsonMode)
+        },
+    )
 
     private suspend fun route(
         visionOnly: Boolean,
         call: suspend (AiProvider, String) -> Result<String>,
+        extraCall: suspend (ByokRoute) -> Result<String>,
     ): Result<AiRoutedResult> {
         val ordered = prober.orderedByLatency(visionOnly = visionOnly)
-        if (ordered.isEmpty()) {
+        val extras = byok.extraRoutes(visionOnly)
+        if (ordered.isEmpty() && extras.isEmpty()) {
             return Result.failure(NoAiProviderException(visionOnly))
         }
         val errors = mutableListOf<String>()
         var rateLimit: AiRateLimitException? = null
+        fun noteFailure(name: String, e: Throwable) {
+            errors += "$name: ${e.message ?: e::class.simpleName}"
+            // Держим ближайший retry-after — воркер по нему решит, сколько ждать.
+            if (e is AiRateLimitException && (rateLimit == null || e.retryAfterMs < rateLimit!!.retryAfterMs)) {
+                rateLimit = e
+            }
+        }
         for (provider in ordered) {
             val key = credentialsStore.getApiKey(provider) ?: continue
             call(provider, key).fold(
-                onSuccess = { return Result.success(AiRoutedResult(provider, it)) },
-                onFailure = { e ->
-                    errors += "${provider.displayName}: ${e.message ?: e::class.simpleName}"
-                    // Держим ближайший retry-after — воркер по нему решит, сколько ждать.
-                    if (e is AiRateLimitException && (rateLimit == null || e.retryAfterMs < rateLimit!!.retryAfterMs)) {
-                        rateLimit = e
-                    }
-                },
+                onSuccess = { return Result.success(AiRoutedResult(provider.displayName, it, provider)) },
+                onFailure = { noteFailure(provider.displayName, it) },
+            )
+        }
+        // Ключи не передаются между подключениями: каждое подключение говорит только со своим адресом.
+        for (route in extras) {
+            extraCall(route).fold(
+                onSuccess = { return Result.success(AiRoutedResult(route.label, it)) },
+                onFailure = { noteFailure(route.label, it) },
             )
         }
         // Все провайдеры упали, и хотя бы один — по rate limit: отдаём именно его, чтобы вызывающий

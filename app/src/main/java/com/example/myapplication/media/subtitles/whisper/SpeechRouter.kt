@@ -1,7 +1,10 @@
 package com.example.myapplication.media.subtitles.whisper
 
 import com.example.myapplication.data.ai.AiCredentialsStore
+import com.example.myapplication.data.ai.AiLlmEndpoint
 import com.example.myapplication.data.ai.AiProvider
+import com.example.myapplication.data.ai.AiRateLimitException
+import com.example.myapplication.data.ai.endpointConfig
 import com.example.myapplication.network.AppJson
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
@@ -114,12 +117,18 @@ class SpeechRouter(
 class OpenRouterWhisper(
     private val http: HttpClient,
     private val credentials: AiCredentialsStore,
+    private val endpoint: AiLlmEndpoint? = null,
 ) {
-    val isAvailable: Boolean get() = credentials.isConnected(AiProvider.OPENROUTER)
-    val availability: Flow<Boolean> = credentials.connectedProviders.map { AiProvider.OPENROUTER in it }
+    /** Ключ, на котором можно распознавать: OpenRouter, затем Groq и OpenAI (свой ключ пользователя, подписка не нужна). */
+    private fun usable(connected: Collection<AiProvider>): AiProvider? =
+        PROVIDERS.firstOrNull { it in connected && (it == AiProvider.OPENROUTER || endpoint != null) }
+
+    val isAvailable: Boolean get() = usable(credentials.connectedProviders.value) != null
+    val availability: Flow<Boolean> = credentials.connectedProviders.map { usable(it) != null }
 
     suspend fun transcribe(pcm: FloatArray, language: String?, words: Boolean, onProgress: (Int) -> Unit): Transcription {
-        val key = credentials.getApiKey(AiProvider.OPENROUTER) ?: error("OpenRouter key is not connected")
+        val provider = usable(credentials.connectedProviders.value) ?: error("No speech-to-text key is connected")
+        val key = credentials.getApiKey(provider) ?: error("${provider.displayName} key is not connected")
         val piece = PIECE_SECONDS * WHISPER_SAMPLE_RATE
         val ranges = (0 until pcm.size step piece).map { it until minOf(pcm.size, it + piece) }
         var detected: String? = null
@@ -129,12 +138,41 @@ class OpenRouterWhisper(
             val lengthMs = (range.last + 1 - range.first) * 1000L / WHISPER_SAMPLE_RATE
             // Обрезок в доли секунды провайдеры отвергают как «слишком короткий звук», а речи в нём нет.
             if (lengthMs < MIN_PIECE_MS) return@forEachIndexed
-            val result = request(key, wav(pcm, range), language ?: detected, words, lengthMs)
+            val audio = wav(pcm, range)
+            val result = if (provider == AiProvider.OPENROUTER) {
+                request(key, audio, language ?: detected, words, lengthMs)
+            } else {
+                requestMultipart(provider, key, audio, language ?: detected, words, lengthMs)
+            }
             detected = detected ?: result.language
             result.cues.mapTo(cues) { it.copy(startMs = it.startMs + offsetMs, endMs = it.endMs + offsetMs) }
             onProgress((i + 1) * 100 / ranges.size)
         }
         return Transcription(detected, cues)
+    }
+
+    /** Groq и OpenAI: тот же `verbose_json`, но звук файлом в multipart. Лимиты и перегрузка: пауза и ещё раз. */
+    private suspend fun requestMultipart(
+        provider: AiProvider,
+        key: String,
+        wav: ByteArray,
+        language: String?,
+        words: Boolean,
+        lengthMs: Long,
+    ): Transcription {
+        val model = if (provider == AiProvider.GROQ) GROQ_MODEL else OPENAI_MODEL
+        var attempt = 0
+        while (true) {
+            val result = endpoint!!.transcribeAudio(provider.endpointConfig, key, model, wav, language, words)
+            result.getOrNull()?.let { return parse(it, words, lengthMs) }
+            val error = result.exceptionOrNull()
+            if (error is AiRateLimitException && attempt < RETRIES) {
+                attempt++
+                delay(error.retryAfterMs.coerceIn(1_000L, 15_000L))
+                continue
+            }
+            throw error ?: IllegalStateException("${provider.displayName} transcription failed")
+        }
     }
 
     private suspend fun request(key: String, wav: ByteArray, language: String?, words: Boolean, lengthMs: Long): Transcription {
@@ -172,6 +210,9 @@ class OpenRouterWhisper(
     companion object {
         const val MODEL = "openai/whisper-large-v3-turbo"
         const val CACHE_ID = "CLOUD_LARGE_V3_TURBO"
+        private const val GROQ_MODEL = "whisper-large-v3-turbo"
+        private const val OPENAI_MODEL = "whisper-1"
+        private val PROVIDERS = listOf(AiProvider.OPENROUTER, AiProvider.GROQ, AiProvider.OPENAI)
         private const val URL = "https://openrouter.ai/api/v1/audio/transcriptions"
         private const val PIECE_SECONDS = 60
         private const val RETRIES = 2

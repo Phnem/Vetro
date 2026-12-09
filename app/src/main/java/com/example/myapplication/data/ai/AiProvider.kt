@@ -39,6 +39,41 @@ enum class AiApiStyle {
 }
 
 /**
+ * Всё, что нужно клиенту, чтобы говорить с провайдером: адрес, пути, схема авторизации и формат API.
+ * Один и тот же код обслуживает встроенные [AiProvider] и записи динамического реестра
+ * (`byok/providers.json`), включая адреса, введённые пользователем.
+ *
+ * @property keyOptional локальные серверы без ключа: заголовок авторизации тогда не шлётся.
+ */
+data class EndpointConfig(
+    val baseUrl: String,
+    val chatPath: String,
+    val modelsPath: String,
+    val authScheme: AiAuthScheme,
+    val apiStyle: AiApiStyle,
+    val defaultModel: String?,
+    val supportsVision: Boolean,
+    val keyOptional: Boolean = false,
+    /** Имя для сообщений об ошибках. */
+    val label: String = "AI",
+) {
+    fun modelsUrl(): String = baseUrl + modelsPath
+}
+
+/** Конфигурация встроенного провайдера. */
+val AiProvider.endpointConfig: EndpointConfig
+    get() = EndpointConfig(
+        baseUrl = baseUrl,
+        chatPath = chatPath,
+        modelsPath = modelsPath,
+        authScheme = authScheme,
+        apiStyle = apiStyle,
+        defaultModel = defaultModel,
+        supportsVision = supportsVision,
+        label = displayName,
+    )
+
+/**
  * Единый реестр AI-провайдеров для BYOK ("AI Connect").
  *
  * Метаданные централизованы здесь: детекция по префиксу ключа ([AiKeyDetector]),

@@ -28,6 +28,8 @@
     <application
         android:name="com.example.myapplication.VetroApplication"
         android:networkSecurityConfig="@xml/network_security_config"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Vetro"
         android:theme="@style/Theme.MyApplication"
         android:icon="@mipmap/ic_launcher"

@@ -150,6 +150,7 @@ import com.example.myapplication.media.subtitles.cloud.CloudFailure
 import com.example.myapplication.media.subtitles.cloud.CloudMeta
 import com.example.myapplication.media.subtitles.cloud.CloudResult
 import com.example.myapplication.media.subtitles.cloud.CloudStatus
+import com.example.myapplication.media.subtitles.cloud.BYOK_PLAN
 import com.example.myapplication.media.subtitles.cloud.CloudSubtitleService
 import com.example.myapplication.media.subtitles.cloud.WyzieOffer
 import com.example.myapplication.media.subtitles.cloud.WyzieQuery
@@ -191,6 +192,7 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
     private val cloudSubtitles: CloudSubtitleService by inject()
     private val whisperSubtitles: WhisperSubtitleManager by inject()
     private val vetroWhisper: VetroCloudWhisper by inject()
+    private val speechRouter: com.example.myapplication.media.subtitles.whisper.SpeechRouter by inject()
     private val audioExtractor: AudioExtractor by inject()
     // Проверка синхронизации подгруженных субтитров: живёт, пока открыт плеер.
     private val syncController by lazy { SubtitleSyncController(audioExtractor, java.io.File(cacheDir, "subtitles")) }
@@ -384,7 +386,11 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                         wyzieSearching = false
                     }
                     // «Генерация субтитров»: звук серии распознаёт облачный Whisper (по подписке), модели на телефоне нет.
-                    val entitled = cloudStatus is CloudStatus.Entitled
+                    // Права на генерацию: свой ключ распознавания (BYOK: OpenRouter, Groq, OpenAI) или подписка Vetro на сервере.
+                    // BYOK_PLAN у статуса значит «перевод на своём ключе», серверного Whisper он не даёт.
+                    val ownSpeechKey by speechRouter.cloudAvailability.collectAsState(initial = speechRouter.cloudAvailable)
+                    val serverEntitled = (cloudStatus as? CloudStatus.Entitled)?.let { it.plan != BYOK_PLAN } == true
+                    val entitled = ownSpeechKey || serverEntitled
                     val whisperFailure by vetroWhisper.lastFailure.collectAsState()
                     // Язык речи Whisper определяет сам.
                     var whisperLanguage by rememberSaveable { mutableStateOf(WhisperLanguage.AUTO) }
@@ -696,7 +702,10 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                      * false — запуск невозможен (нет подписки).
                      */
                     fun startRecognition(translateTo: String? = null, speech: WhisperLanguage = whisperLanguage): Boolean {
-                        if (!entitled) return false
+                        // Свой ключ первым (без квоты), подписка Vetro запасной путь.
+                        val recognizer = speechRouter.cloud()
+                            ?: vetroWhisper.recognizer("$animeId|s$season|e$episode").takeIf { serverEntitled }
+                            ?: return false
                         val newKey = whisperKeyFor(speech)
                         if (newKey != whisperKey) whisperSubtitles.stop(whisperKey)
                         whisperSubtitles.start(
@@ -709,8 +718,8 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 durationMs = playerDurationMs,
                                 fromMs = player.currentPosition.coerceAtLeast(0L),
                                 language = speech,
-                                // Серия = одно место в квоте на сервере, сколько бы кусков звука ни ушло.
-                                recognizer = vetroWhisper.recognizer("$animeId|s$season|e$episode"),
+                                // На сервере серия = одно место в квоте, сколько бы кусков звука ни ушло.
+                                recognizer = recognizer,
                                 translation = null,
                                 playhead = { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { player.currentPosition.coerceAtLeast(0L) } },
                             ),

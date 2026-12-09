@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "registryVersion": 1,
+  "providers": [
+    {
+      "id": "openai", "displayName": "OpenAI", "kind": "native",
+      "fingerprints": [
+        {"prefix": "sk-proj-"}, {"prefix": "sk-svcacct-"},
+        {"prefix": "sk-", "confidence": "ambiguous"}
+      ],
+      "baseUrl": "https://api.openai.com/v1", "allowedOrigins": ["https://api.openai.com"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "defaultModel": "gpt-5-mini", "supportsVision": true,
+      "docs": "https://platform.openai.com/docs", "apiKeyUrl": "https://platform.openai.com/api-keys",
+      "status": "verified"
+    },
+    {
+      "id": "anthropic", "displayName": "Anthropic", "kind": "native", "aliases": ["claude"],
+      "fingerprints": [{"prefix": "sk-ant-"}],
+      "baseUrl": "https://api.anthropic.com/v1", "allowedOrigins": ["https://api.anthropic.com"],
+      "adapter": "anthropic_messages", "auth": "x_api_key", "chatPath": "/messages",
+      "defaultModel": "claude-haiku-4-5", "supportsVision": true,
+      "docs": "https://docs.anthropic.com/", "apiKeyUrl": "https://console.anthropic.com/settings/keys",
+      "status": "verified"
+    },
+    {
+      "id": "gemini", "displayName": "Gemini", "kind": "native", "aliases": ["google", "ai-studio"],
+      "fingerprints": [{"prefix": "AIza"}, {"prefix": "AQ."}],
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
+      "allowedOrigins": ["https://generativelanguage.googleapis.com"],
+      "adapter": "gemini_native", "auth": "goog_api_key", "chatPath": "/models",
+      "defaultModel": "gemini-3.1-flash-lite", "supportsVision": true,
+      "docs": "https://ai.google.dev/gemini-api/docs", "apiKeyUrl": "https://aistudio.google.com/app/apikey",
+      "status": "verified"
+    },
+    {
+      "id": "deepseek", "displayName": "DeepSeek", "kind": "native",
+      "fingerprints": [{"prefix": "sk-", "confidence": "ambiguous"}],
+      "baseUrl": "https://api.deepseek.com", "allowedOrigins": ["https://api.deepseek.com"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "defaultModel": "deepseek-v4-flash",
+      "docs": "https://api-docs.deepseek.com/", "apiKeyUrl": "https://platform.deepseek.com/api_keys",
+      "status": "verified"
+    },
+    {
+      "id": "groq", "displayName": "Groq", "kind": "inference",
+      "fingerprints": [{"prefix": "gsk_"}],
+      "baseUrl": "https://api.groq.com/openai/v1", "allowedOrigins": ["https://api.groq.com"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "defaultModel": "meta-llama/llama-4-scout-17b-16e-instruct", "supportsVision": true,
+      "docs": "https://console.groq.com/docs", "apiKeyUrl": "https://console.groq.com/keys",
+      "status": "verified"
+    },
+    {
+      "id": "openrouter", "displayName": "OpenRouter", "kind": "router",
+      "fingerprints": [{"prefix": "sk-or-v1-"}, {"prefix": "sk-or-"}],
+      "baseUrl": "https://openrouter.ai/api/v1", "allowedOrigins": ["https://openrouter.ai"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "defaultModel": "openai/gpt-5-mini", "supportsVision": true,
+      "docs": "https://openrouter.ai/docs", "apiKeyUrl": "https://openrouter.ai/keys",
+      "status": "verified"
+    },
+    {
+      "id": "cohere", "displayName": "Cohere", "kind": "native",
+      "baseUrl": "https://api.cohere.com/v2", "allowedOrigins": ["https://api.cohere.com"],
+      "adapter": "cohere_chat", "auth": "bearer", "chatPath": "/chat",
+      "defaultModel": "command-a-vision-07-2025", "supportsVision": true,
+      "docs": "https://docs.cohere.com/", "apiKeyUrl": "https://dashboard.cohere.com/api-keys",
+      "status": "verified"
+    },
+    {
+      "id": "xai", "displayName": "xAI Grok", "kind": "native", "aliases": ["grok"],
+      "fingerprints": [{"prefix": "xai-"}],
+      "baseUrl": "https://api.x.ai/v1", "allowedOrigins": ["https://api.x.ai"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://docs.x.ai/", "apiKeyUrl": "https://console.x.ai/",
+      "status": "unverified"
+    },
+    {
+      "id": "mistral", "displayName": "Mistral AI", "kind": "native",
+      "baseUrl": "https://api.mistral.ai/v1", "allowedOrigins": ["https://api.mistral.ai"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://docs.mistral.ai/", "apiKeyUrl": "https://console.mistral.ai/api-keys",
+      "status": "unverified"
+    },
+    {
+      "id": "cerebras", "displayName": "Cerebras", "kind": "inference",
+      "fingerprints": [{"prefix": "csk-"}],
+      "baseUrl": "https://api.cerebras.ai/v1", "allowedOrigins": ["https://api.cerebras.ai"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://inference-docs.cerebras.ai/", "apiKeyUrl": "https://cloud.cerebras.ai/",
+      "status": "unverified"
+    },
+    {
+      "id": "nvidia", "displayName": "NVIDIA NIM", "kind": "inference",
+      "fingerprints": [{"prefix": "nvapi-"}],
+      "baseUrl": "https://integrate.api.nvidia.com/v1", "allowedOrigins": ["https://integrate.api.nvidia.com"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://docs.api.nvidia.com/", "apiKeyUrl": "https://build.nvidia.com/",
+      "status": "unverified"
+    },
+    {
+      "id": "together", "displayName": "Together AI", "kind": "inference",
+      "baseUrl": "https://api.together.xyz/v1", "allowedOrigins": ["https://api.together.xyz"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://docs.together.ai/", "apiKeyUrl": "https://api.together.ai/settings/api-keys",
+      "status": "unverified"
+    },
+    {
+      "id": "fireworks", "displayName": "Fireworks AI", "kind": "inference",
+      "fingerprints": [{"prefix": "fw_"}],
+      "baseUrl": "https://api.fireworks.ai/inference/v1", "allowedOrigins": ["https://api.fireworks.ai"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://docs.fireworks.ai/", "apiKeyUrl": "https://fireworks.ai/account/api-keys",
+      "status": "unverified"
+    },
+    {
+      "id": "deepinfra", "displayName": "DeepInfra", "kind": "inference",
+      "baseUrl": "https://api.deepinfra.com/v1/openai", "allowedOrigins": ["https://api.deepinfra.com"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://deepinfra.com/docs", "apiKeyUrl": "https://deepinfra.com/dash/api_keys",
+      "status": "unverified"
+    },
+    {
+      "id": "perplexity", "displayName": "Perplexity", "kind": "native",
+      "fingerprints": [{"prefix": "pplx-"}],
+      "baseUrl": "https://api.perplexity.ai", "allowedOrigins": ["https://api.perplexity.ai"],
+      "adapter": "openai_chat", "auth": "bearer", "discovery": "none",
+      "docs": "https://docs.perplexity.ai/", "apiKeyUrl": "https://www.perplexity.ai/settings/api",
+      "status": "unverified"
+    },
+    {
+      "id": "huggingface", "displayName": "Hugging Face", "kind": "router", "aliases": ["hf"],
+      "fingerprints": [{"prefix": "hf_"}],
+      "baseUrl": "https://router.huggingface.co/v1", "allowedOrigins": ["https://router.huggingface.co"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://huggingface.co/docs/inference-providers/index", "apiKeyUrl": "https://huggingface.co/settings/tokens",
+      "status": "unverified"
+    },
+    {
+      "id": "sambanova", "displayName": "SambaNova", "kind": "inference",
+      "baseUrl": "https://api.sambanova.ai/v1", "allowedOrigins": ["https://api.sambanova.ai"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://docs.sambanova.ai/", "apiKeyUrl": "https://cloud.sambanova.ai/apis",
+      "status": "unverified"
+    },
+    {
+      "id": "hyperbolic", "displayName": "Hyperbolic", "kind": "inference",
+      "baseUrl": "https://api.hyperbolic.xyz/v1", "allowedOrigins": ["https://api.hyperbolic.xyz"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://docs.hyperbolic.xyz/", "apiKeyUrl": "https://app.hyperbolic.xyz/settings",
+      "status": "unverified"
+    },
+    {
+      "id": "novita", "displayName": "Novita AI", "kind": "inference",
+      "baseUrl": "https://api.novita.ai/v3/openai", "allowedOrigins": ["https://api.novita.ai"],
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://novita.ai/docs", "apiKeyUrl": "https://novita.ai/settings/key-management",
+      "status": "unverified"
+    },
+    {
+      "id": "moonshot", "displayName": "Moonshot Kimi", "kind": "native", "aliases": ["kimi"],
+      "fingerprints": [{"prefix": "sk-", "confidence": "ambiguous"}],
+      "regions": {
+        "intl": "https://api.moonshot.ai/v1",
+        "cn": "https://api.moonshot.cn/v1"
+      },
+      "allowedOrigins": ["https://api.moonshot.ai", "https://api.moonshot.cn"],
+      "adapter": "openai_chat", "auth": "bearer", "requiredFields": ["region"],
+      "docs": "https://platform.moonshot.ai/docs", "apiKeyUrl": "https://platform.moonshot.ai/console/api-keys",
+      "status": "unverified"
+    },
+    {
+      "id": "qwen", "displayName": "Qwen (DashScope)", "kind": "native", "aliases": ["dashscope", "alibaba"],
+      "fingerprints": [{"prefix": "sk-", "confidence": "ambiguous"}],
+      "regions": {
+        "intl": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+        "cn": "https://dashscope.aliyuncs.com/compatible-mode/v1"
+      },
+      "allowedOrigins": ["https://dashscope-intl.aliyuncs.com", "https://dashscope.aliyuncs.com"],
+      "adapter": "openai_chat", "auth": "bearer", "requiredFields": ["region"],
+      "docs": "https://www.alibabacloud.com/help/en/model-studio/", "apiKeyUrl": "https://bailian.console.alibabacloud.com/",
+      "status": "unverified"
+    },
+    {
+      "id": "zai", "displayName": "Z.ai GLM", "kind": "native", "aliases": ["glm", "zhipu"],
+      "regions": {
+        "intl": "https://api.z.ai/api/paas/v4",
+        "cn": "https://open.bigmodel.cn/api/paas/v4"
+      },
+      "allowedOrigins": ["https://api.z.ai", "https://open.bigmodel.cn"],
+      "adapter": "openai_chat", "auth": "bearer", "requiredFields": ["region"],
+      "docs": "https://docs.z.ai/", "apiKeyUrl": "https://z.ai/manage-apikey/apikey-list",
+      "status": "unverified"
+    },
+    {
+      "id": "siliconflow", "displayName": "SiliconFlow", "kind": "inference",
+      "fingerprints": [{"prefix": "sk-", "confidence": "ambiguous"}],
+      "regions": {
+        "intl": "https://api.siliconflow.com/v1",
+        "cn": "https://api.siliconflow.cn/v1"
+      },
+      "allowedOrigins": ["https://api.siliconflow.com", "https://api.siliconflow.cn"],
+      "adapter": "openai_chat", "auth": "bearer", "requiredFields": ["region"],
+      "docs": "https://docs.siliconflow.com/", "apiKeyUrl": "https://cloud.siliconflow.com/account/ak",
+      "status": "unverified"
+    },
+    {
+      "id": "ollama", "displayName": "Ollama", "kind": "local",
+      "requiredFields": ["base_url"], "baseUrlHint": "http://localhost:11434/v1",
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://docs.ollama.com/", "status": "unverified"
+    },
+    {
+      "id": "lmstudio", "displayName": "LM Studio", "kind": "local",
+      "requiredFields": ["base_url"], "baseUrlHint": "http://localhost:1234/v1",
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://lmstudio.ai/docs/", "status": "unverified"
+    },
+    {
+      "id": "vllm", "displayName": "vLLM", "kind": "local",
+      "requiredFields": ["base_url"], "baseUrlHint": "http://localhost:8000/v1",
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://docs.vllm.ai/", "status": "unverified"
+    },
+    {
+      "id": "llamacpp", "displayName": "llama.cpp server", "kind": "local",
+      "requiredFields": ["base_url"], "baseUrlHint": "http://localhost:8080/v1",
+      "adapter": "openai_chat", "auth": "bearer",
+      "docs": "https://github.com/ggml-org/llama.cpp/tree/master/tools/server", "status": "unverified"
+    },
+    {
+      "id": "custom_openai", "displayName": "OpenAI-совместимый сервер", "kind": "custom",
+      "aliases": ["litellm", "custom"],
+      "requiredFields": ["base_url"], "baseUrlHint": "https://example.com/v1",
+      "adapter": "openai_chat", "auth": "bearer", "status": "unverified"
+    },
+    {
+      "id": "custom_anthropic", "displayName": "Anthropic-совместимый сервер", "kind": "custom",
+      "requiredFields": ["base_url"], "baseUrlHint": "https://example.com/v1",
+      "adapter": "anthropic_messages", "auth": "x_api_key", "chatPath": "/messages", "status": "unverified"
+    }
+  ]
+}

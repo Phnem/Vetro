@@ -298,7 +298,8 @@ fun SettingsScreen(
     LaunchedEffect(agentEnabled) { if (agentEnabled && agentStatus == null) agentPreferences.refresh() }
     // Подписка покупается на сайте: строка открывает страницу с токеном установки, а статус перечитывается при возврате в приложение.
     val subscriptionAccess: CatalogAccess = koinInject()
-    val subscriptionApi: CloudSubtitleApi = koinInject()
+    // Карточка подписки показывает серверный статус: свой ключ (BYOK) подписки не заменяет, а лишь делает её необязательной.
+    val subscriptionApi: CloudSubtitleApi = koinInject(qualifier = org.koin.core.qualifier.named(com.example.myapplication.di.SERVER_SUBTITLES))
     val subscriptionEntry = remember(subscriptionAccess, subscriptionApi) { SubscriptionEntry(subscriptionAccess, subscriptionApi) }
     val subscriptionStrings = remember(ruUi) { SubscriptionStrings(ruUi) }
     var subscriptionStatus by remember { mutableStateOf<CloudStatus?>(null) }

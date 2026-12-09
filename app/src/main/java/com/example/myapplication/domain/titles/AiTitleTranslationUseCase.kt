@@ -50,7 +50,7 @@ class AiTitleTranslationUseCase(
 
         val trimmed = routed.text.trim()
         if (trimmed.isEmpty()) {
-            Log.w(TAG, "AI empty body for «${anime.title}» via ${routed.provider.displayName}")
+            Log.w(TAG, "AI empty body for «${anime.title}» via ${routed.providerName}")
             return Outcome.Failed
         }
 
@@ -67,14 +67,14 @@ class AiTitleTranslationUseCase(
             } != null
             Log.w(
                 TAG,
-                "AI no english for «${anime.title}» via ${routed.provider.displayName} " +
+                "AI no english for «${anime.title}» via ${routed.providerName} " +
                     "(explicitEmpty=$explicitEmpty): ${trimmed.take(160).replace('\n', ' ')}",
             )
             return if (explicitEmpty) Outcome.NoEnglishFound else Outcome.Failed
         }
 
         localDataSource.setTitleEn(anime.id, english)
-        Log.i(TAG, "AI translated «${anime.title}» → «$english» (${routed.provider.displayName})")
+        Log.i(TAG, "AI translated «${anime.title}» → «$english» (${routed.providerName})")
         return Outcome.Translated(english)
     }
 

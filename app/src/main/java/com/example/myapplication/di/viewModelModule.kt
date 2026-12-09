@@ -105,8 +105,9 @@ val viewModelModule = module {
     }
     viewModel {
         AiConnectViewModel(
-            credentialsStore = get(),
-            endpoint = get(),
+            connector = get(),
+            vault = get(),
+            legacyStore = get(),
             apiKeySyncRepository = get(),
         )
     }

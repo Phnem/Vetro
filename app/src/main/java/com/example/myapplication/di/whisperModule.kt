@@ -30,7 +30,7 @@ val whisperModule = module {
         SubtitleTranslationService(get(), get<AppScope>(), threads = WhisperDeviceProfile.threads(Runtime.getRuntime().availableProcessors()))
     }
     single<SpeechEngine> { WhisperCppEngine() }
-    single { OpenRouterWhisper(get(AI_HTTP_CLIENT), get()) }
+    single { OpenRouterWhisper(get(AI_HTTP_CLIENT), get(), get()) }
     single { SpeechRouter(get(), get(), get()) }
     single { AudioExtractor(androidContext(), File(androidContext().cacheDir, "whisper-audio")) }
     single { WhisperSubtitleCache(File(androidContext().filesDir, "whisper-subtitles")) }

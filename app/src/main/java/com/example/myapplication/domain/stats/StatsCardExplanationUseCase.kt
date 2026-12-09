@@ -47,12 +47,12 @@ class StatsCardExplanationUseCase(
         if (text == null) {
             Log.w(
                 TAG,
-                "AI unparseable body for ${snapshot.kind} via ${routed.provider.displayName}: " +
+                "AI unparseable body for ${snapshot.kind} via ${routed.providerName}: " +
                     routed.text.take(160).replace('\n', ' '),
             )
             return Outcome.Failed
         }
-        Log.i(TAG, "AI explained ${snapshot.kind} (${routed.provider.displayName}, ${text.length} chars)")
+        Log.i(TAG, "AI explained ${snapshot.kind} (${routed.providerName}, ${text.length} chars)")
         return Outcome.Explained(text)
     }
 
