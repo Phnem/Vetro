@@ -132,7 +132,11 @@ class SettingsViewModel(
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsDataStore.data,
         _transient,
-    ) { prefs, tr -> mergeSettingsUi(prefs, tr) }
+    ) { prefs, tr ->
+        // Экспериментальный вид (оттенок чёрного, остров) читается из composable напрямую, мимо SettingsUiState.
+        com.example.myapplication.ui.shared.theme.DevLook.apply(prefs)
+        mergeSettingsUi(prefs, tr)
+    }
         // Подписка на файл настроек живёт, пока экран на виду (+5 с на поворот): в фоне её
         // будила каждая запись прогресса плеера. Последнее значение stateIn сохраняет.
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())

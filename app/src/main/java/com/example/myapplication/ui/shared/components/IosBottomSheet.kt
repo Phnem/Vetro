@@ -164,9 +164,15 @@ fun IosSheetScaffold(
     // Боковой «провал» за вдавленным экраном — нужен, только пока фон реально уменьшается. Сверху
     // контент остаётся edge-to-edge (под status bar / вырез камеры) — иначе появляется чёрная
     // полоса в строке состояния.
+    // Провал за вдавленным экраном — того же чёрного, что и фон приложения (в «Разработчике» его оттенок меняется).
+    val recessColor = if (com.example.myapplication.ui.shared.theme.isAppInDarkTheme()) {
+        com.example.myapplication.ui.shared.theme.DarkBackground
+    } else {
+        Color.Black
+    }
     Box(
         modifier = modifier.fillMaxSize().drawBehind {
-            if (recessed && !extera && progress.value > 0.001f) drawRect(Color.Black)
+            if (recessed && !extera && progress.value > 0.001f) drawRect(recessColor)
         },
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {

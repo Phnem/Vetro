@@ -100,6 +100,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.myapplication.ui.shared.theme.BrandDeepRed
 import com.example.myapplication.ui.shared.theme.BrandGreen
 import com.example.myapplication.ui.shared.theme.BrandOrange
+import com.example.myapplication.ui.shared.theme.DevLook
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.ui.shared.theme.rememberReducedMotion
@@ -785,6 +786,9 @@ fun MiniNotifHost(
     // Поверхность и кромка общие у обоих видов.
     val surface = if (isDark) ObjectDark else ObjectLight
     val rim = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+    // Экспериментальный AMOLED-остров (раздел «Разработчик»): в тёмной теме остров чёрный, как камера, и без кромки.
+    val amoledIsland = isDark && DevLook.islandAmoled
+    val islandSurface = if (amoledIsland) Color.Black else surface
 
     if (asIsland) {
         Box(modifier.fillMaxSize().onGloballyPositioned { hostOrigin = it.positionInWindow() }) {
@@ -813,14 +817,16 @@ fun MiniNotifHost(
                         // Куб: серый держится почти весь путь и пропадает у самого выреза.
                         val near = intoCamera.value.coerceIn(0f, 1f)
                         val black = near * near * near
-                        drawRect(lerp(surface, Color.Black, black))
-                        // Половина обводки срезается клипом: видимая кромка — 1 dp.
-                        drawOutline(
-                            outline = IslandShape.createOutline(size, layoutDirection, this),
-                            color = rim,
-                            alpha = 1f - black,
-                            style = Stroke(2.dp.toPx()),
-                        )
+                        drawRect(lerp(islandSurface, Color.Black, black))
+                        // Половина обводки срезается клипом: видимая кромка — 1 dp. У чёрного острова кромки нет.
+                        if (!amoledIsland) {
+                            drawOutline(
+                                outline = IslandShape.createOutline(size, layoutDirection, this),
+                                color = rim,
+                                alpha = 1f - black,
+                                style = Stroke(2.dp.toPx()),
+                            )
+                        }
                     }
                     .then(touch),
                 contentAlignment = Alignment.Center,

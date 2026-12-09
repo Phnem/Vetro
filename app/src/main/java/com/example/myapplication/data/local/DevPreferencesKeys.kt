@@ -49,6 +49,18 @@ object DevPreferencesKeys {
      */
     val ALPHA_UPDATES = booleanPreferencesKey("dev_alpha_updates")
 
+    /**
+     * Оттенок «чёрного» фона тёмной темы: 0 — чистый #000000, 1 — #121110, 2 — #0F1115, 3 — #141211.
+     * Три экспериментальных переключателя взаимоисключающие, поэтому значение одно. Отсутствие ключа = 0.
+     */
+    val BLACK_SHADE = intPreferencesKey("dev_black_shade")
+
+    /** Остров-уведомления чёрные (AMOLED), а не серые. Отсутствие ключа = ВЫКЛ. */
+    val ISLAND_AMOLED = booleanPreferencesKey("dev_island_amoled")
+
+    /** Мини-плеер аудиокниг — «динамический остров» под камерой. Отсутствие ключа = ВЫКЛ. */
+    val BOOK_ISLAND_PLAYER = booleanPreferencesKey("dev_book_island_player")
+
     /** Ключи удалённых настроек — стираются из файла настроек при старте. */
     val RETIRED_UI_FLAGS = listOf(
         booleanPreferencesKey("dev_collection_labs"),
