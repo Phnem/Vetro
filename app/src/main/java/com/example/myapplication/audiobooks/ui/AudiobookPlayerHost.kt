@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -120,6 +122,7 @@ import com.example.myapplication.audiobooks.playback.AudiobookSessionCommands
 import com.example.myapplication.audiobooks.data.AudiobookRepository.Companion.normalize
 import com.example.myapplication.network.AppLanguage
 import com.example.myapplication.ui.shared.theme.BrandOrange
+import com.example.myapplication.ui.shared.theme.DevLook
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.utils.Haptic
@@ -173,6 +176,14 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
     // плеер не должен от этого падать в мини.
     var expanded by rememberSaveable { mutableStateOf(false) }
     val expansion = remember { Animatable(if (expanded) 1f else 0f) }
+    // Экспериментальный вид мини-плеера («динамический остров» под камерой, раздел «Разработчик»):
+    // islandT — раскрытие острова из пилюли в карточку, одно значение на всю геометрию.
+    val islandMode = DevLook.bookIsland
+    var islandOpen by rememberSaveable { mutableStateOf(false) }
+    val islandT = remember { Animatable(0f) }
+    LaunchedEffect(islandOpen) {
+        islandT.animateTo(if (islandOpen) 1f else 0f, MotionTokens.islandWidth())
+    }
     // Развёрнутый плеер — не время для ненавязчивых предложений поверх него.
     com.example.myapplication.ui.shared.BusyUiEffect(expanded)
 
@@ -349,6 +360,7 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
     }
     fun collapse() {
         expanded = false
+        islandOpen = false
         scope.launch { expansion.animateTo(0f, MotionTokens.largeSurfaceExit()) }
     }
     fun expand() {
@@ -374,6 +386,8 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
         }
     }
     BackHandler(enabled = sheet != null) { closeSheet() }
+    // Раскрытая карточка острова сворачивается в пилюлю жестом «назад», как и свайпом вверх.
+    BackHandler(enabled = islandMode && islandOpen && !isFull && sheet == null) { islandOpen = false }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
@@ -428,7 +442,15 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
                 )
             }
         }
+        // Остров стоит под строкой состояния/вырезом камеры, как остальные уведомления острова.
+        val islandTopPx = WindowInsets.statusBars.union(WindowInsets.displayCutout).getTop(density).toFloat() +
+            with(density) { IslandTopGap.toPx() }
+        fun islandNow(): Rect = islandRect(islandT.value, widthPx, islandTopPx, density)
         fun windowRect(p: Float): Rect {
+            if (islandMode) {
+                val r = islandNow()
+                return Rect(lerp(r.left, 0f, p), lerp(r.top, 0f, p), lerp(r.right, widthPx, p), lerp(r.bottom, heightPx, p))
+            }
             val m = miniOffset.value
             return Rect(lerp(m.x, 0f, p), lerp(m.y, 0f, p), lerp(m.x + miniW, widthPx, p), lerp(m.y + miniH, heightPx, p))
         }
@@ -440,8 +462,9 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
                 .graphicsLayer {
                     val p = expansion.value.coerceIn(0f, 1f)
                     clip = true
-                    shape = WindowShape(windowRect(p), lerp(miniRadiusPx, 0f, p))
-                    shadowElevation = lerp(18.dp.toPx(), 0f, p)
+                    val miniRadius = if (islandMode) islandRadius(islandT.value, density) else miniRadiusPx
+                    shape = WindowShape(windowRect(p), lerp(miniRadius, 0f, p))
+                    shadowElevation = if (islandMode) 0f else lerp(18.dp.toPx(), 0f, p)
                 },
         ) {
             // Обложка и затемнение записываются в бэкдроп: стеклянные кнопки обеих форм преломляют их.
@@ -486,7 +509,22 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
             }
 
             val miniVisible by remember { derivedStateOf { expansion.value < 0.4f } }
-            if (miniVisible) {
+            if (miniVisible && islandMode) {
+                BookIslandPlayer(
+                    book = shownBook,
+                    state = state,
+                    strings = strings,
+                    rect = { windowRect(expansion.value.coerceIn(0f, 1f)) },
+                    t = { islandT.value },
+                    cardWidth = maxWidth - IslandCardMargin * 2,
+                    onOpenChange = { islandOpen = it },
+                    onFull = { expand() },
+                    onClose = ::closeMini,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = (1f - expansion.value / 0.3f).coerceIn(0f, 1f)
+                    },
+                )
+            } else if (miniVisible) {
                 MiniPlayerContent(
                     book = shownBook,
                     state = state,
