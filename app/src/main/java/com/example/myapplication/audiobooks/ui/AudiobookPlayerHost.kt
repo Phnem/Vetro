@@ -402,6 +402,7 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
             with(density) { (if (dockClearance > 0.dp) dockClearance + 10.dp else 16.dp).toPx() }
         val topPx = WindowInsets.statusBars.getTop(density).toFloat() + marginPx
         val widthPx = with(density) { maxWidth.toPx() }
+        val islandCardWidth = maxWidth - IslandCardMargin * 2
         val heightPx = with(density) { maxHeight.toPx() }
         val right = (widthPx - miniW - marginPx).coerceAtLeast(marginPx)
         val bottom = (heightPx - miniH - dockPx).coerceAtLeast(marginPx)
@@ -516,7 +517,7 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
                     strings = strings,
                     rect = { windowRect(expansion.value.coerceIn(0f, 1f)) },
                     t = { islandT.value },
-                    cardWidth = maxWidth - IslandCardMargin * 2,
+                    cardWidth = islandCardWidth,
                     onOpenChange = { islandOpen = it },
                     onFull = { expand() },
                     onClose = ::closeMini,
