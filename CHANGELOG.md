@@ -1,5 +1,28 @@
 # Vetro changelog
 
+## v3.7.11-Alpha — December 9, 2026
+
+App version: `v3.7.11-Alpha`. Android version code: `381`.
+
+### New
+
+- Universal BYOK: connect almost any AI provider with your own key. AI Connect recognises the key, shows where it will be sent and asks you to confirm the address before a single request leaves the phone; keys go only to a confirmed address, redirects are not followed, and keys are excluded from backups.
+- Everything that needed a subscription now also works on your own key, with no quota: AI subtitle translation (any text provider), cloud subtitle generation (OpenRouter, Groq or OpenAI key) and the AI agent (OpenAI-compatible providers and Anthropic). Without a key the subscription path works as before.
+- Public anonymous reviews under catalogue titles, checked by an AI moderator.
+- Subscription card at the top of Settings: Free with "Upgrade", Pro and Ultra with "Renew".
+- Player warms the stream up while search phrases are shown, so the video opens ready.
+- Developer section: three exclusive black shades for the interface and an experimental audiobook mini player in a dynamic island.
+
+### Changed
+
+- The AI island is removed: pull-to-refresh on the home screen and the AI button next to the search field work as before.
+
+### Known limits
+
+- The agent on your own key works with your collection only: no catalogue search, no adding new titles, no image attachments, no Gemini or Cohere keys yet.
+- Keys of newly supported providers are not synced to the cloud.
+- Providers beyond the built-in ones were not tested live.
+
 ## v3.7.10-Alpha — December 6, 2026
 
 App version: `v3.7.10-Alpha`. Android version code: `380`.
