@@ -2,9 +2,6 @@ package com.example.myapplication.audiobooks.ui
 
 import com.example.myapplication.utils.runSuspendCatching
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
-import com.example.myapplication.ui.shared.mininotif.cameraHole
-import com.example.myapplication.ui.shared.mininotif.islandKeylineColor
-import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.ui.shared.mininotif.MiniNotifKind
 import com.example.myapplication.ui.shared.mininotif.MiniNotifCardStrings
 import com.example.myapplication.di.AUDIOBOOK_SOURCES
@@ -40,8 +37,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,7 +75,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -109,7 +103,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
-import kotlin.math.roundToInt
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -127,7 +120,6 @@ import com.example.myapplication.audiobooks.playback.AudiobookSessionCommands
 import com.example.myapplication.audiobooks.data.AudiobookRepository.Companion.normalize
 import com.example.myapplication.network.AppLanguage
 import com.example.myapplication.ui.shared.theme.BrandOrange
-import com.example.myapplication.ui.shared.theme.DevLook
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.utils.Haptic
@@ -181,15 +173,6 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
     // плеер не должен от этого падать в мини.
     var expanded by rememberSaveable { mutableStateOf(false) }
     val expansion = remember { Animatable(if (expanded) 1f else 0f) }
-    // Экспериментальный вид мини-плеера («динамический остров» под камерой, раздел «Разработчик»):
-    // islandT — раскрытие острова из пилюли в карточку, одно значение на всю геометрию.
-    val islandMode = DevLook.bookIsland
-    val darkTheme = isAppInDarkTheme()
-    var islandOpen by rememberSaveable { mutableStateOf(false) }
-    val islandT = remember { Animatable(0f) }
-    LaunchedEffect(islandOpen) {
-        islandT.animateTo(if (islandOpen) 1f else 0f, MotionTokens.islandWidth())
-    }
     // Развёрнутый плеер — не время для ненавязчивых предложений поверх него.
     com.example.myapplication.ui.shared.BusyUiEffect(expanded)
 
@@ -366,7 +349,6 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
     }
     fun collapse() {
         expanded = false
-        islandOpen = false
         scope.launch { expansion.animateTo(0f, MotionTokens.largeSurfaceExit()) }
     }
     fun expand() {
@@ -392,8 +374,6 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
         }
     }
     BackHandler(enabled = sheet != null) { closeSheet() }
-    // Раскрытая карточка острова сворачивается в пилюлю жестом «назад», как и свайпом вверх.
-    BackHandler(enabled = islandMode && islandOpen && !isFull && sheet == null) { islandOpen = false }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
@@ -408,7 +388,6 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
             with(density) { (if (dockClearance > 0.dp) dockClearance + 10.dp else 16.dp).toPx() }
         val topPx = WindowInsets.statusBars.getTop(density).toFloat() + marginPx
         val widthPx = with(density) { maxWidth.toPx() }
-        val islandCardWidth = maxWidth - IslandCardMargin * 2
         val heightPx = with(density) { maxHeight.toPx() }
         val right = (widthPx - miniW - marginPx).coerceAtLeast(marginPx)
         val bottom = (heightPx - miniH - dockPx).coerceAtLeast(marginPx)
@@ -449,35 +428,7 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
                 )
             }
         }
-        // Свёрнутый остров обнимает вырез камеры, раскрытая карточка стоит под ним, под строкой состояния,
-        // как остальные уведомления острова.
-        val islandTopPx = WindowInsets.statusBars.union(WindowInsets.displayCutout).getTop(density).toFloat() +
-            with(density) { IslandTopGap.toPx() }
-        val cutoutTop = WindowInsets.displayCutout.getTop(density)
-        val islandStatusBottomPx = WindowInsets.statusBars.getTop(density).toFloat()
-        val coverTint = rememberCoverTint(shownBook.artworkUri)
-        val islandGeo = remember(widthPx, islandTopPx, cutoutTop) {
-            islandGeometry(cameraHole(view), widthPx, islandTopPx, density)
-        }
-        fun islandNow(): Rect = islandRect(islandT.value, islandGeo, widthPx, density)
-        // Раскрытая карточка сворачивается, когда палец лёг мимо неё: листают коллекцию, жмут другой экран.
-        // Касание при этом не перехватывается, оно идёт дальше своим путём.
-        DisposableEffect(islandMode, islandOpen, isFull) {
-            if (islandMode && islandOpen && !isFull) {
-                val watch: (Float, Float) -> Unit = { x, y ->
-                    if (!islandNow().contains(Offset(x, y))) islandOpen = false
-                }
-                IslandTouchWatcher.listener = watch
-                onDispose { if (IslandTouchWatcher.listener === watch) IslandTouchWatcher.listener = null }
-            } else {
-                onDispose { }
-            }
-        }
         fun windowRect(p: Float): Rect {
-            if (islandMode) {
-                val r = islandNow()
-                return Rect(lerp(r.left, 0f, p), lerp(r.top, 0f, p), lerp(r.right, widthPx, p), lerp(r.bottom, heightPx, p))
-            }
             val m = miniOffset.value
             return Rect(lerp(m.x, 0f, p), lerp(m.y, 0f, p), lerp(m.x + miniW, widthPx, p), lerp(m.y + miniH, heightPx, p))
         }
@@ -489,9 +440,8 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
                 .graphicsLayer {
                     val p = expansion.value.coerceIn(0f, 1f)
                     clip = true
-                    val miniRadius = if (islandMode) islandRadius(islandT.value, islandGeo, density) else miniRadiusPx
-                    shape = WindowShape(windowRect(p), lerp(miniRadius, 0f, p))
-                    shadowElevation = if (islandMode) 0f else lerp(18.dp.toPx(), 0f, p)
+                    shape = WindowShape(windowRect(p), lerp(miniRadiusPx, 0f, p))
+                    shadowElevation = lerp(18.dp.toPx(), 0f, p)
                 },
         ) {
             // Обложка и затемнение записываются в бэкдроп: стеклянные кнопки обеих форм преломляют их.
@@ -536,29 +486,7 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
             }
 
             val miniVisible by remember { derivedStateOf { expansion.value < 0.4f } }
-            if (miniVisible && islandMode) {
-                BookIslandPlayer(
-                    book = shownBook,
-                    state = state,
-                    strings = strings,
-                    rect = { windowRect(expansion.value.coerceIn(0f, 1f)) },
-                    t = { islandT.value },
-                    radius = { islandRadius(islandT.value, islandGeo, density) },
-                    // Тонкая кромка только на тёмном фоне, цвета обложки книги; на паузе она бледнее.
-                    keyline = if (darkTheme) {
-                        islandKeylineColor(coverTint).let { if (shownBook.isPlaying) it else it.copy(alpha = it.alpha * 0.55f) }
-                    } else {
-                        null
-                    },
-                    cardWidth = islandCardWidth,
-                    onOpenChange = { islandOpen = it },
-                    onFull = { expand() },
-                    onClose = ::closeMini,
-                    modifier = Modifier.graphicsLayer {
-                        alpha = (1f - expansion.value / 0.3f).coerceIn(0f, 1f)
-                    },
-                )
-            } else if (miniVisible) {
+            if (miniVisible) {
                 MiniPlayerContent(
                     book = shownBook,
                     state = state,
@@ -652,26 +580,6 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
                         ),
                 )
             }
-        }
-
-        // Строка состояния — окно системы поверх приложения: касания в ней до нас не доходят (на Xiaomi 13 это 0–121 px),
-        // а свёрнутая таблетка вокруг камеры целиком лежит в этой полосе. Поэтому нажимается невидимая зона сразу под ней.
-        if (islandMode && !isFull && !islandOpen && islandGeo.pillTop + islandGeo.pillHeight <= islandStatusBottomPx) {
-            val zoneWidth = with(density) { (islandGeo.pillWidth + IslandHitSlack.toPx() * 2).toDp() }
-            Box(
-                Modifier
-                    .zIndex(1f)
-                    .offset {
-                        IntOffset(
-                            (islandGeo.pillCenterX - islandGeo.pillWidth / 2f - IslandHitSlack.toPx()).roundToInt(),
-                            islandStatusBottomPx.roundToInt(),
-                        )
-                    }
-                    .size(zoneWidth, IslandHitHeight)
-                    .pointerInput(shownBook.mediaId) {
-                        detectTapGestures(onTap = { islandOpen = true }, onLongPress = { closeMini() })
-                    },
-            )
         }
 
         if (sheet != null) {

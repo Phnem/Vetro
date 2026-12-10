@@ -1247,7 +1247,6 @@ private fun DeveloperGroups(
                         },
                     )
                 },
-                { DevBookIslandRow(strings.languageName == "RU", isDark, devIcon) },
                 {
                     IosRow(
                         title = strings.devFpsOverlayTitle,

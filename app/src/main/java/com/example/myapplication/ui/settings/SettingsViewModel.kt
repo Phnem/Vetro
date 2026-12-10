@@ -133,8 +133,6 @@ class SettingsViewModel(
         settingsDataStore.data,
         _transient,
     ) { prefs, tr ->
-        // Экспериментальный вид (оттенок чёрного, остров) читается из composable напрямую, мимо SettingsUiState.
-        com.example.myapplication.ui.shared.theme.DevLook.apply(prefs)
         mergeSettingsUi(prefs, tr)
     }
         // Подписка на файл настроек живёт, пока экран на виду (+5 с на поворот): в фоне её

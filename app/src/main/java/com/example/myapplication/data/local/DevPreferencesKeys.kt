@@ -49,9 +49,6 @@ object DevPreferencesKeys {
      */
     val ALPHA_UPDATES = booleanPreferencesKey("dev_alpha_updates")
 
-    /** Мини-плеер аудиокниг — «динамический остров» вокруг камеры. Отсутствие ключа = ВЫКЛ. */
-    val BOOK_ISLAND_PLAYER = booleanPreferencesKey("dev_book_island_player")
-
     /**
      * Целочисленные ключи удалённых настроек. v3.8.2: оттенок чёрного фона (0..3) больше не выбирается,
      * фон тёмной темы всегда #141211.
@@ -64,6 +61,8 @@ object DevPreferencesKeys {
     val RETIRED_UI_FLAGS = listOf(
         // v3.8.2: остров всегда чёрный, с адаптивной окантовкой; переключатель AMOLED убран.
         booleanPreferencesKey("dev_island_amoled"),
+        // v3.8.4: мини-плеер книг «остров вокруг камеры» убран (статус-бар не отдаёт приложению касания).
+        booleanPreferencesKey("dev_book_island_player"),
         booleanPreferencesKey("dev_collection_labs"),
         booleanPreferencesKey("dev_select_dock_navigation"),
         booleanPreferencesKey("dev_glass_capsule_dock"),
