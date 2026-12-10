@@ -190,8 +190,8 @@ class AiLlmEndpoint(
     }
 
     /**
-     * Ход разговора с инструментами. Поддержаны OpenAI-совместимые API и Anthropic Messages; у остальных
-     * семейств (Gemini, Cohere) вызов инструментов другой, для них — ошибка с понятным текстом.
+     * Ход разговора с инструментами. Поддержаны все четыре семейства: OpenAI-совместимые API, Anthropic Messages,
+     * Gemini generateContent и Cohere v2 Chat; перевод разговора и ответа — в [AgentWire].
      * [messages] — разговор в формате OpenAI, [tools] — `{name, description, parameters}`.
      */
     suspend fun chatTurn(
@@ -223,10 +223,34 @@ class AiLlmEndpoint(
                 put("messages", AgentWire.anthropicMessages(messages, vision))
                 if (tools.isNotEmpty()) put("tools", AgentWire.anthropicTools(tools))
             }
-            AiApiStyle.GEMINI, AiApiStyle.COHERE -> error("${config.label}: tool calling is not supported for this API family yet")
+            AiApiStyle.GEMINI -> buildJsonObject {
+                put("contents", AgentWire.geminiContents(messages, vision))
+                putJsonObject("systemInstruction") {
+                    putJsonArray("parts") { add(buildJsonObject { put("text", system) }) }
+                }
+                if (tools.isNotEmpty()) put("tools", AgentWire.geminiTools(tools))
+                putJsonObject("generationConfig") {
+                    // Мысли тратят тот же бюджет: запас больше, чем у обычного ответа. Flash 2.5 мысли можно выключить, Pro нет.
+                    put("maxOutputTokens", maxTokens.coerceAtLeast(2048))
+                    if (useModel.contains("2.5") && !useModel.contains("pro")) {
+                        putJsonObject("thinkingConfig") { put("thinkingBudget", 0) }
+                    }
+                }
+            }
+            AiApiStyle.COHERE -> buildJsonObject {
+                put("model", useModel)
+                put("messages", AgentWire.cohereMessages(system, messages, vision))
+                put("max_tokens", maxTokens)
+                if (tools.isNotEmpty()) put("tools", AgentWire.openAiTools(tools))
+            }
         }
         val text = postRaw(config, key, useModel, body)
-        if (config.apiStyle == AiApiStyle.ANTHROPIC) AgentWire.parseAnthropicTurn(text) else AgentWire.parseOpenAiTurn(text)
+        when (config.apiStyle) {
+            AiApiStyle.ANTHROPIC -> AgentWire.parseAnthropicTurn(text)
+            AiApiStyle.GEMINI -> AgentWire.parseGeminiTurn(text)
+            AiApiStyle.COHERE -> AgentWire.parseCohereTurn(text)
+            AiApiStyle.OPENAI -> AgentWire.parseOpenAiTurn(text)
+        }
     }
 
     /**

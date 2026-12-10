@@ -3,6 +3,7 @@ package com.example.myapplication.data.ai.byok
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonArrayBuilder
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -14,8 +15,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-/** Вызов инструмента, который запросила модель. [arguments] — JSON-строка, как её отдаёт провайдер. */
-data class ToolCallRequest(val id: String, val name: String, val arguments: String)
+/**
+ * Вызов инструмента, который запросила модель. [arguments] — JSON-строка, как её отдаёт провайдер.
+ * [signature] — подпись мысли Gemini 3 (`thoughtSignature`): её надо вернуть в следующем запросе вместе с вызовом.
+ */
+data class ToolCallRequest(val id: String, val name: String, val arguments: String, val signature: String? = null)
 
 /**
  * Один ход модели с инструментами. [assistant] — сообщение в формате OpenAI (`tool_calls` с `function`),
@@ -114,7 +118,7 @@ object AgentWire {
                         put("role", "assistant")
                         val text = m.str("content")
                         if (text.isNullOrEmpty()) put("content", JsonNull) else put("content", text)
-                        (m["tool_calls"] as? JsonArray)?.takeIf { it.isNotEmpty() }?.let { put("tool_calls", it) }
+                        (m["tool_calls"] as? JsonArray)?.takeIf { it.isNotEmpty() }?.let { put("tool_calls", cleanCalls(it)) }
                     },
                 )
                 "tool" -> add(
@@ -266,6 +270,185 @@ object AgentWire {
         return ToolTurn(text, calls, assistantMessage(text, calls))
     }
 
+    /** Служебное поле вызова во внутреннем разговоре: подпись мысли Gemini. Другим провайдерам оно не уходит. */
+    private const val SIGNATURE = "thought_signature"
+
+    /** Вызовы без служебных полей: OpenAI-совместимые провайдеры лишних ключей не любят. */
+    private fun cleanCalls(calls: JsonArray): JsonArray = JsonArray(
+        calls.mapNotNull { entry ->
+            val call = entry as? JsonObject ?: return@mapNotNull null
+            buildJsonObject {
+                call["id"]?.let { put("id", it) }
+                put("type", "function")
+                call["function"]?.let { put("function", it) }
+            }
+        },
+    )
+
+    private fun argsObject(raw: String?): JsonObject =
+        runCatching { json.parseToJsonElement(raw.orEmpty()) as? JsonObject }.getOrNull() ?: buildJsonObject {}
+
+    // --- Cohere v2: те же сообщения, что у OpenAI, но у ответа ассистента без вызовов нет пустого content ---
+
+    fun cohereMessages(system: String, messages: List<JsonObject>, vision: Boolean = false): JsonArray = JsonArray(
+        openAiMessages(system, messages, vision).map { entry ->
+            val m = entry as JsonObject
+            if (m.str("role") == "assistant" && m["content"] is JsonNull) JsonObject(m - "content") else m
+        },
+    )
+
+    /** Ответ Cohere v2 Chat → ход: текст — части `content`, вызовы — `tool_calls`. */
+    fun parseCohereTurn(body: String): ToolTurn {
+        val message = json.parseToJsonElement(body).jsonObject["message"]?.jsonObject ?: error("empty response")
+        val text = (message["content"] as? JsonArray).orEmpty()
+            .mapNotNull { (it as? JsonObject)?.str("text")?.takeIf { t -> t.isNotBlank() } }
+            .joinToString("\n").trim().takeIf { it.isNotEmpty() }
+        val calls = (message["tool_calls"] as? JsonArray).orEmpty().mapIndexedNotNull { index, entry ->
+            val call = entry as? JsonObject ?: return@mapIndexedNotNull null
+            val fn = call["function"] as? JsonObject ?: return@mapIndexedNotNull null
+            val name = fn.str("name") ?: return@mapIndexedNotNull null
+            ToolCallRequest(call.str("id")?.takeIf { it.isNotBlank() } ?: "call_${name}_$index", name, fn.str("arguments") ?: "{}")
+        }
+        if (text == null && calls.isEmpty()) error("empty response")
+        return ToolTurn(text, calls, assistantMessage(text, calls))
+    }
+
+    // --- Gemini generateContent: contents/parts, functionCall и functionResponse ---
+
+    private val schemaKeys = setOf("description", "format", "enum", "required", "minimum", "maximum", "minItems", "maxItems", "nullable")
+
+    /** Схема параметров для Gemini: только то, что понимает его подмножество OpenAPI; типы заглавными. */
+    internal fun geminiSchema(schema: JsonElement): JsonElement {
+        val src = schema as? JsonObject ?: return schema
+        return buildJsonObject {
+            val type = src["type"]
+            val names = when (type) {
+                is JsonArray -> type.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                is JsonPrimitive -> listOfNotNull(type.contentOrNull)
+                else -> emptyList()
+            }
+            names.firstOrNull { it != "null" }?.let { put("type", it.uppercase()) }
+            if ("null" in names) put("nullable", true)
+            for (key in schemaKeys) src[key]?.let { put(key, it) }
+            (src["items"] as? JsonObject)?.let { put("items", geminiSchema(it)) }
+            (src["properties"] as? JsonObject)?.let { props ->
+                put("properties", buildJsonObject { props.forEach { (k, v) -> put(k, geminiSchema(v)) } })
+            }
+        }
+    }
+
+    fun geminiTools(defs: List<JsonObject>): JsonArray = buildJsonArray {
+        add(
+            buildJsonObject {
+                put(
+                    "functionDeclarations",
+                    buildJsonArray {
+                        for (d in defs) add(
+                            buildJsonObject {
+                                put("name", d.str("name").orEmpty())
+                                put("description", d.str("description").orEmpty())
+                                val params = d["parameters"] as? JsonObject
+                                // Gemini отвергает объект без свойств: у вызова без аргументов параметров нет вовсе.
+                                if (params != null && (params["properties"] as? JsonObject)?.isNotEmpty() == true) {
+                                    put("parameters", geminiSchema(params))
+                                }
+                            },
+                        )
+                    },
+                )
+            },
+        )
+    }
+
+    /** Разговор в формате Gemini: роли user/model, подряд идущие ходы одной роли склеены в один. */
+    fun geminiContents(messages: List<JsonObject>, vision: Boolean = false): JsonArray {
+        val names = HashMap<String, String>()
+        for (m in messages) for (c in (m["tool_calls"] as? JsonArray).orEmpty()) {
+            val call = c as? JsonObject ?: continue
+            val id = call.str("id") ?: continue
+            (call["function"] as? JsonObject)?.str("name")?.let { names[id] = it }
+        }
+        val current = lastUser(messages)
+        val out = mutableListOf<Pair<String, MutableList<JsonObject>>>()
+        fun add(role: String, parts: List<JsonObject>) {
+            if (parts.isEmpty()) return
+            val last = out.lastOrNull()
+            if (last != null && last.first == role) last.second += parts else out += role to parts.toMutableList()
+        }
+        for ((index, m) in messages.withIndex()) {
+            when (m.str("role")) {
+                "user" -> {
+                    val parts = mutableListOf(buildJsonObject { put("text", userText(m, withImages = vision && index == current).ifBlank { "(empty)" }) })
+                    if (vision && index == current) images(m).forEach { (mime, data) ->
+                        parts += buildJsonObject { putJsonObject("inlineData") { put("mimeType", mime); put("data", data) } }
+                    }
+                    add("user", parts)
+                }
+                "assistant" -> {
+                    val parts = mutableListOf<JsonObject>()
+                    m.str("content")?.takeIf { it.isNotBlank() }?.let { parts += buildJsonObject { put("text", it) } }
+                    for (c in (m["tool_calls"] as? JsonArray).orEmpty()) {
+                        val call = c as? JsonObject ?: continue
+                        val fn = call["function"] as? JsonObject ?: continue
+                        parts += buildJsonObject {
+                            putJsonObject("functionCall") {
+                                put("name", fn.str("name").orEmpty())
+                                put("args", argsObject(fn.str("arguments")))
+                            }
+                            call.str(SIGNATURE)?.let { put("thoughtSignature", it) }
+                        }
+                    }
+                    add("model", parts)
+                }
+                "tool" -> add(
+                    "user",
+                    listOf(
+                        buildJsonObject {
+                            putJsonObject("functionResponse") {
+                                put("name", m.str("name") ?: names[m.str("tool_call_id")] ?: "tool")
+                                putJsonObject("response") { put("output", wrapResult(m.str("content"))) }
+                            }
+                        },
+                    ),
+                )
+            }
+        }
+        return JsonArray(out.map { (role, parts) -> buildJsonObject { put("role", role); put("parts", JsonArray(parts)) } })
+    }
+
+    /** Ответ Gemini → ход. Мысли модели (`thought`) пропускаются; заблокированный запрос — ошибка с причиной. */
+    fun parseGeminiTurn(body: String): ToolTurn {
+        val root = json.parseToJsonElement(body).jsonObject
+        val candidate = root["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
+        val parts = (candidate?.get("content") as? JsonObject)?.get("parts") as? JsonArray
+        if (parts == null) {
+            val reason = (root["promptFeedback"] as? JsonObject)?.str("blockReason") ?: candidate?.str("finishReason")
+            error(if (reason != null) "blocked: $reason" else "empty response")
+        }
+        val texts = mutableListOf<String>()
+        val calls = mutableListOf<ToolCallRequest>()
+        for (element in parts) {
+            val part = element as? JsonObject ?: continue
+            val call = part["functionCall"] as? JsonObject
+            if (call != null) {
+                val name = call.str("name") ?: continue
+                val args = (call["args"] as? JsonObject ?: buildJsonObject {}).toString()
+                calls += ToolCallRequest(
+                    call.str("id")?.takeIf { it.isNotBlank() } ?: "call_${name}_${java.util.UUID.randomUUID().toString().take(8)}",
+                    name,
+                    args,
+                    part.str("thoughtSignature"),
+                )
+                continue
+            }
+            val thought = (part["thought"] as? JsonPrimitive)?.contentOrNull == "true"
+            if (!thought) part.str("text")?.takeIf { it.isNotBlank() }?.let { texts += it }
+        }
+        val text = texts.joinToString("\n").trim().takeIf { it.isNotEmpty() }
+        if (text == null && calls.isEmpty()) error("empty response")
+        return ToolTurn(text, calls, assistantMessage(text, calls))
+    }
+
     private fun assistantMessage(text: String?, calls: List<ToolCallRequest>): JsonObject = buildJsonObject {
         put("role", "assistant")
         if (text == null) put("content", JsonNull) else put("content", text)
@@ -282,6 +465,7 @@ object AgentWire {
                                     put("name", c.name)
                                     put("arguments", c.arguments)
                                 }
+                                c.signature?.let { put(SIGNATURE, it) }
                             },
                         )
                     }

@@ -31,7 +31,7 @@ import kotlinx.serialization.json.jsonObject
  * синхронизации субтитров, добавление тайтла, смена статуса и оценки, слияние и удаление (запись только после карточки
  * подтверждения). Каталог Vetro (`search_catalog`, `get_catalog_item`) исполняет сам телефон через [ByokCatalog], а выбор
  * карточек (`show_titles`, `show_collection`) и поверхность A2UI собирает [ByokSurface] теми же правилами, что Worker.
- * Вызов инструментов поддержан у OpenAI-совместимых провайдеров и Anthropic; картинки вложений видит модель с
+ * Вызов инструментов и картинки поддержаны у всех четырёх семейств API (OpenAI-совместимые, Anthropic, Gemini, Cohere); картинки вложений видит модель с
  * поддержкой изображений ([ByokRoute.vision]).
  *
  * Цикл как на сервере: инструменты каталога выполняются внутри потока (события [AgentEvent.Step]), инструменты телефона
@@ -60,7 +60,7 @@ internal class ByokAgentApi(
     }
 
     private fun routes(): List<ByokRoute> =
-        connector.allRoutes().filter { it.config.apiStyle == AiApiStyle.OPENAI || it.config.apiStyle == AiApiStyle.ANTHROPIC }
+        connector.allRoutes()
 
     /** Есть ли подключение, на котором агент может работать. */
     fun available(): Boolean = routes().isNotEmpty()
