@@ -1,5 +1,31 @@
 # Vetro changelog
 
+## v3.8.3-Alpha — December 10, 2026
+
+App version: `v3.8.3-Alpha`. Android version code: `383`.
+
+### Fixed
+
+- A title you have just added from search no longer opens with every episode marked as watched, and an episode you have watched only a third of is no longer marked either. The episode counter of a new title is the total number of episodes, not what you watched, so the episode list now reads progress only from playback and your manual marks.
+- A new title whose season has fully aired no longer gets the "Watched" status on its own; it stays "Not started" until you watch something.
+- Progress pulled from Shikimori and AniList is written as watched episodes for new titles, and a push sends the number of episodes you actually watched instead of the total.
+
+### Changed
+
+- Subscriptions are gone. The AI agent, subtitle translation and speech recognition run on your own key; without a key they ask you to connect AI in settings. Subtitle search and files are served to every install by the server.
+- The card at the top of Settings is now "AI connection": it shows the connected provider or "None" with a "Connect" / "Change" button.
+
+### New
+
+- The agent on your own key works with Gemini and Cohere keys (tool calls).
+- Cloud speech recognition works on any own key that supports it: OpenRouter, Groq, OpenAI, Together, DeepInfra, Mistral and Gemini.
+- The collapsed audiobook pill is tappable right under the status bar, and its keyline takes the colour of the cover.
+
+### Known limits
+
+- Not tried on a phone yet: the watched marks on new titles, the sync of progress for new titles, the pill tap zone.
+- A count typed by hand into a new title in the edit screen is ignored by the episode list; mark episodes in the list instead. The cloud backup and MyAnimeList sync still carry the old counter.
+
 ## v3.8.2-Alpha — December 10, 2026
 
 App version: `v3.8.2-Alpha`. Android version code: `382`.
