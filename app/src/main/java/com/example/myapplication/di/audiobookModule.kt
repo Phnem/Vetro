@@ -141,6 +141,7 @@ val audiobookModule = module {
             connector = get(),
             endpoint = get(),
             loadTools = { context.assets.open("byok/agent-tools.json").bufferedReader().use { it.readText() } },
+            catalog = com.example.myapplication.agent.ByokCatalog(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(context)),
         )
     }
     single<com.example.myapplication.agent.AgentApi> {

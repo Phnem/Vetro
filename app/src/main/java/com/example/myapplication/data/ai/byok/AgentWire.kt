@@ -37,11 +37,24 @@ object AgentWire {
 
     private fun fence(s: String) = s.replace("</attachment", "<" + '\\' + "/attachment")
 
+    private val imageMime = setOf("image/jpeg", "image/png", "image/webp", "image/gif")
+    private val base64 = Regex("^[A-Za-z0-9+/]+={0,2}$")
+
+    /** Картинки вложений сообщения: (mime, base64) только допустимого вида; остальные отбрасываются. */
+    internal fun images(m: JsonObject): List<Pair<String, String>> = (m["attachments"] as? JsonArray).orEmpty().mapNotNull { entry ->
+        val a = entry as? JsonObject ?: return@mapNotNull null
+        if (a.str("kind") != "image") return@mapNotNull null
+        val mime = a.str("mime")?.takeIf { it in imageMime } ?: return@mapNotNull null
+        val data = a.str("data_b64")?.takeIf { it.isNotEmpty() && base64.matches(it) } ?: return@mapNotNull null
+        mime to data
+    }
+
     /**
-     * Текст сообщения пользователя вместе с вложениями: тайтл и текстовый файл завёрнуты в `<attachment>` как данные,
-     * картинки в этот путь не передаются (помечаются, чтобы модель не выдумывала их содержимое).
+     * Текст сообщения пользователя вместе с вложениями: тайтл и текстовый файл завёрнуты в `<attachment>` как данные.
+     * Картинка при [withImages] уходит отдельной частью запроса (метка остаётся в тексте), иначе помечается как недоступная,
+     * чтобы модель не выдумывала её содержимое.
      */
-    fun userText(m: JsonObject): String {
+    fun userText(m: JsonObject, withImages: Boolean = false): String {
         val base = m.str("content").orEmpty()
         val attachments = (m["attachments"] as? JsonArray).orEmpty().mapNotNull { entry ->
             val a = entry as? JsonObject ?: return@mapNotNull null
@@ -51,19 +64,51 @@ object AgentWire {
                     """<attachment kind="title">${fence(a.str("title").orEmpty())}${if (bits.isEmpty()) "" else " (${bits.joinToString(", ")})"}</attachment>"""
                 }
                 "file" -> """<attachment kind="file" name="${fence(a.str("name") ?: "file")}">${fence(a.str("text").orEmpty())}</attachment>"""
-                "image" -> """<attachment kind="image"/> (the image is not available to this model)"""
+                "image" -> if (withImages && images(m).isNotEmpty()) """<attachment kind="image"/>""" else """<attachment kind="image"/> (the image is not available to this model)"""
                 else -> null
             }
         }
         return (listOf(base) + attachments).filter { it.isNotEmpty() }.joinToString("\n")
     }
 
-    /** Сообщения для OpenAI-совместимого API: только поля, которые провайдер знает (вложения и служебные ключи отброшены). */
-    fun openAiMessages(system: String, messages: List<JsonObject>): JsonArray = buildJsonArray {
+    /** Индекс последнего сообщения пользователя: картинки видит модель только в текущем вопросе, как у серверного агента. */
+    private fun lastUser(messages: List<JsonObject>) = messages.indexOfLast { it.str("role") == "user" }
+
+    /**
+     * Сообщения для OpenAI-совместимого API: только поля, которые провайдер знает (вложения и служебные ключи отброшены).
+     * [vision]: картинки текущего вопроса идут частями `image_url`.
+     */
+    fun openAiMessages(system: String, messages: List<JsonObject>, vision: Boolean = false): JsonArray = buildJsonArray {
         add(buildJsonObject { put("role", "system"); put("content", system) })
-        for (m in messages) {
+        val current = lastUser(messages)
+        for ((index, m) in messages.withIndex()) {
             when (m.str("role")) {
-                "user" -> add(buildJsonObject { put("role", "user"); put("content", userText(m)) })
+                "user" -> {
+                    val pics = if (vision && index == current) images(m) else emptyList()
+                    add(
+                        buildJsonObject {
+                            put("role", "user")
+                            if (pics.isEmpty()) {
+                                put("content", userText(m))
+                            } else {
+                                put(
+                                    "content",
+                                    buildJsonArray {
+                                        add(buildJsonObject { put("type", "text"); put("text", userText(m, withImages = true).ifBlank { "(image)" }) })
+                                        pics.forEach { (mime, data) ->
+                                            add(
+                                                buildJsonObject {
+                                                    put("type", "image_url")
+                                                    putJsonObject("image_url") { put("url", "data:$mime;base64,$data") }
+                                                },
+                                            )
+                                        }
+                                    },
+                                )
+                            }
+                        },
+                    )
+                }
                 "assistant" -> add(
                     buildJsonObject {
                         put("role", "assistant")
@@ -108,14 +153,15 @@ object AgentWire {
     }
 
     /** Разговор в формате Anthropic Messages: вызовы — блоки `tool_use`, результаты подряд — один user-ход из `tool_result`. */
-    fun anthropicMessages(messages: List<JsonObject>): JsonArray = buildJsonArray {
+    fun anthropicMessages(messages: List<JsonObject>, vision: Boolean = false): JsonArray = buildJsonArray {
         var results = mutableListOf<JsonObject>()
+        val current = lastUser(messages)
         fun flush(out: JsonArrayBuilder) {
             if (results.isEmpty()) return
             out.add(buildJsonObject { put("role", "user"); put("content", JsonArray(results)) })
             results = mutableListOf()
         }
-        for (m in messages) {
+        for ((index, m) in messages.withIndex()) {
             when (m.str("role")) {
                 "tool" -> results += buildJsonObject {
                     put("type", "tool_result")
@@ -124,7 +170,34 @@ object AgentWire {
                 }
                 "user" -> {
                     flush(this)
-                    add(buildJsonObject { put("role", "user"); put("content", userText(m).ifBlank { "(empty)" }) })
+                    val pics = if (vision && index == current) images(m) else emptyList()
+                    if (pics.isEmpty()) {
+                        add(buildJsonObject { put("role", "user"); put("content", userText(m).ifBlank { "(empty)" }) })
+                    } else {
+                        add(
+                            buildJsonObject {
+                                put("role", "user")
+                                put(
+                                    "content",
+                                    buildJsonArray {
+                                        pics.forEach { (mime, data) ->
+                                            add(
+                                                buildJsonObject {
+                                                    put("type", "image")
+                                                    putJsonObject("source") {
+                                                        put("type", "base64")
+                                                        put("media_type", mime)
+                                                        put("data", data)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                        add(buildJsonObject { put("type", "text"); put("text", userText(m, withImages = true).ifBlank { "(image)" }) })
+                                    },
+                                )
+                            },
+                        )
+                    }
                 }
                 "assistant" -> {
                     flush(this)

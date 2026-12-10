@@ -202,6 +202,7 @@ class AiLlmEndpoint(
         messages: List<JsonObject>,
         tools: List<JsonObject>,
         maxTokens: Int = DEFAULT_MAX_TOKENS,
+        vision: Boolean = false,
     ): Result<ToolTurn> = runSuspendCatching {
         val key = apiKey.trim()
         require(key.isNotEmpty() || config.keyOptional) { "Empty API key" }
@@ -209,7 +210,7 @@ class AiLlmEndpoint(
         val body = when (config.apiStyle) {
             AiApiStyle.OPENAI -> buildJsonObject {
                 put("model", useModel)
-                put("messages", AgentWire.openAiMessages(system, messages))
+                put("messages", AgentWire.openAiMessages(system, messages, vision))
                 if (tools.isNotEmpty()) {
                     put("tools", AgentWire.openAiTools(tools))
                     put("tool_choice", "auto")
@@ -219,7 +220,7 @@ class AiLlmEndpoint(
                 put("model", useModel)
                 put("max_tokens", maxTokens)
                 put("system", system)
-                put("messages", AgentWire.anthropicMessages(messages))
+                put("messages", AgentWire.anthropicMessages(messages, vision))
                 if (tools.isNotEmpty()) put("tools", AgentWire.anthropicTools(tools))
             }
             AiApiStyle.GEMINI, AiApiStyle.COHERE -> error("${config.label}: tool calling is not supported for this API family yet")
