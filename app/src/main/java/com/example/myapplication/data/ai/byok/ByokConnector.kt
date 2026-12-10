@@ -7,6 +7,8 @@ import com.example.myapplication.data.ai.AiHttpException
 import com.example.myapplication.data.ai.AiLlmEndpoint
 import com.example.myapplication.data.ai.AiRateLimitException
 import com.example.myapplication.data.ai.EndpointConfig
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 /** Итог проверки подключения: статус и (если ключ принят) список моделей, доступных этому подключению. */
 data class ConnectionCheck(val outcome: ProbeOutcome, val models: List<ModelInfo>)
@@ -42,6 +44,9 @@ class ByokConnector(
     val specs: List<ProviderSpec> get() = registry.selectable()
 
     fun spec(id: String?): ProviderSpec? = registry.byId(id)
+
+    /** Срабатывает, когда набор подключений меняется (ключ добавили, убрали, заменили), в том числе в старом хранилище. */
+    val changes: Flow<Unit> get() = combine(vault.profiles, legacy.connectedProviders) { _, _ -> }
 
     /** Локально, без сети. */
     fun classify(rawKey: String): FingerprintResult = registry.engine.classify(rawKey)

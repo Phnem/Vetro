@@ -288,6 +288,59 @@ class AiLlmEndpoint(
         text
     }
 
+    /**
+     * Распознавание речи через Gemini: звук уходит в `generateContent` как `inlineData`, модель отвечает JSON-массивом
+     * реплик с метками времени. Возвращает сырой текст ответа модели; разбирает его вызывающий.
+     */
+    suspend fun transcribeGemini(
+        config: EndpointConfig,
+        apiKey: String,
+        model: String,
+        wav: ByteArray,
+        language: String?,
+    ): Result<String> = runSuspendCatching {
+        val key = apiKey.trim()
+        require(key.isNotEmpty()) { "Empty API key" }
+        val hint = language?.let { " The language is \"$it\"." }.orEmpty()
+        val body = buildJsonObject {
+            putJsonArray("contents") {
+                add(
+                    buildJsonObject {
+                        put("role", "user")
+                        putJsonArray("parts") {
+                            add(
+                                buildJsonObject {
+                                    put(
+                                        "text",
+                                        "Transcribe the speech in this audio verbatim, in the language spoken.$hint " +
+                                            "Return only a JSON array of segments: [{\"start\": seconds, \"end\": seconds, \"text\": \"...\"}], " +
+                                            "with start and end in seconds from the beginning of this audio. No commentary.",
+                                    )
+                                },
+                            )
+                            add(
+                                buildJsonObject {
+                                    putJsonObject("inlineData") {
+                                        put("mimeType", "audio/wav")
+                                        put("data", java.util.Base64.getEncoder().encodeToString(wav))
+                                    }
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+            putJsonObject("generationConfig") {
+                put("responseMimeType", "application/json")
+                put("maxOutputTokens", 8192)
+                if (model.contains("2.5") && !model.contains("pro")) {
+                    putJsonObject("thinkingConfig") { put("thinkingBudget", 0) }
+                }
+            }
+        }
+        parseChatText(config, postRaw(config, key, model, body))
+    }
+
     // region HTTP
 
     private suspend fun postChat(
