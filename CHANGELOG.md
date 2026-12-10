@@ -1,5 +1,28 @@
 # Vetro changelog
 
+## v3.8.2-Alpha — December 10, 2026
+
+App version: `v3.8.2-Alpha`. Android version code: `382`.
+
+Note: the earlier alphas published as v3.7.10-Alpha and v3.7.11-Alpha now carry the tags v3.8.0-Alpha and v3.8.1-Alpha.
+
+### New
+
+- The AI agent on your own key now searches the Vetro catalogue, shows title cards with covers and "Details" / "Add" buttons, and can add a title to your collection. Collection answers are cards too, with "Open" and, for duplicates, "Keep this one".
+- The agent on your own key sees attached images when the connected model supports images (OpenAI-compatible and Anthropic).
+- Audiobook mini player: the collapsed state is a pill around the front camera with the cover on one side and the sound bars on the other; the expanded card sits under the camera.
+- A swipe or a tap on anything else while the player is expanded collapses it back to the pill.
+- Island notifications get a thin adaptive keyline on dark backgrounds, tinted with the colour of the activity (orange while playing, white when paused); on light backgrounds the island stays plain black.
+
+### Changed
+
+- The dark theme background is now #141211 by default. The black shade switches and the AMOLED island switch are gone from the Developer section.
+
+### Known limits
+
+- Not tried on a phone yet: the pill geometry around the camera on different devices, the outside-touch collapse, the keyline colours, catalogue search and images in the agent on your own key.
+- No Gemini or Cohere keys in the agent yet; speech recognition on other providers' keys is still missing.
+
 ## v3.7.11-Alpha — December 9, 2026
 
 App version: `v3.7.11-Alpha`. Android version code: `381`.
