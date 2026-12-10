@@ -1,6 +1,11 @@
 package com.example.myapplication.domain.seasons
 
 import com.example.myapplication.data.models.AiringProgress
+import com.example.myapplication.data.models.Anime
+import com.example.myapplication.data.models.MediaType
+import com.example.myapplication.data.models.NOT_STARTED_DEFAULT_SINCE_MILLIS
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -86,6 +91,53 @@ class SeasonEpisodePositionTest {
         assertEquals("запись первого сезона целиком", SeasonEpisode(1, 11), watchedPositionFromCount(11, seasons, ownSeasonNumber = 1))
         assertEquals("ровно конец сезона", SeasonEpisode(1, 11), watchedPositionFromCount(11, seasons))
         assertEquals("следующая серия — первая нового", SeasonEpisode(2, 1), watchedPositionFromCount(12, seasons))
+    }
+
+    private fun title(dateAdded: Long, mediaType: MediaType = MediaType.ANIME) = Anime(
+        id = "a", title = "T", episodes = 12, rating = 0f, imageFileName = null,
+        orderIndex = 0, dateAdded = dateAdded, mediaType = mediaType,
+    )
+
+    @Test
+    fun `counter of a title added from search after 3_4_9 is not a watched mark`() {
+        val fresh = title(NOT_STARTED_DEFAULT_SINCE_MILLIS)
+        assertFalse(fresh.counterIsWatchedMark())
+        assertTrue(fresh.progressLivesInPlayback())
+        assertTrue(title(NOT_STARTED_DEFAULT_SINCE_MILLIS - 1).counterIsWatchedMark())
+        assertFalse(title(NOT_STARTED_DEFAULT_SINCE_MILLIS - 1).progressLivesInPlayback())
+    }
+
+    @Test
+    fun `series and movies never read the counter as watched and never move progress to playback`() {
+        for (type in listOf(MediaType.SERIES, MediaType.MOVIE)) {
+            assertFalse(title(0L, type).counterIsWatchedMark())
+            assertFalse(title(NOT_STARTED_DEFAULT_SINCE_MILLIS, type).progressLivesInPlayback())
+        }
+    }
+
+    @Test
+    fun `watched count expands into single episodes across seasons`() {
+        val seasons = listOf(season(1, 3), season(2, 3))
+        assertEquals(emptyList<SeasonEpisode>(), watchedEpisodesFromCount(0, seasons))
+        assertEquals(listOf(SeasonEpisode(1, 1), SeasonEpisode(1, 2)), watchedEpisodesFromCount(2, seasons))
+        assertEquals(
+            listOf(SeasonEpisode(1, 1), SeasonEpisode(1, 2), SeasonEpisode(1, 3), SeasonEpisode(2, 1)),
+            watchedEpisodesFromCount(4, seasons),
+        )
+        assertEquals(
+            "без расклада — серии первого сезона",
+            listOf(SeasonEpisode(1, 1), SeasonEpisode(1, 2)),
+            watchedEpisodesFromCount(2, emptyList()),
+        )
+    }
+
+    @Test
+    fun `own season counter marks only that season`() {
+        val seasons = listOf(season(1, 3), season(2, 3))
+        assertEquals(
+            listOf(SeasonEpisode(2, 1), SeasonEpisode(2, 2)),
+            watchedEpisodesFromCount(2, seasons, ownSeasonNumber = 2),
+        )
     }
 
     @Test

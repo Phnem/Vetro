@@ -1,6 +1,9 @@
 package com.example.myapplication.domain.seasons
 
 import com.example.myapplication.data.models.AiringProgress
+import com.example.myapplication.data.models.Anime
+import com.example.myapplication.data.models.MediaType
+import com.example.myapplication.data.models.NOT_STARTED_DEFAULT_SINCE_MILLIS
 
 /** Позиция внутри тайтла: сезон и номер серии в этом сезоне («S3 E5»). */
 data class SeasonEpisode(val season: Int, val episode: Int) {
@@ -95,6 +98,41 @@ fun watchedPositionFromCount(count: Int, seasons: List<SeasonInfo>, ownSeasonNum
     }
     val last = regular.last()
     return SeasonEpisode(last.seasonNumber, last.episodes)
+}
+
+/**
+ * Читать ли `Anime.episodes` как «сколько просмотрено».
+ *
+ * У тайтла, добавленного из поиска после [NOT_STARTED_DEFAULT_SINCE_MILLIS], счётчик стартует с
+ * ОБЩЕГО числа серий (на нём держатся проверка новых серий и знаменатель карточки), а не с
+ * нуля, и «просмотрено» он не означает: иначе свежедобавленное аниме открывалось с отмеченными
+ * всеми сериями. Для них прогресс живёт только в `EpisodePlaybackStore`, а принятое с Shikimori,
+ * AniList и MAL записывается туда же ([watchedEpisodesFromCount]). Старая коллекция заводилась
+ * уже просмотренной, её счётчик остаётся отметкой.
+ */
+fun Anime.counterIsWatchedMark(): Boolean =
+    mediaType != MediaType.SERIES && mediaType != MediaType.MOVIE && dateAdded < NOT_STARTED_DEFAULT_SINCE_MILLIS
+
+/** Счётчик пришёл снаружи и сам по себе «просмотрено» не значит: его надо развернуть в отметки серий. */
+fun Anime.progressLivesInPlayback(): Boolean =
+    mediaType != MediaType.SERIES && mediaType != MediaType.MOVIE && dateAdded >= NOT_STARTED_DEFAULT_SINCE_MILLIS
+
+/**
+ * Счётчик просмотренных → отдельные серии «сезон/серия» (обратное к [watchedPositionFromCount]).
+ * Без расклада сезонов — серии первого сезона: у сезонных записей счётчик так и считается.
+ */
+fun watchedEpisodesFromCount(count: Int, seasons: List<SeasonInfo>, ownSeasonNumber: Int? = null): List<SeasonEpisode> {
+    if (count <= 0) return emptyList()
+    val position = watchedPositionFromCount(count, seasons, ownSeasonNumber)
+        ?: return (1..count).map { SeasonEpisode(1, it) }
+    val regular = seasons.filter { !it.isSpecial && it.episodes > 0 }.sortedBy { it.seasonNumber }
+    // Счётчик собственного сезона записи («Season 3»): отмечаем только его серии.
+    val own = regular.firstOrNull { it.seasonNumber == ownSeasonNumber }
+    if (own != null && count <= own.episodes) return (1..count).map { SeasonEpisode(own.seasonNumber, it) }
+    return regular.filter { it.seasonNumber <= position.season }.flatMap { season ->
+        val last = if (season.seasonNumber == position.season) position.episode else season.episodes
+        (1..last).map { SeasonEpisode(season.seasonNumber, it) }
+    }
 }
 
 /**

@@ -35,6 +35,19 @@ class CardProgressTest {
     }
 
     @Test
+    fun `a fully released season alone does not make a new title completed`() {
+        // Полоска выхода закрыта (вышло 12 из 12), но тайтл не смотрели: это про выпуск, не про просмотр.
+        val released = info(aired = 12, total = 12, kind = CardProgressKind.AIRING)
+        assertEquals(WatchStatus.NOT_STARTED, released.autoWatchStatus(NEW))
+        assertEquals("старая коллекция остаётся просмотренной", WatchStatus.COMPLETED, released.autoWatchStatus(OLD))
+    }
+
+    @Test
+    fun `an airing title still counts as being watched while episodes are coming`() {
+        assertEquals(WatchStatus.WATCHING, info(aired = 5, total = 12, kind = CardProgressKind.AIRING).autoWatchStatus(NEW))
+    }
+
+    @Test
     fun `a title in the middle of its season is being watched`() {
         assertEquals(WatchStatus.WATCHING, info(aired = 6, total = 12).autoWatchStatus(OLD))
     }

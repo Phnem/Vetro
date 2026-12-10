@@ -6,6 +6,7 @@ import com.example.myapplication.data.local.SeriesSeasonsStore
 import com.example.myapplication.data.models.MediaType
 import com.example.myapplication.data.models.effectiveWatchStatus
 import com.example.myapplication.domain.seasons.SeasonEpisode
+import com.example.myapplication.domain.seasons.counterIsWatchedMark
 import com.example.myapplication.domain.seasons.regularSeasons
 import com.example.myapplication.domain.seasons.watchedThroughPosition
 import com.example.myapplication.domain.status.AutoWatchStatusResolver
@@ -95,7 +96,7 @@ class AbandonedTitleReminder(
                 ?: return@mapNotNull null
             // Место остановки то же, что в списке серий: у аниме учитывается и счётчик тайтла.
             val furthest = watchedThroughPosition(
-                countsAsWatched = anime.mediaType == MediaType.ANIME,
+                countsAsWatched = anime.mediaType == MediaType.ANIME && anime.counterIsWatchedMark(),
                 count = anime.episodes,
                 seasons = seasons,
                 ownSeasonNumber = seasons.firstOrNull { s ->

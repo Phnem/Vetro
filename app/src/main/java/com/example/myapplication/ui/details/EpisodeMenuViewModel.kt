@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.data.models.Anime
 import com.example.myapplication.domain.seasons.SeasonInfo
+import com.example.myapplication.domain.seasons.counterIsWatchedMark
 import com.example.myapplication.localplayer.model.LocalEpisode
 import com.example.myapplication.media.MediaGateway
 import com.example.myapplication.media.download.DownloadedSkipStore
@@ -918,7 +919,7 @@ class EpisodeMenuViewModel(
         // Тот же расчёт, что у карточки главной (HomeViewModel.watchedMarks): у сериалов счётчик
         // означает «вышло», а не «посмотрено», и в отметку не входит.
         return com.example.myapplication.domain.seasons.watchedThroughPosition(
-            countsAsWatched = anime.mediaType != MediaType.SERIES && anime.mediaType != MediaType.MOVIE,
+            countsAsWatched = anime.counterIsWatchedMark(),
             count = anime.episodes,
             seasons = seasons,
             ownSeasonNumber = ownSeason,

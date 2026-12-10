@@ -12,7 +12,13 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.content.edit
 import com.example.myapplication.data.local.AnimeLocalDataSource
+import com.example.myapplication.data.local.SeasonEpisodesStore
 import com.example.myapplication.data.models.Anime
+import com.example.myapplication.domain.seasons.progressLivesInPlayback
+import com.example.myapplication.domain.seasons.regularSeasons
+import com.example.myapplication.domain.seasons.watchedEpisodesFromCount
+import com.example.myapplication.media.progress.EpisodePlaybackStore
+import com.example.myapplication.media.progress.PlaybackEpisodeKey
 import com.example.myapplication.data.repository.AnimeRepository
 import com.example.myapplication.domain.search.AddFromApiUseCase
 import com.example.myapplication.network.AniListFlatListEntry
@@ -64,6 +70,8 @@ class ExternalListSyncCoordinator(
     private val animeLocalDataSource: AnimeLocalDataSource,
     private val animeRepository: AnimeRepository,
     private val addFromApiUseCase: AddFromApiUseCase,
+    private val episodePlaybackStore: EpisodePlaybackStore,
+    private val seasonEpisodesStore: SeasonEpisodesStore,
     private val shikiRateLimiter: TokenBucketRateLimiter,
     private val aniListRemoteDataSource: AniListRemoteDataSource,
     rootHttpClient: OkHttpClient,
@@ -406,6 +414,48 @@ class ExternalListSyncCoordinator(
         )
     }
 
+    /**
+     * Принятый с сервиса прогресс. У тайтла, чей счётчик «просмотрено» не означает (добавлен
+     * из поиска, счётчик = всего серий), отмечаются сами серии в прогрессе воспроизведения;
+     * счётчик не трогаем — на нём держатся проверка новых серий и знаменатель карточки.
+     */
+    private suspend fun applyRemoteProgress(local: Anime, count: Int) {
+        if (!local.progressLivesInPlayback()) {
+            animeLocalDataSource.updateAnime(local.copy(episodes = count))
+            return
+        }
+        val seasons = seasonEpisodesStore.entryFor(local.id).regularSeasons()
+        val ownSeason = seasons.firstOrNull { s ->
+            (local.anilistId != null && s.anilistId == local.anilistId) || (local.malId != null && s.malId == local.malId)
+        }?.seasonNumber
+        val existing = episodePlaybackStore.snapshotAll(listOf(local.id))[local.id].orEmpty()
+        // Серии, которые человек уже снял или досмотрел сам, не трогаем.
+        val keys = watchedEpisodesFromCount(count, seasons, ownSeason)
+            .map { PlaybackEpisodeKey(it.season, it.episode) }
+            .filter { key -> existing[key] == null || (existing[key]?.watched != true && existing[key]?.unwatched != true) }
+        episodePlaybackStore.markWatched(local.id, keys)
+    }
+
+    /** Сервис ушёл дальше локального прогресса? У новых тайтлов сравнение идёт с отметками серий, а не со счётчиком. */
+    private suspend fun remoteProgressAhead(local: Anime, count: Int): Boolean {
+        if (!local.progressLivesInPlayback()) return count > local.episodes
+        return count > watchedCountOf(local)
+    }
+
+    private suspend fun watchedCountOf(local: Anime): Int =
+        episodePlaybackStore.snapshotAll(listOf(local.id))[local.id].orEmpty().values.count { it.watched }
+
+    /** Для отправки: у новых тайтлов счётчик «всего серий» подменяется числом реально просмотренных. */
+    private suspend fun List<Anime>.withWatchedCounts(): List<Anime> {
+        val live = filter { it.progressLivesInPlayback() }
+        if (live.isEmpty()) return this
+        val progress = episodePlaybackStore.snapshotAll(live.map { it.id })
+        return map { anime ->
+            if (!anime.progressLivesInPlayback()) anime
+            else anime.copy(episodes = progress[anime.id].orEmpty().values.count { it.watched })
+        }
+    }
+
     private suspend fun runPullShikimori(): SyncResultSummary {
         val snapshot = fetchShikimoriSnapshot()
         val rates = snapshot.rates
@@ -428,9 +478,9 @@ class ExternalListSyncCoordinator(
                     localList = animeLocalDataSource.getAllAnimeList()
                 } else errors++
             } else {
-                if (remote.episodes > local.episodes) {
+                if (remoteProgressAhead(local, remote.episodes)) {
                     runSuspendCatching {
-                        animeLocalDataSource.updateAnime(local.copy(episodes = remote.episodes))
+                        applyRemoteProgress(local, remote.episodes)
                     }.onSuccess { updated++ }
                         .onFailure {
                             errors++
@@ -446,7 +496,7 @@ class ExternalListSyncCoordinator(
 
     private suspend fun runPushShikimori(): SyncResultSummary {
         val snapshot = fetchShikimoriSnapshot()
-        val localList = animeLocalDataSource.getAllAnimeList()
+        val localList = animeLocalDataSource.getAllAnimeList().withWatchedCounts()
         val usedRemoteRateIds = mutableSetOf<Int>()
         val total = localList.size.coerceAtLeast(1)
         var pushed = 0
@@ -524,10 +574,9 @@ class ExternalListSyncCoordinator(
                 } else errors++
             } else {
                 usedLocalIds.add(local.id)
-                val nextEpisodes = maxOf(local.episodes, remote.episodes)
-                if (nextEpisodes > local.episodes) {
+                if (remoteProgressAhead(local, remote.episodes)) {
                     runSuspendCatching {
-                        animeLocalDataSource.updateAnime(local.copy(episodes = nextEpisodes))
+                        applyRemoteProgress(local, remote.episodes)
                     }.onSuccess { updated++ }
                         .onFailure {
                             errors++
@@ -540,7 +589,7 @@ class ExternalListSyncCoordinator(
         }
 
         // 2) local -> remote (missing + max progress)
-        val localAfterPull = animeLocalDataSource.getAllAnimeList()
+        val localAfterPull = animeLocalDataSource.getAllAnimeList().withWatchedCounts()
         val remoteAfterPull = fetchShikimoriSnapshot().rates
         val usedRemoteRateIds = mutableSetOf<Int>()
         localAfterPull.forEach { local ->
@@ -654,8 +703,8 @@ class ExternalListSyncCoordinator(
                 )
                 val inserted = animeLocalDataSource.getAllAnimeList()
                     .firstOrNull { local -> TitleMatcher.isMatch(local.title, candidates) }
-                if (inserted != null && progress > inserted.episodes) {
-                    runSuspendCatching { animeLocalDataSource.updateAnime(inserted.copy(episodes = progress)) }
+                if (inserted != null && remoteProgressAhead(inserted, progress)) {
+                    runSuspendCatching { applyRemoteProgress(inserted, progress) }
                         .onFailure { e -> Log.w(TAG, "Failed to apply AniList progress for $mediaId", e) }
                 }
                 true
@@ -748,9 +797,9 @@ class ExternalListSyncCoordinator(
                     localList = animeLocalDataSource.getAllAnimeList()
                 } else errors++
             } else {
-                if (remote.progress > local.episodes) {
+                if (remoteProgressAhead(local, remote.progress)) {
                     runSuspendCatching {
-                        animeLocalDataSource.updateAnime(local.copy(episodes = remote.progress))
+                        applyRemoteProgress(local, remote.progress)
                     }.onSuccess { updated++ }
                         .onFailure {
                             errors++
@@ -767,7 +816,7 @@ class ExternalListSyncCoordinator(
     private suspend fun runPushAnilist(): SyncResultSummary {
         val token = anilistAccessToken() ?: error("AniList token missing")
         val remotes = fetchAnilistFlatList(token)
-        val localList = animeLocalDataSource.getAllAnimeList()
+        val localList = animeLocalDataSource.getAllAnimeList().withWatchedCounts()
         val usedMediaIds = mutableSetOf<Int>()
         val total = localList.size.coerceAtLeast(1)
         var pushed = 0
@@ -817,10 +866,9 @@ class ExternalListSyncCoordinator(
                 } else errors++
             } else {
                 usedLocalIds.add(local.id)
-                val nextEpisodes = maxOf(local.episodes, remote.progress)
-                if (nextEpisodes > local.episodes) {
+                if (remoteProgressAhead(local, remote.progress)) {
                     runSuspendCatching {
-                        animeLocalDataSource.updateAnime(local.copy(episodes = nextEpisodes))
+                        applyRemoteProgress(local, remote.progress)
                     }.onSuccess { updated++ }
                         .onFailure {
                             errors++
@@ -832,7 +880,7 @@ class ExternalListSyncCoordinator(
             }
         }
 
-        val localAfterPull = animeLocalDataSource.getAllAnimeList()
+        val localAfterPull = animeLocalDataSource.getAllAnimeList().withWatchedCounts()
         val remoteAfterPull = fetchAnilistFlatList(token)
         val usedMediaIds = mutableSetOf<Int>()
         localAfterPull.forEach { local ->
@@ -969,9 +1017,9 @@ class ExternalListSyncCoordinator(
                 val inserted = animeLocalDataSource.getAllAnimeList().firstOrNull { local ->
                     TitleMatcher.isMatch(local.title, listOfNotNull(remote.titleRu, remote.titleEn))
                 }
-                if (inserted != null && remote.episodes > inserted.episodes) {
+                if (inserted != null && remoteProgressAhead(inserted, remote.episodes)) {
                     runSuspendCatching {
-                        animeLocalDataSource.updateAnime(inserted.copy(episodes = remote.episodes))
+                        applyRemoteProgress(inserted, remote.episodes)
                     }.onFailure { Log.w(TAG, "Failed to apply remote progress for $query", it) }
                 }
                 true

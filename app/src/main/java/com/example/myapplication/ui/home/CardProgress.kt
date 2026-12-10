@@ -81,5 +81,9 @@ internal fun AiringCardInfo?.autoWatchStatus(addedAt: Long): WatchStatus {
     if (this == null) return defaultWatchStatusFor(addedAt)
     val total = totalEpisodes
     val inProgress = total == null || airedEpisodes < total
+    // Полоска выхода закрыта («сезон вышел целиком») — это про выпуск серий, а не про просмотр:
+    // смотреть тайтл человек мог и не начинать. Без этого свежедобавленное завершённое аниме
+    // сразу получало «Просмотрено».
+    if (!inProgress && kind == CardProgressKind.AIRING) return defaultWatchStatusFor(addedAt)
     return if (inProgress) WatchStatus.WATCHING else WatchStatus.COMPLETED
 }
