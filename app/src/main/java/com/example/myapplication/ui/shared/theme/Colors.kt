@@ -71,11 +71,8 @@ val TimeColor = BrandLightGray
 val RatingColor = BrandOrange
 val RankColor = BrandTan
 
-/**
- * Тёмная тема: чёрный базовый фон + нейтральные серые ступени. По умолчанию чистый #000000; в «Разработчике»
- * можно выбрать другой оттенок ([DevLook]) — поэтому это не константа, а чтение состояния.
- */
-val DarkBackground: Color get() = DevLook.darkBackground
+/** Тёмная тема: тёплый почти-чёрный базовый фон #141211 + нейтральные серые ступени. */
+val DarkBackground = Color(0xFF141211)
 val DarkSurface = Color(0xFF262626)
 val DarkSurfaceVariant = BrandDarkGray
 val DarkTextPrimary = Color(0xFFF9F9F9)

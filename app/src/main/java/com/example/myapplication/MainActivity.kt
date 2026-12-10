@@ -330,6 +330,17 @@ class MainActivity : FragmentActivity() {
         startedOnce = true
     }
 
+    /**
+     * Первое касание сообщается наблюдателю острова аудиокниг: раскрытая карточка сворачивается, если палец лёг
+     * мимо неё. Событие не перехватывается и идёт дальше как обычно.
+     */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            com.example.myapplication.audiobooks.ui.IslandTouchWatcher.listener?.invoke(ev.x, ev.y)
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

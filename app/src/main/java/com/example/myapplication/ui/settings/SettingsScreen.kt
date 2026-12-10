@@ -1258,11 +1258,6 @@ private fun DeveloperGroups(
                         },
                     )
                 },
-                // Три оттенка чёрного фона: переключатели взаимоисключающие (см. DevLookRows.kt).
-                { DevBlackShadeRow(1, strings.languageName == "RU", isDark, devIcon) },
-                { DevBlackShadeRow(2, strings.languageName == "RU", isDark, devIcon) },
-                { DevBlackShadeRow(3, strings.languageName == "RU", isDark, devIcon) },
-                { DevIslandAmoledRow(strings.languageName == "RU", isDark, devIcon) },
                 { DevBookIslandRow(strings.languageName == "RU", isDark, devIcon) },
                 {
                     IosRow(

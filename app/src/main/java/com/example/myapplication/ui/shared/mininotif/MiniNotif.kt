@@ -100,7 +100,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.myapplication.ui.shared.theme.BrandDeepRed
 import com.example.myapplication.ui.shared.theme.BrandGreen
 import com.example.myapplication.ui.shared.theme.BrandOrange
-import com.example.myapplication.ui.shared.theme.DevLook
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.ui.shared.theme.rememberReducedMotion
@@ -175,6 +174,11 @@ data class MiniNotifItem(
     val morphAfterMillis: Long = MiniNotif.MorphAfterMillis,
     /** Живая плашка загрузки: [text] кончается «...», и эти три точки рисуются волной. */
     val waveDots: Boolean = false,
+    /**
+     * Цвет тонкой окантовки острова на тёмном фоне; null — по виду плашки ([MiniNotifKind]): зелёный,
+     * оранжевый, красный или нейтральный.
+     */
+    val keylineTint: Color? = null,
 ) {
     internal fun sameMessageAs(other: MiniNotifItem) = text == other.text && kind == other.kind && card == other.card
 }
@@ -435,7 +439,8 @@ fun MiniNotifHost(
     var shown by remember { mutableStateOf<MiniNotifItem?>(null) }
     // Вид текущего показа фиксируется при появлении: переключатель посреди плашки её не ломает.
     var asIsland by remember { mutableStateOf(false) }
-    val onSurface = MaterialTheme.colorScheme.onSurface
+    // Остров чёрный, как камера, в любой теме: текст на нём светлый. Нижняя плашка берёт цвет темы.
+    val onSurface = if (asIsland) Color.White else MaterialTheme.colorScheme.onSurface
     val textStyle = MaterialTheme.typography.bodyMedium.copy(
         fontSize = 15.sp,
         lineHeight = 20.sp,
@@ -777,7 +782,7 @@ fun MiniNotifHost(
                 },
         ) {
             MiniNotifContent(
-                item = item, textStyle = textStyle, textMaxWidth = textMaxDp, isDark = isDark,
+                item = item, textStyle = textStyle, textMaxWidth = textMaxDp, isDark = isDark || asIsland,
                 cardStyles = cardStyles, cardWidth = cardWidth,
             )
         }
@@ -786,9 +791,10 @@ fun MiniNotifHost(
     // Поверхность и кромка общие у обоих видов.
     val surface = if (isDark) ObjectDark else ObjectLight
     val rim = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
-    // Экспериментальный AMOLED-остров (раздел «Разработчик»): в тёмной теме остров чёрный, как камера, и без кромки.
-    val amoledIsland = isDark && DevLook.islandAmoled
-    val islandSurface = if (amoledIsland) Color.Black else surface
+    // Остров всегда чёрный, как камера. Окантовка адаптивная: тонкая кромка появляется только на тёмном
+    // фоне (там чёрное сливается со страницей), на светлом чёрная плашка видна и так. Цвет кромки
+    // берётся из активности ([MiniNotifItem.keylineTint] или вид плашки), а у самой камеры гаснет.
+    val keyline = islandKeyline(shown, isDark)
 
     if (asIsland) {
         Box(modifier.fillMaxSize().onGloballyPositioned { hostOrigin = it.positionInWindow() }) {
@@ -812,17 +818,17 @@ fun MiniNotifHost(
                     }
                     .then(sized)
                     .clip(IslandShape)
-                    // Тот же серый, что у нижней плашки; у самой камеры чернеет, чтобы слиться с ней.
+                    // Чёрная заливка и тонкая кромка по фону; у самой камеры кромка гаснет, чтобы слиться с ней.
                     .drawBehind {
-                        // Куб: серый держится почти весь путь и пропадает у самого выреза.
+                        // Куб: кромка держится почти весь путь и пропадает у самого выреза.
                         val near = intoCamera.value.coerceIn(0f, 1f)
                         val black = near * near * near
-                        drawRect(lerp(islandSurface, Color.Black, black))
-                        // Половина обводки срезается клипом: видимая кромка — 1 dp. У чёрного острова кромки нет.
-                        if (!amoledIsland) {
+                        drawRect(Color.Black)
+                        if (keyline != null) {
+                            // Половина обводки срезается клипом: видимая кромка — 1 dp.
                             drawOutline(
                                 outline = IslandShape.createOutline(size, layoutDirection, this),
-                                color = rim,
+                                color = keyline,
                                 alpha = 1f - black,
                                 style = Stroke(2.dp.toPx()),
                             )

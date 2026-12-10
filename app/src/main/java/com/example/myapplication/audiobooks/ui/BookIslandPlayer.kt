@@ -74,9 +74,14 @@ import kotlinx.coroutines.isActive
 // прямоугольника острова, поэтому геометрия ([islandRect]) общая с AudiobookPlayerHost.
 // ==========================================
 
-/** Пилюля: ширина и высота. */
+/** Пилюля на устройстве без выреза камеры: ширина и высота; стоит под строкой состояния. */
 internal val IslandPillWidth = 172.dp
 internal val IslandPillHeight = 40.dp
+
+/** Пилюля вокруг камеры: сторона слева и справа от выреза (обложка / «волна») и запас сверху и снизу. */
+private val IslandPillSide = 44.dp
+private val IslandPillRim = 6.dp
+private val IslandPillMinHeight = 32.dp
 
 /** Раскрытая карточка: высота и боковой отступ от краёв экрана. */
 internal val IslandCardHeight = 216.dp
@@ -87,20 +92,62 @@ internal val IslandTopGap = 6.dp
 
 private val IslandCardRadius = 34.dp
 
-/** Прямоугольник острова при раскрытии [t] (0 — пилюля, 1 — карточка); обе формы стоят по центру экрана. */
-internal fun islandRect(t: Float, screenWidth: Float, top: Float, d: Density): Rect {
-    val pillW = with(d) { IslandPillWidth.toPx() }
-    val pillH = with(d) { IslandPillHeight.toPx() }
+/**
+ * Где стоит остров. Свёрнутый — пилюля вокруг выреза камеры (обложка слева от неё, «волна» справа), раскрытая
+ * карточка — под камерой, под строкой состояния, по центру экрана. Без выреза пилюля стоит там же, где карточка.
+ */
+internal class IslandGeometry(
+    val pillCenterX: Float,
+    val pillWidth: Float,
+    val pillHeight: Float,
+    val pillTop: Float,
+    val cardTop: Float,
+)
+
+/** [hole] — вырез камеры из `cameraHole` (px) или null; [cardTop] — верх карточки под строкой состояния. */
+internal fun islandGeometry(hole: Rect?, screenWidth: Float, cardTop: Float, d: Density): IslandGeometry {
+    if (hole == null) {
+        return IslandGeometry(
+            pillCenterX = screenWidth / 2f,
+            pillWidth = with(d) { IslandPillWidth.toPx() },
+            pillHeight = with(d) { IslandPillHeight.toPx() },
+            pillTop = cardTop,
+            cardTop = cardTop,
+        )
+    }
+    val h = maxOf(hole.height + with(d) { (IslandPillRim * 2).toPx() }, with(d) { IslandPillMinHeight.toPx() })
+    return IslandGeometry(
+        pillCenterX = hole.center.x,
+        pillWidth = hole.width + with(d) { (IslandPillSide * 2).toPx() },
+        pillHeight = h,
+        pillTop = (hole.center.y - h / 2f).coerceAtLeast(0f),
+        cardTop = cardTop,
+    )
+}
+
+/** Прямоугольник острова при раскрытии [t] (0 — пилюля вокруг камеры, 1 — карточка под ней). */
+internal fun islandRect(t: Float, g: IslandGeometry, screenWidth: Float, d: Density): Rect {
     val cardW = screenWidth - with(d) { (IslandCardMargin * 2).toPx() }
     val cardH = with(d) { IslandCardHeight.toPx() }
-    val w = lerp(pillW, cardW, t)
-    val h = lerp(pillH, cardH, t)
-    return Rect(screenWidth / 2f - w / 2f, top, screenWidth / 2f + w / 2f, top + h)
+    val cx = lerp(g.pillCenterX, screenWidth / 2f, t)
+    val w = lerp(g.pillWidth, cardW, t)
+    val h = lerp(g.pillHeight, cardH, t)
+    val top = lerp(g.pillTop, g.cardTop, t)
+    return Rect(cx - w / 2f, top, cx + w / 2f, top + h)
 }
 
 /** Радиус углов острова: пилюля — полукруг, карточка — крупное скругление. */
-internal fun islandRadius(t: Float, d: Density): Float =
-    lerp(with(d) { IslandPillHeight.toPx() } / 2f, with(d) { IslandCardRadius.toPx() }, t.coerceIn(0f, 1f))
+internal fun islandRadius(t: Float, g: IslandGeometry, d: Density): Float =
+    lerp(g.pillHeight / 2f, with(d) { IslandCardRadius.toPx() }, t.coerceIn(0f, 1f))
+
+/**
+ * Касания, начавшиеся где угодно в окне. `MainActivity` отдаёт сюда каждое первое касание, не перехватывая его:
+ * раскрытая карточка острова сворачивается, когда палец лёг мимо неё (листают коллекцию, жмут другой экран).
+ */
+internal object IslandTouchWatcher {
+    @Volatile
+    var listener: ((x: Float, y: Float) -> Unit)? = null
+}
 
 private const val Bars = 7
 private const val BarStepUs = 35_000L
@@ -117,6 +164,9 @@ internal fun BookIslandPlayer(
     strings: PlayerStrings,
     rect: () -> Rect,
     t: () -> Float,
+    radius: () -> Float,
+    /** Цвет тонкой окантовки на тёмном фоне; null на светлом, где чёрный остров виден и без неё. */
+    keyline: Color?,
     cardWidth: Dp,
     onOpenChange: (Boolean) -> Unit,
     onFull: () -> Unit,
@@ -163,7 +213,18 @@ internal fun BookIslandPlayer(
                 val placeable = measurable.measure(Constraints.fixed(w, h))
                 layout(w, h) { placeable.place(0, 0) }
             }
-            .drawBehind { drawRect(Color.Black) },
+            .drawBehind {
+                drawRect(Color.Black)
+                if (keyline != null) {
+                    // Половина обводки срезается клипом хоста: видимая кромка — 1 dp.
+                    val r = radius()
+                    drawRoundRect(
+                        color = keyline,
+                        cornerRadius = CornerRadius(r),
+                        style = Stroke(2.dp.toPx()),
+                    )
+                }
+            },
     ) {
         if (pillOn) {
             Row(
@@ -177,12 +238,13 @@ internal fun BookIslandPlayer(
                     .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BookArt(book.artworkUri, Modifier.size(28.dp).clip(CircleShape))
+                // Обложка слева от камеры, «волна» справа: камера остаётся посередине пилюли.
+                BookArt(book.artworkUri, Modifier.size(26.dp).clip(CircleShape))
                 Spacer(Modifier.weight(1f))
                 Box(
                     Modifier
-                        .padding(end = 10.dp)
-                        .size(width = 30.dp, height = 20.dp)
+                        .padding(end = 12.dp)
+                        .size(width = 26.dp, height = 18.dp)
                         .drawBehind {
                             if (frame < 0) return@drawBehind // чтение кадра: перерисовка на каждый кадр цикла
                             val barW = 3.dp.toPx()

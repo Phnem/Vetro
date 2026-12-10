@@ -5,6 +5,10 @@ import android.graphics.RectF
 import android.os.Build
 import android.view.View
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import com.example.myapplication.ui.shared.theme.BrandDeepRed
+import com.example.myapplication.ui.shared.theme.BrandGreen
+import com.example.myapplication.ui.shared.theme.BrandOrange
 
 /** Геометрия острова в пикселях. Вертикальное положение задаёт [MiniNotifHost] по системным отступам. */
 internal data class IslandFrame(
@@ -46,6 +50,26 @@ internal fun squareHole(box: Rect): Rect {
     val top = box.center.y - box.width / 2f
     return Rect(box.left, top, box.right, top + box.width)
 }
+
+/**
+ * Тонкая окантовка чёрного острова. На светлом фоне её нет (чёрная плашка видна сама), на тёмном она
+ * отделяет остров от страницы. Цвет — цвет активности: явный [MiniNotifItem.keylineTint] или по виду
+ * плашки; нейтральная кромка слабее цветной.
+ */
+internal fun islandKeyline(item: MiniNotifItem?, isDark: Boolean): Color? {
+    if (!isDark) return null
+    val tint = item?.keylineTint ?: when (item?.kind) {
+        MiniNotifKind.Success -> BrandGreen
+        MiniNotifKind.Warning, MiniNotifKind.Progress -> BrandOrange
+        MiniNotifKind.Error -> BrandDeepRed
+        else -> Color.White
+    }
+    return islandKeylineColor(tint)
+}
+
+/** Кромка из цвета активности: нейтральный белый слабее, цветные заметнее. */
+internal fun islandKeylineColor(tint: Color): Color =
+    tint.copy(alpha = if (tint == Color.White) 0.16f else 0.40f)
 
 /** Остров начинает и заканчивает движение на линии камеры под строкой состояния. */
 internal fun islandSeed(hole: Rect?, screenWidth: Float, size: Float): IslandFrame =

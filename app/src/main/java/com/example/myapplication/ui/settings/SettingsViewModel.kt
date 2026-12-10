@@ -295,6 +295,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsDataStore.edit { prefs ->
                 DevPreferencesKeys.RETIRED_UI_FLAGS.forEach { key -> prefs.remove(key) }
+                DevPreferencesKeys.RETIRED_INT_FLAGS.forEach { key -> prefs.remove(key) }
             }
         }
     }

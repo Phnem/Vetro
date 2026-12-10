@@ -2,6 +2,9 @@ package com.example.myapplication.audiobooks.ui
 
 import com.example.myapplication.utils.runSuspendCatching
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
+import com.example.myapplication.ui.shared.mininotif.cameraHole
+import com.example.myapplication.ui.shared.mininotif.islandKeylineColor
+import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.ui.shared.mininotif.MiniNotifKind
 import com.example.myapplication.ui.shared.mininotif.MiniNotifCardStrings
 import com.example.myapplication.di.AUDIOBOOK_SOURCES
@@ -77,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -179,6 +183,7 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
     // Экспериментальный вид мини-плеера («динамический остров» под камерой, раздел «Разработчик»):
     // islandT — раскрытие острова из пилюли в карточку, одно значение на всю геометрию.
     val islandMode = DevLook.bookIsland
+    val darkTheme = isAppInDarkTheme()
     var islandOpen by rememberSaveable { mutableStateOf(false) }
     val islandT = remember { Animatable(0f) }
     LaunchedEffect(islandOpen) {
@@ -443,10 +448,28 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
                 )
             }
         }
-        // Остров стоит под строкой состояния/вырезом камеры, как остальные уведомления острова.
+        // Свёрнутый остров обнимает вырез камеры, раскрытая карточка стоит под ним, под строкой состояния,
+        // как остальные уведомления острова.
         val islandTopPx = WindowInsets.statusBars.union(WindowInsets.displayCutout).getTop(density).toFloat() +
             with(density) { IslandTopGap.toPx() }
-        fun islandNow(): Rect = islandRect(islandT.value, widthPx, islandTopPx, density)
+        val cutoutTop = WindowInsets.displayCutout.getTop(density)
+        val islandGeo = remember(widthPx, islandTopPx, cutoutTop) {
+            islandGeometry(cameraHole(view), widthPx, islandTopPx, density)
+        }
+        fun islandNow(): Rect = islandRect(islandT.value, islandGeo, widthPx, density)
+        // Раскрытая карточка сворачивается, когда палец лёг мимо неё: листают коллекцию, жмут другой экран.
+        // Касание при этом не перехватывается, оно идёт дальше своим путём.
+        DisposableEffect(islandMode, islandOpen, isFull) {
+            if (islandMode && islandOpen && !isFull) {
+                val watch: (Float, Float) -> Unit = { x, y ->
+                    if (!islandNow().contains(Offset(x, y))) islandOpen = false
+                }
+                IslandTouchWatcher.listener = watch
+                onDispose { if (IslandTouchWatcher.listener === watch) IslandTouchWatcher.listener = null }
+            } else {
+                onDispose { }
+            }
+        }
         fun windowRect(p: Float): Rect {
             if (islandMode) {
                 val r = islandNow()
@@ -463,7 +486,7 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
                 .graphicsLayer {
                     val p = expansion.value.coerceIn(0f, 1f)
                     clip = true
-                    val miniRadius = if (islandMode) islandRadius(islandT.value, density) else miniRadiusPx
+                    val miniRadius = if (islandMode) islandRadius(islandT.value, islandGeo, density) else miniRadiusPx
                     shape = WindowShape(windowRect(p), lerp(miniRadius, 0f, p))
                     shadowElevation = if (islandMode) 0f else lerp(18.dp.toPx(), 0f, p)
                 },
@@ -517,6 +540,13 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
                     strings = strings,
                     rect = { windowRect(expansion.value.coerceIn(0f, 1f)) },
                     t = { islandT.value },
+                    radius = { islandRadius(islandT.value, islandGeo, density) },
+                    // Тонкая кромка только на тёмном фоне, цвета активности: играет — оранжевая, пауза — нейтральная.
+                    keyline = if (darkTheme) {
+                        islandKeylineColor(if (shownBook.isPlaying) BrandOrange else Color.White)
+                    } else {
+                        null
+                    },
                     cardWidth = islandCardWidth,
                     onOpenChange = { islandOpen = it },
                     onFull = { expand() },
