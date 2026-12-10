@@ -23,7 +23,7 @@ import androidx.media3.common.C
 import com.example.myapplication.media.subtitles.OpenSubtitlesUi
 import com.example.myapplication.media.subtitles.SubtitleMenuAction
 import com.example.myapplication.media.subtitles.WhisperUi
-import com.example.myapplication.media.subtitles.whisper.VetroCloudWhisper
+import com.example.myapplication.media.subtitles.whisper.SPEECH_CACHE_KEY
 import com.example.myapplication.media.subtitles.whisper.WhisperLanguage
 import com.example.myapplication.media.prefs.PlaybackChoice
 import com.example.myapplication.media.subtitles.whisper.WhisperStatus
@@ -150,7 +150,6 @@ import com.example.myapplication.media.subtitles.cloud.CloudFailure
 import com.example.myapplication.media.subtitles.cloud.CloudMeta
 import com.example.myapplication.media.subtitles.cloud.CloudResult
 import com.example.myapplication.media.subtitles.cloud.CloudStatus
-import com.example.myapplication.media.subtitles.cloud.BYOK_PLAN
 import com.example.myapplication.media.subtitles.cloud.CloudSubtitleService
 import com.example.myapplication.media.subtitles.cloud.WyzieOffer
 import com.example.myapplication.media.subtitles.cloud.WyzieQuery
@@ -191,7 +190,6 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
     private val externalSubtitles: ExternalSubtitleService by inject()
     private val cloudSubtitles: CloudSubtitleService by inject()
     private val whisperSubtitles: WhisperSubtitleManager by inject()
-    private val vetroWhisper: VetroCloudWhisper by inject()
     private val speechRouter: com.example.myapplication.media.subtitles.whisper.SpeechRouter by inject()
     private val audioExtractor: AudioExtractor by inject()
     // Проверка синхронизации подгруженных субтитров: живёт, пока открыт плеер.
@@ -359,16 +357,16 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                         }.getOrDefault(emptyList())
                         openSubtitlesSearching = false
                     }
-                    // Перевод ИИ (подписка): пункт меню виден, только если сервер подтвердил права этой установки.
-                    var cloudStatus by remember { mutableStateOf<CloudStatus>(CloudStatus.Unavailable) }
+                    // Облачная часть меню: файлы субтитров с сервера (у всех установок) и ИИ-перевод на своём ключе.
+                    var cloudStatus by remember { mutableStateOf(CloudStatus()) }
                     // Код языка, который сейчас готовится в «Поиске субтитров» (скачивается файл или идёт ИИ-перевод); null — ничего.
                     var searchBusy by remember { mutableStateOf<String?>(null) }
                     var searchFailure by remember { mutableStateOf<CloudFailure?>(null) }
-                    LaunchedEffect(Unit) { cloudStatus = runSuspendCatching { cloudSubtitles.status() }.getOrDefault(CloudStatus.Unavailable) }
-                    // Файлы субтитров с сервера (Wyzie): ищем только у подписчиков и только если сервер их умеет отдавать.
+                    LaunchedEffect(Unit) { cloudStatus = runSuspendCatching { cloudSubtitles.status() }.getOrDefault(CloudStatus()) }
+                    // Файлы субтитров с сервера (Wyzie): ищем, если сервер их отдаёт.
                     var wyzieOffers by remember { mutableStateOf<List<WyzieOffer>>(emptyList()) }
                     var wyzieSearching by remember { mutableStateOf(false) }
-                    val wyzieEnabled = (cloudStatus as? CloudStatus.Entitled)?.sources == true
+                    val wyzieEnabled = cloudStatus.sources
                     LaunchedEffect(wyzieEnabled, season, episode) {
                         wyzieOffers = emptyList()
                         if (!wyzieEnabled) return@LaunchedEffect
@@ -385,13 +383,8 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                         }.getOrDefault(emptyList())
                         wyzieSearching = false
                     }
-                    // «Генерация субтитров»: звук серии распознаёт облачный Whisper (по подписке), модели на телефоне нет.
-                    // Права на генерацию: свой ключ распознавания (BYOK: OpenRouter, Groq, OpenAI) или подписка Vetro на сервере.
-                    // BYOK_PLAN у статуса значит «перевод на своём ключе», серверного Whisper он не даёт.
-                    val ownSpeechKey by speechRouter.cloudAvailability.collectAsState(initial = speechRouter.cloudAvailable)
-                    val serverEntitled = (cloudStatus as? CloudStatus.Entitled)?.let { it.plan != BYOK_PLAN } == true
-                    val entitled = ownSpeechKey || serverEntitled
-                    val whisperFailure by vetroWhisper.lastFailure.collectAsState()
+                    // «Генерация субтитров»: звук серии распознаёт облачный Whisper на ключе пользователя (BYOK), модели на телефоне нет.
+                    val speechKey by speechRouter.cloudAvailability.collectAsState(initial = speechRouter.cloudAvailable)
                     // Язык речи Whisper определяет сам.
                     var whisperLanguage by rememberSaveable { mutableStateOf(WhisperLanguage.AUTO) }
                     // Язык, выбранный в «Генерации» (ISO 639-1): распознанное потом переводится ИИ; null — «Оригинал», на языке видео.
@@ -638,7 +631,7 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     // Распознаётся всегда оригинал: перевод — отдельный шаг над готовым текстом (облачный перевод кэшируется файлом).
                     fun whisperKeyFor(speech: WhisperLanguage = whisperLanguage): String =
                         "whisper|$animeId|s$season|e$episode|" +
-                            "${current.sourceName ?: current.url.substringBefore('?')}|${speech.name}|${VetroCloudWhisper.CACHE_ID}"
+                            "${current.sourceName ?: current.url.substringBefore('?')}|${speech.name}|$SPEECH_CACHE_KEY"
                     val whisperKey = whisperKeyFor()
                     val cachedWhisper = remember(whisperKey, playerDurationMs) {
                         playerDurationMs.takeIf { it > 0 }?.let { whisperSubtitles.cached(whisperKey, it) }
@@ -699,13 +692,10 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     /**
                      * Запускает генерацию субтитров в облаке и показывает их по мере готовности. [translateTo] — язык, на который ИИ переведёт
                      * готовый текст (см. эффект ниже); null — «Оригинал». Выбор тайтла запоминается — следующая серия включит те же субтитры сама.
-                     * false — запуск невозможен (нет подписки).
+                     * false — запуск невозможен (нет ключа с распознаванием речи).
                      */
                     fun startRecognition(translateTo: String? = null, speech: WhisperLanguage = whisperLanguage): Boolean {
-                        // Свой ключ первым (без квоты), подписка Vetro запасной путь.
-                        val recognizer = speechRouter.cloud()
-                            ?: vetroWhisper.recognizer("$animeId|s$season|e$episode").takeIf { serverEntitled }
-                            ?: return false
+                        val recognizer = speechRouter.cloud() ?: return false
                         val newKey = whisperKeyFor(speech)
                         if (newKey != whisperKey) whisperSubtitles.stop(whisperKey)
                         whisperSubtitles.start(
@@ -718,7 +708,6 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 durationMs = playerDurationMs,
                                 fromMs = player.currentPosition.coerceAtLeast(0L),
                                 language = speech,
-                                // На сервере серия = одно место в квоте, сколько бы кусков звука ни ушло.
                                 recognizer = recognizer,
                                 translation = null,
                                 playhead = { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { player.currentPosition.coerceAtLeast(0L) } },
@@ -779,10 +768,10 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                     }
 
                     // Серия того же тайтла: сгенерированные субтитры, которые пользователь смотрел раньше, включаются сами —
-                    // с тем же языком перевода. Только для подписчика: облако платное, без подписки ничего не запускается.
+                    // с тем же языком перевода. Только с ключом распознавания: без него ничего не запускается.
                     var whisperAutoTried by remember(season, episode) { mutableStateOf(false) }
-                    LaunchedEffect(animeId, season, episode, whisperKey, playerDurationMs > 0, entitled) {
-                        if (playerDurationMs <= 0 || !entitled) return@LaunchedEffect
+                    LaunchedEffect(animeId, season, episode, whisperKey, playerDurationMs > 0, speechKey) {
+                        if (playerDurationMs <= 0 || !speechKey) return@LaunchedEffect
                         if (whisperShowing) {
                             // Субтитры на экране, а для этой озвучки серии ещё ничего не запущено: продолжаем тот же вид.
                             if (liveWhisper == null && cachedWhisper?.status != WhisperStatus.DONE) startRecognition(whisperTranslateTo)
@@ -1371,20 +1360,19 @@ class StreamPlayerActivity : ComponentActivity(), PipHostActivity {
                                 offers = subtitleOffers,
                                 searching = openSubtitlesSearching,
                                 cloud = CloudUi(
-                                    busy = searchBusy, wyzie = wyzieOffers, sourcesEnabled = wyzieEnabled, searching = wyzieSearching,
-                                    failure = searchFailure,
-                                ).takeIf { cloudStatus is CloudStatus.Entitled },
+                                    busy = searchBusy, wyzie = wyzieOffers, sourcesEnabled = wyzieEnabled, translate = cloudStatus.translate,
+                                    searching = wyzieSearching, failure = searchFailure,
+                                ).takeIf { cloudStatus.any },
                                 sync = syncState,
                             ),
                             whisper = WhisperUi(
-                                entitled = entitled,
+                                available = speechKey,
                                 progress = whisperProgress,
                                 showing = whisperShowing,
                                 durationKnown = playerDurationMs > 0,
                                 target = whisperTranslateTo,
                                 translating = generationTranslating,
                                 generatedSourceKey = CloudSource.Generated(whisperKey, "", "").key,
-                                failure = whisperFailure,
                             ),
                             whisperCues = whisperProgress?.cues.orEmpty(),
                             onHideWhisper = {
@@ -1935,11 +1923,7 @@ private fun cloudMessage(result: CloudResult?, ru: Boolean): String = when (resu
     is CloudResult.SourceFailed -> subtitleLoadMessage(result.load, ru)
     CloudResult.SameLanguage -> if (ru) "Субтитры уже на этом языке" else "The subtitles are already in this language"
     is CloudResult.Cloud -> when (result.failure.reason) {
-        CloudFailure.SUBSCRIPTION_REQUIRED -> if (ru) "Перевод ИИ — по подписке" else "AI translation needs a subscription"
-        CloudFailure.QUOTA_EXCEEDED -> {
-            val (used, limit) = result.failure.used to result.failure.limit
-            if (ru) "Лимит переводов за месяц исчерпан ($used из $limit)" else "Monthly translation limit reached ($used of $limit)"
-        }
+        CloudFailure.NO_KEY -> if (ru) "Подключите ключ ИИ в настройках" else "Connect an AI key in settings"
         CloudFailure.DISABLED -> if (ru) "Перевод ИИ пока недоступен" else "AI translation is not available yet"
         CloudFailure.RATE_LIMITED -> if (ru) "Слишком много запросов — подождите минуту" else "Too many requests — wait a minute"
         CloudFailure.TOO_LARGE -> if (ru) "Файл субтитров слишком большой" else "The subtitle file is too large"

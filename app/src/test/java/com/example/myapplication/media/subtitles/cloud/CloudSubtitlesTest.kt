@@ -26,68 +26,27 @@ import org.junit.rules.TemporaryFolder
 class CloudSubtitlesTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private val doneOk = """{"t":"done","src":"en","target":"ru","skill_version":"1","model":"gemma-4","fallback_used":[],"failed":[],"quality":{"checked":2,"failed":0}}"""
-    private val meta = """{"t":"meta","src":"en","target":"ru","cues":2,"batches":1,"skill":"1"}"""
-
     @Test
-    fun `status maps every server answer`() {
-        assertEquals(CloudStatus.Disabled, CloudProtocol.status(200, """{"enabled":false}"""))
-        assertEquals(CloudStatus.NotEntitled, CloudProtocol.status(200, """{"enabled":true,"entitled":false}"""))
-        assertEquals(
-            CloudStatus.Entitled("pro", 3, 60),
-            CloudProtocol.status(200, """{"enabled":true,"entitled":true,"plan":"pro","expires_at":1,"used":3,"limit":60}"""),
-        )
-        assertEquals(CloudStatus.Unavailable, CloudProtocol.status(401, """{"error":"missing_key"}"""))
-        assertEquals(CloudStatus.Unavailable, CloudProtocol.status(200, "не json"))
+    fun `status reads only whether the server hands out subtitle files`() {
+        assertEquals(CloudStatus(), CloudProtocol.status(200, """{"enabled":false}"""))
+        assertEquals(CloudStatus(sources = true), CloudProtocol.status(200, """{"enabled":true,"sources":true}"""))
+        assertEquals(CloudStatus(sources = false), CloudProtocol.status(200, """{"enabled":true,"entitled":false}"""))
+        assertEquals(CloudStatus(), CloudProtocol.status(401, """{"error":"missing_key"}"""))
+        assertEquals(CloudStatus(), CloudProtocol.status(200, "не json"))
+        assertTrue(CloudStatus(translate = true).any)
+        assertFalse(CloudStatus().any)
     }
 
     @Test
     fun `failures map to reasons the user can act on`() {
-        assertEquals(CloudFailure.SUBSCRIPTION_REQUIRED, CloudProtocol.failure(402, """{"error":"subscription_required"}""").reason)
-        val quota = CloudProtocol.failure(429, """{"error":"quota_exceeded","used":60,"limit":60}""")
-        assertEquals(CloudFailure.QUOTA_EXCEEDED, quota.reason)
-        assertEquals(60 to 60, quota.used to quota.limit)
         assertEquals(CloudFailure.RATE_LIMITED, CloudProtocol.failure(429, """{"error":"rate_limited"}""").reason)
         assertEquals(CloudFailure.TOO_LARGE, CloudProtocol.failure(413, "{}").reason)
         assertEquals(CloudFailure.NO_CUES, CloudProtocol.failure(422, "{}").reason)
         assertEquals(CloudFailure.DISABLED, CloudProtocol.failure(503, """{"error":"subs_disabled"}""").reason)
         assertEquals(CloudFailure.DISABLED, CloudProtocol.failure(401, "{}").reason)
+        // Старый сервер ещё отвечает 402 без прав: для пользователя это «сервис недоступен», а не просьба о подписке.
+        assertEquals(CloudFailure.DISABLED, CloudProtocol.failure(402, """{"error":"subscription_required"}""").reason)
         assertEquals(CloudFailure.SERVER, CloudProtocol.failure(500, "oops").reason)
-    }
-
-    @Test
-    fun `a finished stream collects cues in time order`() {
-        val result = CloudProtocol.stream(
-            sequenceOf(
-                meta,
-                """{"t":"batch","cues":[{"i":3,"a":9000,"b":11000,"x":"Третья"},{"i":4,"a":12000,"b":13000,"x":"Четвёртая"}]}""",
-                """{"t":"batch","cues":[{"i":1,"a":1000,"b":3000,"x":"Первая"}]}""",
-                "",
-                doneOk,
-            ),
-        ) as CloudTranslation.Done
-        assertEquals(listOf("Первая", "Третья", "Четвёртая"), result.cues.map { it.text })
-        assertEquals(0, result.failed)
-        assertEquals("en", result.src)
-    }
-
-    @Test
-    fun `failed ids are counted and a cut stream is a network failure`() {
-        val withFailures = CloudProtocol.stream(
-            sequenceOf(meta, """{"t":"batch","cues":[{"i":1,"a":0,"b":1,"x":"a"}]}""", """{"t":"done","src":"en","failed":[2,5]}"""),
-        ) as CloudTranslation.Done
-        assertEquals(2, withFailures.failed)
-
-        val cut = CloudProtocol.stream(sequenceOf(meta, """{"t":"batch","cues":[{"i":1,"a":0,"b":1,"x":"a"}]}"""))
-        assertEquals(CloudFailure.NETWORK, (cut as CloudTranslation.Failure).reason)
-        assertEquals(CloudFailure.SERVER, (CloudProtocol.stream(sequenceOf(meta, """{"t":"error","error":"internal"}""")) as CloudTranslation.Failure).reason)
-        assertTrue(CloudProtocol.stream(sequenceOf(meta, """{"t":"same_language"}""")) is CloudTranslation.SameLanguage)
-    }
-
-    @Test
-    fun `single answer is same language or a server failure`() {
-        assertEquals(CloudTranslation.SameLanguage("ru"), CloudProtocol.single("""{"same_language":true,"src":"ru"}"""))
-        assertTrue(CloudProtocol.single("{}") is CloudTranslation.Failure)
     }
 
     @Test
@@ -116,7 +75,7 @@ class CloudSubtitlesTest {
 
     private class FakeApi(var next: CloudTranslation) : CloudSubtitleApi {
         val requests = mutableListOf<CloudRequest>()
-        override suspend fun status() = CloudStatus.Entitled("pro", 0, 60)
+        override suspend fun status() = CloudStatus(sources = true, translate = true)
         override suspend fun translate(request: CloudRequest): CloudTranslation {
             requests += request
             return next
@@ -178,7 +137,7 @@ class CloudSubtitlesTest {
         val noSource = CloudSubtitleService(FakeApi(done), { SubtitleLoad.QuotaExhausted }, dir)
         assertEquals(CloudResult.SourceFailed(SubtitleLoad.QuotaExhausted), noSource.translate(offer, "ru", CloudMeta(), 0, true))
 
-        val denied = CloudTranslation.Failure(CloudFailure.SUBSCRIPTION_REQUIRED)
+        val denied = CloudTranslation.Failure(CloudFailure.NO_KEY)
         val noRights = CloudSubtitleService(FakeApi(denied), { SubtitleLoad.Loaded(sourceTrack()) }, dir)
         assertEquals(CloudResult.Cloud(denied), noRights.translate(offer, "ru", CloudMeta(), 0, true))
 
@@ -189,12 +148,12 @@ class CloudSubtitlesTest {
 
     // ---- меню ----
 
-    private val whisper = WhisperUi(entitled = true, durationKnown = true)
-    private fun os(offers: List<SubtitleOffer> = listOf(offer), cloud: CloudUi? = CloudUi(), configured: Boolean = true, searching: Boolean = false) =
+    private val whisper = WhisperUi(available = true, durationKnown = true)
+    private fun os(offers: List<SubtitleOffer> = listOf(offer), cloud: CloudUi? = CloudUi(translate = true), configured: Boolean = true, searching: Boolean = false) =
         OpenSubtitlesUi(configured = configured, offers = offers, searching = searching, cloud = cloud)
 
     @Test
-    fun `the search row is there with or without a subscription`() {
+    fun `the search row is there with or without the cloud`() {
         fun root(ui: OpenSubtitlesUi) = subtitleMenu(SubtitlePage.ROOT, emptyList(), ui, whisper, ru = true).map { it.label }
         assertEquals(listOf("Выкл", "Поиск субтитров", "Генерация субтитров", "OpenSubtitles"), root(os()))
         assertEquals(listOf("Выкл", "Поиск субтитров", "Генерация субтитров", "OpenSubtitles"), root(os(cloud = null)))
@@ -242,7 +201,6 @@ class CloudSubtitlesTest {
         )
         assertEquals(emptyList<WyzieOffer>(), CloudProtocol.sources(402, body))
         assertEquals(emptyList<WyzieOffer>(), CloudProtocol.sources(200, "не json"))
-        assertEquals(CloudStatus.Entitled("pro", 0, 60, sources = true), CloudProtocol.status(200, """{"enabled":true,"entitled":true,"plan":"pro","used":0,"limit":60,"sources":true}"""))
     }
 
     @Test
@@ -263,7 +221,7 @@ class CloudSubtitlesTest {
 
     @Test
     fun `search works with server files alone, without an OpenSubtitles account`() {
-        val ui = os(offers = emptyList(), configured = false, cloud = CloudUi(wyzie = listOf(wyzieEn), sourcesEnabled = true))
+        val ui = os(offers = emptyList(), configured = false, cloud = CloudUi(wyzie = listOf(wyzieEn), sourcesEnabled = true, translate = true))
         val page = subtitleMenu(SubtitlePage.SEARCH, emptyList(), ui, whisper, ru = true)
         assertEquals(cloudTrackKey(CloudSource.Wyzie(wyzieEn).key, "ru").toString(), page.first { it.id == "ai:ru" }.externalKey)
         assertEquals(CloudSource.Wyzie(wyzieEn).key.toString(), page.first { it.id == "sr:en" }.externalKey)
@@ -333,8 +291,8 @@ class CloudSubtitlesTest {
         val api = FakeApi(done)
         val dir = tmp.newFolder("out")
         val service = CloudSubtitleService(api, { SubtitleLoad.Failed }, dir)
-        api.file = CloudFile.Failed(CloudTranslation.Failure(CloudFailure.SUBSCRIPTION_REQUIRED))
-        assertEquals(CloudResult.Cloud(CloudTranslation.Failure(CloudFailure.SUBSCRIPTION_REQUIRED)), service.loadWyzie(wyzieEn, true))
+        api.file = CloudFile.Failed(CloudTranslation.Failure(CloudFailure.NO_KEY))
+        assertEquals(CloudResult.Cloud(CloudTranslation.Failure(CloudFailure.NO_KEY)), service.loadWyzie(wyzieEn, true))
         assertEquals(0, dir.listFiles().orEmpty().size)
     }
 }

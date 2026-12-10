@@ -7,11 +7,7 @@ import com.example.myapplication.ui.shared.rememberPinnableBackdrop
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.myapplication.agent.AgentPreferences
 import com.example.myapplication.agent.AgentStrings
-import com.example.myapplication.audiobooks.catalog.access.CatalogAccess
-import com.example.myapplication.media.subtitles.cloud.CloudStatus
-import com.example.myapplication.media.subtitles.cloud.CloudSubtitleApi
-import com.example.myapplication.subscription.SubscriptionEntry
-import com.example.myapplication.subscription.SubscriptionStrings
+import com.example.myapplication.data.ai.byok.ByokConnector
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
@@ -154,6 +150,8 @@ import androidx.compose.ui.geometry.Offset
 import com.example.myapplication.ui.shared.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import org.koin.core.qualifier.named
 import androidx.datastore.core.DataStore
@@ -201,7 +199,7 @@ private val IconDeveloper = IosDesign.Category.Storage
  * LazyListState поиска по ключу нет. Меняете порядок `item(key = …)` ниже — меняйте и здесь.
  */
 private val SETTINGS_ITEM_ORDER = listOf(
-    "subscription_card",
+    "ai_card",
     "group_general",
     "group_security",
     "group_reminders",
@@ -296,18 +294,15 @@ fun SettingsScreen(
     val agentStrings = remember(ruUi) { AgentStrings(ruUi) }
     val agentScope = rememberCoroutineScope()
     LaunchedEffect(agentEnabled) { if (agentEnabled && agentStatus == null) agentPreferences.refresh() }
-    // Подписка покупается на сайте: строка открывает страницу с токеном установки, а статус перечитывается при возврате в приложение.
-    val subscriptionAccess: CatalogAccess = koinInject()
-    // Карточка подписки показывает серверный статус: свой ключ (BYOK) подписки не заменяет, а лишь делает её необязательной.
-    val subscriptionApi: CloudSubtitleApi = koinInject(qualifier = org.koin.core.qualifier.named(com.example.myapplication.di.SERVER_SUBTITLES))
-    val subscriptionEntry = remember(subscriptionAccess, subscriptionApi) { SubscriptionEntry(subscriptionAccess, subscriptionApi) }
-    val subscriptionStrings = remember(ruUi) { SubscriptionStrings(ruUi) }
-    var subscriptionStatus by remember { mutableStateOf<CloudStatus?>(null) }
-    var subscriptionTokenFailed by remember { mutableStateOf(false) }
-    androidx.lifecycle.compose.LifecycleResumeEffect(subscriptionEntry) {
-        val refresh = agentScope.launch { subscriptionStatus = runCatching { subscriptionEntry.status() }.getOrDefault(CloudStatus.Unavailable) }
-        onPauseOrDispose { refresh.cancel() }
-    }
+    // Карточка сверху: у кого подключён ИИ. Читается с фонового потока (ключи лежат в зашифрованном хранилище) и обновляется,
+    // когда мастер AI Connect добавил, заменил или убрал подключение.
+    val byokConnector: ByokConnector = koinInject()
+    val aiCardStrings = remember(ruUi) { AiCardStrings(ruUi) }
+    val aiSummary by remember(byokConnector) {
+        byokConnector.changes
+            .map { AiConnectionSummary.of(byokConnector.allRoutes()) }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
+    }.collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(help.sheetOpen) { if (help.sheetOpen) activeSheet = SettingsOverlaySheet.Help }
     LaunchedEffect(activeSheet) { if (activeSheet != SettingsOverlaySheet.Help && help.sheetOpen) help.close() }
     var showDeveloperSection by rememberSaveable { mutableStateOf(false) }
@@ -501,20 +496,15 @@ fun SettingsScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(30.dp),
                 ) {
-                    // Карточка подписки (2×4): первой в списке. Покупка — на сайте, нажатие открывает страницу с токеном установки.
-                    item(key = "subscription_card") {
-                        SubscriptionCard(
-                            strings = subscriptionStrings,
-                            status = subscriptionStatus,
-                            tokenFailed = subscriptionTokenFailed,
+                    // Карточка ИИ-подключения (2×4): первой в списке. Нажатие открывает мастер AI Connect: подключить ключ или сменить.
+                    item(key = "ai_card") {
+                        AiConnectionCard(
+                            strings = aiCardStrings,
+                            summary = aiSummary,
                             isDark = isDark,
                             onClick = {
                                 performHaptic(view, Haptic.Light)
-                                agentScope.launch {
-                                    val url = subscriptionEntry.checkoutUrl()
-                                    subscriptionTokenFailed = url == null
-                                    if (url != null) context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                                }
+                                activeSheet = SettingsOverlaySheet.AiConnect
                             },
                         )
                     }
@@ -1215,7 +1205,6 @@ private fun DeveloperGroups(
                     )
                 },
                 { DevAiRow(strings.languageName == "RU", isDark, devIcon) },
-                { DevAdminRow(strings.languageName == "RU", isDark, devIcon) },
                 {
                     val ru = strings.languageName == "RU"
                     IosRow(

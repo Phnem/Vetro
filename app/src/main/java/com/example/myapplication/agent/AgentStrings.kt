@@ -3,9 +3,6 @@ package com.example.myapplication.agent
 import com.example.myapplication.data.models.RatingScale
 import com.phnem.vetro.R
 
-/** С этого лимита сервер считает тариф безлимитным (PLAN_QUOTAS.admin в tools/books-api/src/subs.js). */
-internal const val UNLIMITED_FROM = 1_000_000
-
 /** Тема-карточка пустого чата: иконка, короткая подпись и вопрос, который она отправляет. */
 internal class AgentTopic(val icon: Int, val label: String, val prompt: String)
 
@@ -13,8 +10,7 @@ internal class AgentStrings(private val ru: Boolean) {
     val title get() = text("ИИ-агент", "AI agent")
     val enable get() = text("Включить ИИ-агента", "Enable AI agent")
     val optIn get() = text("Доступ к чату в меню «Ещё»", "Access chat from the More menu")
-    val disabled get() = text("Сервис ИИ-агента пока выключен.", "The AI agent service is currently disabled.")
-    val subscription get() = text("Для ИИ-агента нужна подписка Pro или Ultra.", "The AI agent requires Pro or Ultra.")
+    val noKey get() = text("Подключите ИИ в настройках: агент работает на вашем ключе.", "Connect AI in settings: the agent runs on your own key.")
     val loading get() = text("Проверяю доступ…", "Checking access…")
     val empty get() = text("Спросите о коллекции", "Ask about your collection")
     val prompt get() = text("Написать сообщение", "Write a message")
@@ -34,7 +30,7 @@ internal class AgentStrings(private val ru: Boolean) {
     val pickTitleHint get() = text("Название в коллекции", "Title in your collection")
     val pickTitleEmpty get() = text("Ничего не найдено", "Nothing found")
     val deepThinking get() = text("Подумать глубже", "Think deeper")
-    val deepThinkingCost get() = text("Съедает 3 вопроса из месячного лимита", "Uses 3 of your monthly questions")
+    val deepThinkingCost get() = text("Дольше думает и тратит больше токенов вашего ключа", "Thinks longer and spends more of your key's tokens")
     val history get() = text("История", "History")
     val historyEmpty get() = text("Здесь появятся ваши разговоры", "Your conversations will appear here")
     val newChat get() = text("Новый чат", "New chat")
@@ -80,19 +76,11 @@ internal class AgentStrings(private val ru: Boolean) {
         AgentTopic(R.drawable.ph_star, text("Лучшее", "Top rated"), text("Какие тайтлы я оценил выше всего?", "Which titles did I rate highest?")),
     )
 
-    fun quota(value: AgentQuota): String {
-        // Админский доступ (см. AdminAccess.kt): сервер отдаёт условный миллион, показываем «без лимита».
-        if (value.limit >= UNLIMITED_FROM) return text("Без лимита", "Unlimited")
-        val left = (value.limit - value.used).coerceAtLeast(0)
-        return text("Осталось $left из ${value.limit}", "$left of ${value.limit} left")
-    }
-
     fun preferenceStatus(enabled: Boolean, status: AgentResult<AgentStatus>?): String = when {
         !enabled -> optIn
         status == null -> loading
         status is AgentResult.Failure -> problem(status.problem)
-        status is AgentResult.Success && !status.value.enabled -> disabled
-        status is AgentResult.Success && !status.value.entitled -> subscription
+        status is AgentResult.Success && !status.value.entitled -> noKey
         status is AgentResult.Success && (status.value.skill ?: 0) < 2 -> problem(AgentProblem(AgentFailure.PROTOCOL))
         else -> optIn
     }
@@ -119,32 +107,17 @@ internal class AgentStrings(private val ru: Boolean) {
     }
 
     fun problem(problem: AgentProblem): String = when (problem.kind) {
-        AgentFailure.SUBSCRIPTION -> subscription
-        AgentFailure.DISABLED -> disabled
-        AgentFailure.SIGN_IN -> text("Не удалось подтвердить установку.", "Could not verify this installation.")
-        AgentFailure.FORBIDDEN -> text("Этот ключ не даёт доступа к агенту.", "This key cannot access the agent.")
-        AgentFailure.QUOTA -> {
-            val used = problem.used
-            val limit = problem.limit
-            if (used != null && limit != null) text("Месячный лимит исчерпан ($used из $limit).", "Monthly limit reached ($used of $limit).")
-            else text("Месячный лимит исчерпан.", "Monthly limit reached.")
-        }
+        AgentFailure.NO_KEY -> noKey
+        AgentFailure.FORBIDDEN -> text("Провайдер отклонил ключ. Проверьте его в настройках ИИ.", "The provider rejected the key. Check it in the AI settings.")
         AgentFailure.RATE_LIMIT -> problem.retryAfter?.let {
             text("Слишком часто. Попробуйте через $it с.", "Too many requests. Try again in $it s.")
         } ?: text("Слишком часто. Попробуйте чуть позже.", "Too many requests. Try again shortly.")
-        AgentFailure.BUSY -> problem.retryAfter?.let {
-            text("Агент сейчас занят. Попробуйте через $it с.", "The agent is busy. Try again in $it s.")
-        } ?: text("Агент сейчас занят.", "The agent is busy.")
-        AgentFailure.TOO_LARGE -> text("Сообщение слишком большое.", "The message is too large.")
         AgentFailure.UNKNOWN_QUESTION -> text("Вопрос устарел. Отправьте его ещё раз.", "This question expired. Send it again.")
         AgentFailure.STEP_LIMIT -> text("Достигнут лимит шагов. Попробуйте разбить вопрос.", "Step limit reached. Try splitting your question.")
         AgentFailure.NETWORK -> text("Связь прервалась. Попробуйте ещё раз.", "Connection interrupted. Try again.")
-        AgentFailure.PROTOCOL -> text("Версия сервиса несовместима с приложением.", "This service version is incompatible with the app.")
+        AgentFailure.PROTOCOL -> text("Модель ответила в неожиданном формате.", "The model replied in an unexpected format.")
         AgentFailure.SERVER -> text("Агент временно недоступен.", "The agent is temporarily unavailable.")
     }
 
     private fun text(russian: String, english: String) = if (ru) russian else english
 }
-
-/** Подпись квоты для шапки чата; null, пока сервер не сообщил остаток. */
-internal fun AgentStrings.quotaOrNull(state: AgentChatState): String? = state.quota?.let { quota(it) }

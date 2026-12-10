@@ -21,9 +21,8 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /*
- * Перевод субтитров на ключе пользователя (BYOK): то же, что делает Worker api.vetrostudio.bid/v1/subs/translate,
- * но модель вызывается с телефона. Подписка не нужна. Файл для перевода берётся теми же источниками
- * (OpenSubtitles на телефоне, сгенерированные Whisper); файлы Wyzie по-прежнему скачивает сервер (`file`).
+ * Перевод субтитров ИИ: модель вызывается с телефона на ключе пользователя (BYOK), сервер Vetro ничего не переводит.
+ * Файл для перевода берётся из источников (OpenSubtitles на телефоне, сгенерированные Whisper); файлы Wyzie скачивает сервер (`file`).
  */
 
 /** Запрос порции реплик и разбор ответа. Чистые функции: проверяются на готовых строках. */
@@ -35,7 +34,7 @@ internal object SubtitlePrompt {
     private const val CONTEXT_BEFORE = 3
     private const val CONTEXT_AFTER = 2
 
-    /** Правила те же, что у серверного скилла (`tools/books-api/skills/subtitle-translate/system.md`). */
+    /** Правила перевода реплик; те же, что в скилле `tools/books-api/skills/subtitle-translate/system.md`. */
     val SYSTEM = """
         You are a subtitle translator. Translate each item in "cues" into the exact language in "target", using "targetName". Write idiomatic spoken dialogue that fits the scene. Preserve meaning, speaker intent, register, humor, deliberate insults, profanity, uncertainty, names, numbers and currencies. Translate slang and idioms by meaning in context. Keep a terse utterance terse.
 
@@ -124,7 +123,7 @@ class ByokSubtitleTranslator(
         if (src != null && src == targetCode) return CloudTranslation.SameLanguage(src)
 
         val routes = connector.allRoutes()
-        if (routes.isEmpty()) return CloudTranslation.Failure(CloudFailure.SUBSCRIPTION_REQUIRED)
+        if (routes.isEmpty()) return CloudTranslation.Failure(CloudFailure.NO_KEY)
 
         val translated = arrayOfNulls<String>(source.size)
         // Начинаем с реплики у позиции просмотра: так перевод, нужный сейчас, готов раньше остального.
@@ -206,29 +205,22 @@ class ByokSubtitleTranslator(
     }
 }
 
-/** Идентификатор тарифа в [CloudStatus.Entitled.plan], когда права дал свой ключ, а не подписка Vetro. */
-const val BYOK_PLAN = "BYOK"
-
 /**
- * Облачный перевод с учётом BYOK: пока есть подключение с ключом, переводит телефон, иначе работает
- * серверный путь по подписке. Остальное (поиск и скачивание файлов Wyzie, статус подписки) идёт на сервер.
+ * Облачная часть субтитров: файлы Wyzie и статус берёт сервер (для всех установок), переводит телефон на ключе пользователя.
+ * Нет подключения: перевод отвечает [CloudFailure.NO_KEY], меню прячет ИИ-языки.
  */
 class ByokAwareCloudSubtitleApi(
     private val server: CloudSubtitleApi,
     private val translator: ByokSubtitleTranslator,
 ) : CloudSubtitleApi {
-    override suspend fun status(): CloudStatus {
-        val s = server.status()
-        if (s is CloudStatus.Entitled || !translator.available()) return s
-        return CloudStatus.Entitled(plan = BYOK_PLAN, used = 0, limit = 0, sources = false)
-    }
+    override suspend fun status(): CloudStatus = server.status().copy(translate = translator.available())
 
     override suspend fun sources(query: WyzieQuery): List<WyzieOffer> = server.sources(query)
 
     override suspend fun file(ref: String): CloudFile = server.file(ref)
 
     override suspend fun translate(request: CloudRequest): CloudTranslation {
-        if (!translator.available()) return server.translate(request)
+        if (!translator.available()) return CloudTranslation.Failure(CloudFailure.NO_KEY)
         val text = request.srt ?: when (val got = request.sourceRef?.let { server.file(it) }) {
             is CloudFile.Text -> got.text
             is CloudFile.Failed -> return got.failure

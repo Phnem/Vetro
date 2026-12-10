@@ -28,7 +28,7 @@ class AgentLoopTest {
         val registry = ToolRegistry(mapOf("search_collection" to PhoneTool(false) { _, _ ->
             PreparedTool.Result(json("count" to 1))
         }), MemoryJournal())
-        val loop = AgentLoop(api, registry, null)
+        val loop = AgentLoop(api, registry)
 
         loop.send("Do I have Frieren?", "en")
 
@@ -53,7 +53,7 @@ class AgentLoopTest {
                 json("id" to "x")
             }
         }), journal)
-        val loop = AgentLoop(api, registry, null)
+        val loop = AgentLoop(api, registry)
         val job = launch { loop.send("Merge it", "en") }
         withTimeout(5_000) { loop.state.first { it.turns.lastOrNull()?.cards?.isNotEmpty() == true } }
         loop.send("Another question", "en")
@@ -79,7 +79,7 @@ class AgentLoopTest {
         val registry = ToolRegistry(mapOf("search_collection" to PhoneTool(false) { _, _ ->
             PreparedTool.Result(json("count" to 0))
         }), MemoryJournal())
-        val loop = AgentLoop(api, registry, null)
+        val loop = AgentLoop(api, registry)
 
         loop.send("Try again if necessary", "en")
 
@@ -88,21 +88,14 @@ class AgentLoopTest {
         assertEquals("Found it after restarting.", loop.state.value.turns.single().answer)
     }
 
-    @Test fun quotaBusyAndRateLimitRetainStructuredValues() = runBlocking {
-        val quota = AgentProtocol.failure(429, """{"error":"quota_exceeded","used":150,"limit":150}""", null)
-        val busy = AgentProtocol.failure(429, """{"error":"busy","retry_after":5}""", "60")
-        val limited = AgentProtocol.failure(429, """{"error":"rate_limited"}""", "60")
-        assertEquals(AgentProblem(AgentFailure.QUOTA, used = 150, limit = 150), quota)
-        assertEquals(AgentProblem(AgentFailure.BUSY, retryAfter = 5), busy)
-        assertEquals(AgentProblem(AgentFailure.RATE_LIMIT, retryAfter = 60), limited)
-        val api = FakeAgentApi(flowOf(AgentEvent.Failed(quota)), flowOf(AgentEvent.Failed(busy)))
-        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()), null)
+    @Test fun rateLimitKeepsTheRetryDelay() = runBlocking {
+        val limited = AgentProblem(AgentFailure.RATE_LIMIT, retryAfter = 60)
+        val api = FakeAgentApi(flowOf(AgentEvent.Failed(limited)))
+        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()))
 
         loop.send("One", "en")
-        loop.send("Two", "en")
 
-        assertEquals(listOf(quota, busy), loop.state.value.turns.map { it.problem })
-        assertEquals(AgentQuota(150, 150), loop.state.value.quota)
+        assertEquals(listOf(limited), loop.state.value.turns.map { it.problem })
     }
 
     @Test fun transportBreakDoesNotCommitTheTurn() = runBlocking {
@@ -111,7 +104,7 @@ class AgentLoopTest {
             emit(AgentEvent.Message("Incomplete"))
             throw IOException("interrupted")
         }, answer("Next"))
-        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()), null)
+        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()))
 
         loop.send("First", "en")
         loop.send("Second", "en")
@@ -133,7 +126,7 @@ class AgentLoopTest {
                 stopped = true
             }
         })
-        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()), null)
+        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()))
         val job = launch { loop.send("Find it", "en") }
         withTimeout(5_000) { loop.state.first { it.searching } }
 
@@ -145,7 +138,7 @@ class AgentLoopTest {
 
     @Test fun historyKeepsTheLastFiveCompleteTextTurns() = runBlocking {
         val api = FakeAgentApi(*Array(7) { answer("answer $it") })
-        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()), null)
+        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()))
         repeat(7) { loop.send("question $it", "en") }
 
         val last = api.requests.last().messages
@@ -157,7 +150,7 @@ class AgentLoopTest {
     @Test fun quickModeCutsTheQuestionAndAsksForTheSurface() = runBlocking {
         val surface = json("id" to "s_1")
         val api = FakeAgentApi(flowOf(meta(), AgentEvent.Message("Ok"), AgentEvent.Surface(surface), AgentEvent.Done(listOf(json("role" to "assistant", "content" to "Ok")))))
-        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()), null)
+        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()))
 
         loop.send("я".repeat(900), "ru", AgentMode.QUICK, thinking = true)
 
@@ -172,7 +165,7 @@ class AgentLoopTest {
         val image = AgentAttachment.Image("image/png", "iVBORw0KGgo=")
         val title = AgentAttachment.Title("Bleach", id = "A00000050", year = 2004, rating = 8.0)
         val api = FakeAgentApi(answer("First."), answer("Second."))
-        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()), null)
+        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()))
 
         loop.send("", "en", AgentMode.FULL, attachments = listOf(title, image))
         loop.send("And now?", "en", AgentMode.FULL)
@@ -202,7 +195,7 @@ class AgentLoopTest {
         val registry = ToolRegistry(mapOf("set_status" to PhoneTool(true) { _, _ ->
             PreparedTool.Write(AgentProposal(call.id, "Блич", AgentChange.Merge(listOf("Duplicate")))) { json("id" to "x") }
         }), MemoryJournal())
-        val loop = AgentLoop(api, registry, null)
+        val loop = AgentLoop(api, registry)
 
         loop.send("найди блич", "ru", AgentMode.QUICK)
         assertEquals("s_1", loop.state.value.turns.last().surface?.string("id"))
@@ -227,22 +220,10 @@ class AgentLoopTest {
         val saved = loop.snapshot("chat_chain01", AgentMode.QUICK, 1L)!!
         assertEquals(3, saved.turns.size)
         assertEquals("s_1", saved.turns.first().surface?.string("id"))
-        val restored = AgentLoop(FakeAgentApi(), ToolRegistry(emptyMap(), MemoryJournal()), null)
+        val restored = AgentLoop(FakeAgentApi(), ToolRegistry(emptyMap(), MemoryJournal()))
         restored.restore(saved)
         assertEquals(listOf("найди блич", "Расскажи про Блич (A00000050)", "Добавь Блич (A00000050) в мою коллекцию"), restored.state.value.turns.map { it.question })
         assertEquals("s_1", restored.state.value.turns.first().surface?.string("id"))
-    }
-
-    @Test fun freshQuotaMovesTheCounterForwardOnly() {
-        val loop = AgentLoop(FakeAgentApi(), ToolRegistry(emptyMap(), MemoryJournal()), AgentQuota(1, 150))
-        loop.syncQuota(AgentQuota(4, 150))
-        assertEquals(AgentQuota(4, 150), loop.state.value.quota)
-        loop.syncQuota(AgentQuota(2, 150))
-        assertEquals(AgentQuota(4, 150), loop.state.value.quota)
-        loop.syncQuota(AgentQuota(2, 500))
-        assertEquals(AgentQuota(2, 500), loop.state.value.quota)
-        loop.syncQuota(null)
-        assertEquals(AgentQuota(2, 500), loop.state.value.quota)
     }
 
     @Test fun attachmentLimitsMatchTheServerManifest() {
@@ -257,12 +238,12 @@ class AgentLoopTest {
 
     private class FakeAgentApi(vararg val responses: Flow<AgentEvent>) : AgentApi {
         val requests = mutableListOf<AgentRequest>()
-        override suspend fun status() = AgentResult.Success(AgentStatus(true, true, AgentQuota(0, 150), 2))
+        override suspend fun status() = AgentResult.Success(AgentStatus(true, true, 2))
         override suspend fun tools() = AgentResult.Success(AgentManifest(2, emptyList()))
         override fun chat(request: AgentRequest): Flow<AgentEvent> = responses[requests.size].also { requests += request }
     }
 
-    private fun meta(id: String = "q1") = AgentEvent.Meta(id, AgentQuota(1, 150), 2)
+    private fun meta(id: String = "q1") = AgentEvent.Meta(id, 2)
     private fun answer(text: String, id: String = "q1") =
         flowOf(meta(id), AgentEvent.Message(text), AgentEvent.Done(listOf(json("role" to "assistant", "content" to text))))
 

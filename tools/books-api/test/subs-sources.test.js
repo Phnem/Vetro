@@ -95,7 +95,7 @@ async function call(path, { method = "GET", body, env = {}, fetch: doFetch, plan
 
 const jsonResponse = (data, status = 200) => new Response(JSON.stringify(data), { status });
 
-test("sources: ключ уходит только в запрос к Wyzie и не попадает в ответ; без прав 402, без ключа 503", async () => {
+test("sources: ключ уходит только в запрос к Wyzie и не попадает в ответ; прав и тарифа не нужно, без ключа 503", async () => {
   const seen = [];
   const doFetch = async (url) => (seen.push(String(url)), jsonResponse([row(), row({ url: "https://sub.wyzie.io/c/2", language: "ru" })]));
   const ok = await call("/v1/subs/sources?imdb=tt0903747&season=1&episode=1&languages=en,ru", { fetch: doFetch });
@@ -110,7 +110,7 @@ test("sources: ключ уходит только в запрос к Wyzie и н
   assert.equal(asked.searchParams.get("id"), "tt0903747");
   assert.equal(asked.searchParams.get("machine"), "exclude");
 
-  assert.equal((await call("/v1/subs/sources?tmdb=1", { fetch: doFetch, plan: null })).res.status, 402);
+  assert.equal((await call("/v1/subs/sources?tmdb=1", { fetch: doFetch, plan: null })).res.status, 200, "подписка не нужна: файлы отдаются всем установкам");
   assert.equal((await call("/v1/subs/sources?tmdb=1", { fetch: doFetch, env: { WYZIE_KEY: undefined } })).res.status, 503);
   assert.equal((await call("/v1/subs/sources?tmdb=1", { fetch: doFetch, env: { SUBS_MODE: "off" } })).res.status, 503);
   assert.equal((await call("/v1/subs/sources", { fetch: doFetch })).res.status, 400);
@@ -125,9 +125,11 @@ test("sources: ошибки Wyzie (баланс, лимит) наружу не �
   assert.equal(down.res.status, 502);
 });
 
-test("status сообщает, подключены ли источники", async () => {
-  assert.equal((await call("/v1/subs/status")).body.sources, true);
+test("status сообщает, подключены ли источники, и не говорит о тарифах", async () => {
+  assert.deepEqual((await call("/v1/subs/status")).body, { enabled: true, sources: true });
+  assert.deepEqual((await call("/v1/subs/status", { plan: null })).body, { enabled: true, sources: true });
   assert.equal((await call("/v1/subs/status", { env: { WYZIE_KEY: undefined } })).body.sources, false);
+  assert.deepEqual((await call("/v1/subs/status", { env: { SUBS_MODE: "off" } })).body, { enabled: false });
 });
 
 test("translate по source_ref: без прав файл не скачивается, чужая ссылка 400, нет ключа 503", async () => {

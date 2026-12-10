@@ -124,7 +124,7 @@ import com.example.myapplication.network.ApiSearchResult
 import com.example.myapplication.network.AppLanguage
 import com.example.myapplication.agent.AgentQuickBubble
 import com.example.myapplication.agent.rememberAgentQuick
-import com.example.myapplication.agent.rememberAgentQuickQuota
+import com.example.myapplication.agent.rememberAgentQuickAvailable
 import com.example.myapplication.sync.ExternalListSyncCoordinator
 import com.example.myapplication.sync.supabase.CollectionImageRestoreCoordinator
 import com.example.myapplication.sync.supabase.SupabaseSyncCoordinator
@@ -515,9 +515,9 @@ fun HomeScreen(
         kbd?.hide()
     }
 
-    val agentQuota = if (hostedInWorkspace) rememberAgentQuickQuota() else null
-    val agentQuick = rememberAgentQuick(currentLanguage == AppLanguage.RU, agentQuota)
-    LaunchedEffect(isSearchVisible, agentQuota == null) { if (!isSearchVisible || agentQuota == null) quickOpen = false }
+    val agentAvailable = if (hostedInWorkspace) rememberAgentQuickAvailable() else false
+    val agentQuick = rememberAgentQuick(currentLanguage == AppLanguage.RU)
+    LaunchedEffect(isSearchVisible, agentAvailable) { if (!isSearchVisible || !agentAvailable) quickOpen = false }
     // Зарегистрирован после обработчика поиска, поэтому «назад» сначала закрывает быстрый вопрос, потом сам поиск.
     BackHandler(enabled = quickOpen) { quickOpen = false }
     val quickHide by androidx.compose.animation.core.animateFloatAsState(
@@ -1273,7 +1273,7 @@ fun HomeScreen(
                             })
                         )
                     }
-                    if (hostedInWorkspace && agentQuota != null) {
+                    if (hostedInWorkspace && agentAvailable) {
                         Spacer(Modifier.width(10.dp))
                         AgentQuickBubble(
                             backdrop = backdrop,
@@ -1298,7 +1298,7 @@ fun HomeScreen(
             // Быстрый вопрос к ИИ: отдельное окно на весь экран (без стекла), въезжает снизу над поиском.
             // Закрыли поиск — закрылось и оно.
             LaunchedEffect(isSearchVisible) { if (!isSearchVisible) quickOpen = false }
-            if (hostedInWorkspace && agentQuota != null) {
+            if (hostedInWorkspace && agentAvailable) {
                 val openAgent = com.example.myapplication.agent.LocalAgentOpener.current
                 AnimatedVisibility(
                     visible = quickOpen && isSearchVisible,

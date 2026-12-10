@@ -109,8 +109,14 @@ class SpeechRouter(
 }
 
 /**
+ * Метка модели в ключе кэша распознанных субтитров. Осталась от первого облачного Whisper: менять её нельзя, иначе пропадёт
+ * уже распознанное у пользователей.
+ */
+const val SPEECH_CACHE_KEY = "VETRO_WHISPER_V3_TURBO"
+
+/**
  * Облачное распознавание речи на любом подключённом ключе, который это умеет ([SpeechSupport]): OpenRouter, Groq,
- * OpenAI, Together, DeepInfra, Mistral и Gemini. Ключи берутся из AI Connect и старого хранилища, подписка не нужна.
+ * OpenAI, Together, DeepInfra, Mistral и Gemini. Ключи берутся из AI Connect и старого хранилища.
  * Звук режется на куски по [PIECE_SECONDS]: у провайдеров тайм-аут около 60 с на запрос, а минута WAV — около
  * 2,5 МБ в base64. У Anthropic своего API распознавания речи нет, такой ключ сюда не попадает.
  */

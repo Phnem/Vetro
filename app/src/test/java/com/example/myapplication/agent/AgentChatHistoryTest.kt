@@ -72,23 +72,23 @@ class AgentChatHistoryTest {
 
     @Test fun loopSnapshotRestoresIntoAFreshLoop() = runBlocking {
         val answer = flowOf(
-            AgentEvent.Meta("q1", AgentQuota(1, 150), 4),
+            AgentEvent.Meta("q1", 4),
             AgentEvent.Message("Ok"),
             AgentEvent.Done(listOf(json("role" to "assistant", "content" to "Ok"))),
         )
         val api = object : AgentApi {
-            override suspend fun status() = AgentResult.Success(AgentStatus(true, true, null, 4))
+            override suspend fun status() = AgentResult.Success(AgentStatus(true, true, 4))
             override suspend fun tools() = AgentResult.Success(AgentManifest(4, emptyList()))
             override fun chat(request: AgentRequest) = answer
         }
-        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()), null)
+        val loop = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()))
         loop.send("", "en", AgentMode.FULL, attachments = listOf(AgentAttachment.Title("Bleach")))
 
         val saved = loop.snapshot("chat_abc123", AgentMode.FULL, 7)!!
         assertEquals("[Bleach]", saved.title)
         assertEquals("[Bleach]", saved.history.first().string("content"))
 
-        val fresh = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()), null)
+        val fresh = AgentLoop(api, ToolRegistry(emptyMap(), MemoryJournal()))
         fresh.restore(saved)
         assertEquals("Ok", fresh.state.value.turns.single().answer)
         assertEquals("[Bleach]", fresh.state.value.turns.single().note)

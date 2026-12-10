@@ -28,7 +28,7 @@ data class OpenSubtitlesUi(
     val searching: Boolean,
     /** Включена подгруженная с OpenSubtitles дорожка. */
     val active: Boolean = false,
-    /** Облако (подписка): файлы Wyzie, ИИ-перевод, Whisper. null — раздел без облака: только то, что есть в файле серии. */
+    /** Облако: файлы Wyzie с сервера и ИИ-перевод на своём ключе. null — облака нет: только то, что есть в файле серии. */
     val cloud: CloudUi? = null,
     /** Проверка синхронизации; null — пункт «Синхронизация» скрыт (выбрана не подгруженная дорожка). */
     val sync: SyncState? = null,
@@ -46,6 +46,8 @@ data class CloudUi(
     val wyzie: List<WyzieOffer> = emptyList(),
     /** Сервер умеет отдавать файлы Wyzie. */
     val sourcesEnabled: Boolean = false,
+    /** Подключён ключ ИИ: языки без готовой дорожки переведёт модель. */
+    val translate: Boolean = false,
     val searching: Boolean = false,
     /** Чем кончилась последняя попытка поиска/перевода; null — без ошибок. */
     val failure: CloudFailure? = null,
@@ -62,8 +64,8 @@ fun cloudSource(openSubtitles: List<SubtitleOffer>, wyzie: List<WyzieOffer>): Cl
 
 /** «Генерация субтитров»: распознавание в облаке и, если выбран другой язык, ИИ-перевод готового текста. */
 data class WhisperUi(
-    /** Подписка есть: облачный Whisper и перевод доступны. */
-    val entitled: Boolean = false,
+    /** Есть ключ с распознаванием речи: «Генерация» работает. */
+    val available: Boolean = false,
     val progress: WhisperProgress? = null,
     /** Субтитры Whisper сейчас на экране. */
     val showing: Boolean = false,
@@ -75,7 +77,7 @@ data class WhisperUi(
     val translating: Boolean = false,
     /** Номер источника «сгенерированное» в ключе дорожки: по нему уже переведённый язык включается без нового запроса. */
     val generatedSourceKey: Long = 0,
-    /** Чем кончилась последняя попытка (подписка, лимиты, сеть); null — без ошибок. */
+    /** Чем кончилась последняя попытка (ключ, лимиты, сеть); null — без ошибок. */
     val failure: CloudFailure? = null,
 )
 
@@ -223,8 +225,8 @@ fun subtitleMenu(
             }
         }
         SubtitlePage.GENERATE -> buildList {
-            if (!whisper.entitled) {
-                add(info("gen-sub", if (ru) "Генерация работает по подписке: звук серии распознаёт облачный Whisper" else "Generation needs a subscription: the cloud Whisper transcribes the episode"))
+            if (!whisper.available) {
+                add(info("gen-key", if (ru) "Для генерации нужен ключ ИИ с распознаванием речи: подключите его в настройках" else "Generation needs an AI key with speech recognition: connect one in settings"))
                 return@buildList
             }
             if (!whisper.durationKnown) {
@@ -266,7 +268,7 @@ fun subtitleMenu(
 
 /**
  * «Поиск субтитров»: сначала дорожки внутри файла серии, потом Wyzie. Нашлось хоть что-то на любом языке — список языков:
- * язык есть в файле или на сервере — включается сразу, нет — его переведёт ИИ (по подписке).
+ * язык есть в файле или на сервере — включается сразу, нет — его переведёт ИИ на ключе пользователя.
  */
 private fun searchRows(embedded: List<SubtitleOption>, openSubtitles: OpenSubtitlesUi, ru: Boolean): List<SubtitleOption> = buildList {
     fun info(id: String, label: String) = SubtitleOption(id, label, false, keepsMenuOpen = true, action = "info")
@@ -280,7 +282,7 @@ private fun searchRows(embedded: List<SubtitleOption>, openSubtitles: OpenSubtit
         add(
             when {
                 cloud?.searching == true -> info("search-wait", if (ru) "Поиск субтитров…" else "Searching subtitles…")
-                cloud == null -> info("search-none", if (ru) "В файле серии субтитров нет. Поиск на сервере и ИИ-перевод — по подписке" else "No subtitles in the file. Server search and AI translation need a subscription")
+                cloud == null -> info("search-none", if (ru) "В файле серии субтитров нет. Подключите ключ ИИ в настройках: он переведёт и сгенерирует их" else "No subtitles in the file. Connect an AI key in settings to translate or generate them")
                 else -> info("search-none", if (ru) "Ничего не найдено. Попробуйте «Генерация субтитров»" else "Nothing found. Try “Generate subtitles”")
             },
         )
@@ -292,7 +294,7 @@ private fun searchRows(embedded: List<SubtitleOption>, openSubtitles: OpenSubtit
     cloud?.failure?.takeIf { cloud.busy == null }?.let { add(info("search-failed", cloudFailureText(it, ru))) }
 
     val source = cloudSource(openSubtitles.offers, wyzie)
-    // Готовые: встроенные дорожки языка и файлы Wyzie. Остальные языки — ИИ, если есть подписка.
+    // Готовые: встроенные дорожки языка и файлы Wyzie. Остальные языки — ИИ, если подключён ключ.
     val ready = SubtitleLanguages.all.filter { it.code in byEmbeddedLanguage || it.code in byWyzieLanguage }.sortedBy { it.label(ru) }
     ready.forEach { language ->
         val tracks = byEmbeddedLanguage[language.code]
@@ -311,7 +313,7 @@ private fun searchRows(embedded: List<SubtitleOption>, openSubtitles: OpenSubtit
     }
     // Дорожки без языка в формате — под своими названиями, после языков.
     embedded.filter { it.language == null }.forEach { add(it) }
-    if (cloud != null) {
+    if (cloud?.translate == true) {
         val aiSuffix = if (ru) " · ИИ" else " · AI"
         SubtitleLanguages.all.filter { it.code !in byEmbeddedLanguage && it.code !in byWyzieLanguage }.sortedBy { it.label(ru) }.forEach { language ->
             add(
@@ -349,9 +351,8 @@ private fun generationLabel(ru: Boolean) = if (ru) "Генерация субт�
 private fun syncLabel(ru: Boolean) = if (ru) "Синхронизация" else "Synchronization"
 
 private fun cloudFailureText(failure: CloudFailure?, ru: Boolean): String = when (failure) {
-    CloudFailure.SUBSCRIPTION_REQUIRED -> if (ru) "Нужна подписка" else "A subscription is required"
-    CloudFailure.QUOTA_EXCEEDED -> if (ru) "Исчерпан лимит серий в этом месяце" else "This month's episode limit is used up"
-    CloudFailure.TOO_LARGE -> if (ru) "Серия слишком длинная для облака" else "The episode is too long for the cloud"
+    CloudFailure.NO_KEY -> if (ru) "Подключите ключ ИИ в настройках" else "Connect an AI key in settings"
+    CloudFailure.TOO_LARGE -> if (ru) "Серия слишком длинная" else "The episode is too long"
     CloudFailure.NO_CUES -> if (ru) "В файле нет реплик" else "The file has no cues"
     CloudFailure.RATE_LIMITED -> if (ru) "Слишком часто — подождите минуту" else "Too fast — wait a minute"
     CloudFailure.DISABLED -> if (ru) "Сервис сейчас недоступен" else "The service is unavailable right now"

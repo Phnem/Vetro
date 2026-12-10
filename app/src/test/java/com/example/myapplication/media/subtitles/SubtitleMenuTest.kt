@@ -21,10 +21,10 @@ class SubtitleMenuTest {
     private val wyzieEn = WyzieOffer("ref-en", "en", "WEB", false)
     private val wyzieJa = WyzieOffer("ref-ja", "ja", null, false)
 
-    /** Подписка есть, длительность известна. */
-    private fun whisper(progress: WhisperProgress? = null) = WhisperUi(entitled = true, progress = progress, durationKnown = true)
+    /** Есть ключ с распознаванием речи, длительность известна. */
+    private fun whisper(progress: WhisperProgress? = null) = WhisperUi(available = true, progress = progress, durationKnown = true)
     private fun cloud(vararg offers: WyzieOffer, busy: String? = null, failure: CloudFailure? = null, searching: Boolean = false) =
-        noOs.copy(cloud = CloudUi(busy = busy, wyzie = offers.toList(), sourcesEnabled = true, searching = searching, failure = failure))
+        noOs.copy(cloud = CloudUi(busy = busy, wyzie = offers.toList(), sourcesEnabled = true, translate = true, searching = searching, failure = failure))
 
     private fun labels(options: List<SubtitleOption>) = options.map { it.label }
     private fun selected(options: List<SubtitleOption>) = options.filter { it.isSelected }.map { it.label }
@@ -84,7 +84,7 @@ class SubtitleMenuTest {
         fun only(ui: OpenSubtitlesUi) = labels(subtitleMenu(SubtitlePage.SEARCH, emptyList(), ui, whisper(), true))
         assertEquals(listOf("Поиск субтитров…"), only(cloud(searching = true)))
         assertEquals(listOf("Ничего не найдено. Попробуйте «Генерация субтитров»"), only(cloud()))
-        assertEquals(listOf("В файле серии субтитров нет. Поиск на сервере и ИИ-перевод — по подписке"), only(noOs))
+        assertEquals(listOf("В файле серии субтитров нет. Подключите ключ ИИ в настройках: он переведёт и сгенерирует их"), only(noOs))
     }
 
     @Test
@@ -123,7 +123,7 @@ class SubtitleMenuTest {
     }
 
     @Test
-    fun `without a subscription only the languages already in the file are offered`() {
+    fun `without the cloud only the languages already in the file are offered`() {
         val page = subtitleMenu(SubtitlePage.SEARCH, listOf(track, russian), noOs, whisper(), true)
         assertEquals(listOf("Английский", "Русский"), labels(page))
     }
@@ -140,8 +140,8 @@ class SubtitleMenuTest {
     fun `a busy language and a failure are shown above the list`() {
         val busy = subtitleMenu(SubtitlePage.SEARCH, emptyList(), cloud(wyzieEn, busy = "de"), whisper(), true)
         assertEquals("Готовим: Немецкий…", busy.first().label)
-        val failed = subtitleMenu(SubtitlePage.SEARCH, emptyList(), cloud(wyzieEn, failure = CloudFailure.QUOTA_EXCEEDED), whisper(), true)
-        assertEquals("Исчерпан лимит серий в этом месяце", failed.first().label)
+        val failed = subtitleMenu(SubtitlePage.SEARCH, emptyList(), cloud(wyzieEn, failure = CloudFailure.RATE_LIMITED), whisper(), true)
+        assertEquals("Слишком часто — подождите минуту", failed.first().label)
     }
 
     @Test
@@ -159,14 +159,14 @@ class SubtitleMenuTest {
     // ---- генерация ----
 
     @Test
-    fun `generation needs a subscription and the video length`() {
+    fun `generation needs a speech key and the video length`() {
         assertEquals(
-            listOf("Генерация работает по подписке: звук серии распознаёт облачный Whisper"),
+            listOf("Для генерации нужен ключ ИИ с распознаванием речи: подключите его в настройках"),
             labels(subtitleMenu(SubtitlePage.GENERATE, emptyList(), noOs, WhisperUi(), true)),
         )
         assertEquals(
             listOf("Ждём длительность видео…"),
-            labels(subtitleMenu(SubtitlePage.GENERATE, emptyList(), noOs, WhisperUi(entitled = true), true)),
+            labels(subtitleMenu(SubtitlePage.GENERATE, emptyList(), noOs, WhisperUi(available = true), true)),
         )
     }
 
@@ -219,8 +219,8 @@ class SubtitleMenuTest {
     @Test
     fun `a failed generation says why`() {
         val failed = WhisperProgress(WhisperStatus.FAILED, emptyList(), 0, 60_000, null)
-        val page = subtitleMenu(SubtitlePage.GENERATE, emptyList(), noOs, whisper(failed).copy(failure = CloudFailure.SUBSCRIPTION_REQUIRED), true)
-        assertEquals("Нужна подписка", page.first().label)
+        val page = subtitleMenu(SubtitlePage.GENERATE, emptyList(), noOs, whisper(failed).copy(failure = CloudFailure.NO_KEY), true)
+        assertEquals("Подключите ключ ИИ в настройках", page.first().label)
     }
 
     @Test

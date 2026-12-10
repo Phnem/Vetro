@@ -124,14 +124,14 @@ async function file(ref, { plan = "pro", env = {}, fetch: doFetch = async () => 
   return { res, text: await res.text() };
 }
 
-test("file: файл Wyzie отдаётся как есть с языком в заголовке; без прав 402, без ссылки 400, чужая ссылка 400", async () => {
+test("file: файл Wyzie отдаётся как есть с языком в заголовке; тариф не нужен, без ссылки 400, чужая ссылка 400", async () => {
   const ref = await makeRef(SECRET_ENV, "inst1", WYZIE_URL, "en", NOW());
   const ok = await file(ref);
   assert.equal(ok.res.status, 200);
   assert.equal(ok.text, FILE);
   assert.equal(ok.res.headers.get("x-sub-lang"), "en");
   assert.ok(ok.res.headers.get("content-type").startsWith("text/plain"));
-  assert.equal((await file(ref, { plan: null })).res.status, 402);
+  assert.equal((await file(ref, { plan: null })).res.status, 200, "файл отдаётся и установке без тарифа");
   assert.equal((await file(undefined)).res.status, 400);
   assert.equal((await file(await makeRef(SECRET_ENV, "inst2", WYZIE_URL, "en", NOW()))).res.status, 400);
   assert.equal((await file(ref, { env: { WYZIE_KEY: undefined } })).res.status, 503);
@@ -143,6 +143,6 @@ test("file: квоту не тратит", async () => {
   const ref = await makeRef(SECRET_ENV, "inst1", WYZIE_URL, "en", NOW());
   const res = await handleSubs(new Request(`https://api.test/v1/subs/file?ref=${encodeURIComponent(ref)}`), { SUBS_MODE: "on", WYZIE_KEY: "K", ...SECRET_ENV, DB: db }, null, principal, { fetch: async () => new Response(FILE), now: NOW });
   assert.equal(res.status, 200);
-  const status = await (await handleSubs(new Request("https://api.test/v1/subs/status"), { SUBS_MODE: "on", DB: db }, null, principal, { now: NOW })).json();
-  assert.equal(status.used, 0);
+  const used = await db.prepare("SELECT COUNT(*) AS n FROM subs_jobs").first();
+  assert.equal(used.n, 0);
 });

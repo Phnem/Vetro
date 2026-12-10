@@ -44,19 +44,15 @@ private val orange = Color(0xFFE85002)
  */
 internal val LocalAgentOpener = staticCompositionLocalOf<((String?) -> Unit)?> { null }
 
-/**
- * ИИ-агент доступен для быстрого режима: включён в настройках, подписка есть, сервер знает режимы (skill ≥ 4).
- * Возвращает квоту, а не флаг: она нужна самой панели. null — пузырька нет.
- */
+/** ИИ-агент доступен для быстрого режима: включён в настройках, подключён ключ ИИ, агент знает режимы (skill ≥ 4). false — пузырька нет. */
 @Composable
-internal fun rememberAgentQuickQuota(): AgentQuota? {
+internal fun rememberAgentQuickAvailable(): Boolean {
     val preferences: AgentPreferences = koinInject()
     val enabled by preferences.enabled.collectAsStateWithLifecycle(initialValue = false)
     val status by preferences.status.collectAsStateWithLifecycle()
     LaunchedEffect(enabled) { if (enabled && status == null) preferences.refresh() }
-    val available = (status as? AgentResult.Success)?.value
-        ?.takeIf { enabled && it.enabled && it.entitled && (it.skill ?: 0) >= 4 }
-    return available?.quota
+    return (status as? AgentResult.Success)?.value
+        ?.let { enabled && it.enabled && it.entitled && (it.skill ?: 0) >= 4 } == true
 }
 
 /**
@@ -170,7 +166,7 @@ internal class AgentQuickState(
                 AgentHeader(
                     palette = palette,
                     title = strings.quickTitle,
-                    subtitle = strings.quotaOrNull(state),
+                    subtitle = null,
                     working = state.running,
                     leading = { AgentRoundButton(R.drawable.ph_x, strings.quickClose, palette, floating = true, onClick = close) },
                     trailing = {
@@ -218,13 +214,13 @@ internal class AgentQuickState(
 }
 
 @Composable
-internal fun rememberAgentQuick(ru: Boolean, quota: AgentQuota?): AgentQuickState {
+internal fun rememberAgentQuick(ru: Boolean): AgentQuickState {
     val api: AgentApi = koinInject()
     val registry: ToolRegistry = koinInject()
     val store: AgentChatHistory = koinInject()
     val scope = rememberCoroutineScope()
     val strings = remember(ru) { AgentStrings(ru) }
-    val quick = remember(api, registry, ru) { AgentQuickState(AgentLoop(api, registry, quota), strings, ru, scope, store) }
+    val quick = remember(api, registry, ru) { AgentQuickState(AgentLoop(api, registry), strings, ru, scope, store) }
     quick.library = koinInject()
     quick.attach = rememberAgentAttach(
         strings = strings,

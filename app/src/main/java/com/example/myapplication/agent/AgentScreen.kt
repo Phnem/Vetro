@@ -68,9 +68,8 @@ internal fun AgentScreen(
     val preferences: AgentPreferences = koinInject()
     val library: AgentLibrary = koinInject()
     val status by preferences.status.collectAsStateWithLifecycle()
-    val quota = (status as? AgentResult.Success)?.value?.quota
     val scope = rememberCoroutineScope()
-    val loop = remember(api, registry) { AgentLoop(api, registry, quota) }
+    val loop = remember(api, registry) { AgentLoop(api, registry) }
     val strings = remember(ru) { AgentStrings(ru) }
     val palette = rememberAgentPalette()
     val state by loop.state.collectAsStateWithLifecycle()
@@ -89,7 +88,6 @@ internal fun AgentScreen(
         onProblem = { notice = it },
     )
     LaunchedEffect(Unit) { preferences.refresh() }
-    LaunchedEffect(quota) { loop.syncQuota(quota) }
     LaunchedEffect(showHistory) { if (showHistory) conversations = store.list() }
     LaunchedEffect(resumeId) {
         if (resumeId != null) store.load(resumeId)?.let {
@@ -135,7 +133,7 @@ internal fun AgentScreen(
             AgentHeader(
                 palette = palette,
                 title = if (showHistory) strings.history else strings.title,
-                subtitle = strings.quotaOrNull(state),
+                subtitle = null,
                 working = state.running,
                 leading = {
                     AgentRoundButton(

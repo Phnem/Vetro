@@ -24,8 +24,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 /**
- * Агент на ключе самого пользователя (BYOK): то же событийное API, что у серверного агента ([HttpAgentApi]),
- * но модель вызывается с телефона через [AiLlmEndpoint], без подписки и без квоты.
+ * Агент на ключе самого пользователя (BYOK): модель вызывается с телефона через [AiLlmEndpoint], без сервера Vetro и без квоты.
  *
  * Состав. Инструменты телефона: поиск и чтение коллекции, статистика, дубли, где смотреть, проверка
  * синхронизации субтитров, добавление тайтла, смена статуса и оценки, слияние и удаление (запись только после карточки
@@ -34,7 +33,7 @@ import kotlinx.serialization.json.jsonObject
  * Вызов инструментов и картинки поддержаны у всех четырёх семейств API (OpenAI-совместимые, Anthropic, Gemini, Cohere); картинки вложений видит модель с
  * поддержкой изображений ([ByokRoute.vision]).
  *
- * Цикл как на сервере: инструменты каталога выполняются внутри потока (события [AgentEvent.Step]), инструменты телефона
+ * Цикл: инструменты каталога выполняются внутри потока (события [AgentEvent.Step]), инструменты телефона
  * уходят приложению через [AgentEvent.NeedTools], а разговор остаётся stateless: приложение шлёт всю историю при каждом шаге.
  */
 internal class ByokAgentApi(
@@ -66,7 +65,7 @@ internal class ByokAgentApi(
     fun available(): Boolean = routes().isNotEmpty()
 
     override suspend fun status(): AgentResult<AgentStatus> = AgentResult.Success(
-        AgentStatus(enabled = true, entitled = available(), quota = AgentQuota(0, UNLIMITED_FROM), skill = SKILL),
+        AgentStatus(enabled = true, entitled = available(), skill = SKILL),
     )
 
     override suspend fun tools(): AgentResult<AgentManifest> = AgentResult.Success(AgentManifest(SKILL, defs))
@@ -74,11 +73,11 @@ internal class ByokAgentApi(
     override fun chat(request: AgentRequest): Flow<AgentEvent> = flow {
         val routes = routes()
         if (routes.isEmpty()) {
-            emit(AgentEvent.Failed(AgentProblem(AgentFailure.SUBSCRIPTION)))
+            emit(AgentEvent.Failed(AgentProblem(AgentFailure.NO_KEY)))
             return@flow
         }
         val questionId = request.questionId ?: UUID.randomUUID().toString()
-        emit(AgentEvent.Meta(questionId, AgentQuota(0, UNLIMITED_FROM), SKILL))
+        emit(AgentEvent.Meta(questionId, SKILL))
         val offered = defs.filter { it.str("name") in request.clientTools }
         val phoneNames = offered.mapNotNull { it.str("name") }.toSet()
         val maxTokens = if (request.mode == AgentMode.QUICK) 500 else 1_800
@@ -226,16 +225,4 @@ internal class ByokAgentApi(
         private const val MAX_STEPS = 6
         private const val MAX_RESULT_CHARS = 12_000
     }
-}
-
-/**
- * Выбор агента: подключение BYOK, если оно есть (свой ключ, без квоты), иначе серверный агент по подписке.
- */
-internal class RoutingAgentApi(
-    private val server: AgentApi,
-    private val byok: ByokAgentApi,
-) : AgentApi {
-    override suspend fun status() = if (byok.available()) byok.status() else server.status()
-    override suspend fun tools() = if (byok.available()) byok.tools() else server.tools()
-    override fun chat(request: AgentRequest): Flow<AgentEvent> = if (byok.available()) byok.chat(request) else server.chat(request)
 }

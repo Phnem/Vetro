@@ -11,7 +11,7 @@ import org.junit.Test
 
 class SubtitleSyncMenuTest {
     private val base = OpenSubtitlesUi(configured = true, offers = emptyList(), searching = false)
-    private val whisper = WhisperUi(entitled = true, durationKnown = true)
+    private val whisper = WhisperUi(available = true, durationKnown = true)
 
     private fun sync(state: SyncState?) = subtitleMenu(SubtitlePage.SYNC, emptyList(), base.copy(sync = state), whisper, ru = true)
     private fun fix(offsetMs: Long, scale: Double = 1.0, drift: Boolean = false) =

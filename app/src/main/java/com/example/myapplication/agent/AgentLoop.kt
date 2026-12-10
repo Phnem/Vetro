@@ -26,7 +26,6 @@ internal data class AgentChatTurn(
 )
 
 internal data class AgentChatState(
-    val quota: AgentQuota?,
     val turns: List<AgentChatTurn> = emptyList(),
     val running: Boolean = false,
     val searching: Boolean = false,
@@ -35,10 +34,9 @@ internal data class AgentChatState(
 internal class AgentLoop(
     private val api: AgentApi,
     private val tools: ToolRegistry,
-    initialQuota: AgentQuota?,
 ) {
     private val mutex = Mutex()
-    private val mutableState = MutableStateFlow(AgentChatState(initialQuota))
+    private val mutableState = MutableStateFlow(AgentChatState())
     val state = mutableState.asStateFlow()
     private var history: List<JsonObject> = emptyList()
     private var activeDecision: Pair<String, CompletableDeferred<Boolean>>? = null
@@ -46,15 +44,6 @@ internal class AgentLoop(
     fun decide(actionId: String, accept: Boolean) {
         val (activeId, decision) = activeDecision ?: return
         if (activeId == actionId) decision.complete(accept)
-    }
-
-    /** Подтянуть квоту из свежего статуса (быстрый чат мог потратить места, пока шторка была закрыта). Только вперёд: меньший расход не откатывает счётчик. */
-    fun syncQuota(fresh: AgentQuota?) {
-        if (fresh == null) return
-        mutableState.update { state ->
-            val current = state.quota
-            if (current == null || fresh.limit != current.limit || fresh.used > current.used) state.copy(quota = fresh) else state
-        }
     }
 
     /** Вернуть сохранённый разговор на экран и в историю для сервера. Не трогает идущий вопрос. */
@@ -219,7 +208,6 @@ internal class AgentLoop(
                         terminal = AgentEvent.Failed(protocol())
                     } else {
                         questionId = event.questionId
-                        mutableState.update { it.copy(quota = event.quota) }
                     }
                 }
                 is AgentEvent.Step -> mutableState.update { it.copy(searching = true) }
@@ -265,9 +253,6 @@ internal class AgentLoop(
     private fun protocol() = AgentProblem(AgentFailure.PROTOCOL)
 
     private fun fail(problem: AgentProblem) {
-        if (problem.used != null && problem.limit != null) {
-            mutableState.update { it.copy(quota = AgentQuota(problem.used, problem.limit)) }
-        }
         updateTurn { it.copy(problem = problem) }
     }
 

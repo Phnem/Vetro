@@ -27,8 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.myapplication.media.subtitles.cloud.CloudStatus
-import com.example.myapplication.subscription.SubscriptionStrings
+import com.example.myapplication.data.ai.byok.ByokRoute
 import com.example.myapplication.ui.shared.components.IosListGroup
 import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosDesign
@@ -37,21 +36,57 @@ import com.example.myapplication.ui.shared.theme.SquircleShape
 import com.example.myapplication.ui.shared.theme.iosRowHighlight
 
 /**
- * Карточка подписки сверху настроек: «Текущий план», его имя и одна строка о том, что он даёт. На Free справа кнопка «Улучшить»,
- * у Pro и Ultra — значок и «Продлить». Нажатие на любое место карточки ведёт туда же, куда вела прежняя строка: на страницу покупки
- * на сайте. Высота — две строки списка, ширина — вся группа.
- *
- * Покупка живёт на сайте (tools/books-billing), а не в Google Play: приложению нужен лишь статус прав.
+ * Что показывает карточка: провайдер первого подключения, его модель и сколько подключений ещё есть. Нет подключений — [None].
+ * Порядок как у [com.example.myapplication.data.ai.byok.ByokConnector.allRoutes]: первым идёт то, на чём работают агент и перевод.
+ */
+data class AiConnectionSummary(val provider: String?, val model: String?, val more: Int) {
+    val connected: Boolean get() = provider != null
+
+    companion object {
+        val None = AiConnectionSummary(provider = null, model = null, more = 0)
+
+        fun of(routes: List<ByokRoute>): AiConnectionSummary {
+            val first = routes.firstOrNull() ?: return None
+            return AiConnectionSummary(
+                provider = first.label.trim().ifBlank { first.profileId },
+                model = first.model.trim().takeIf { it.isNotEmpty() },
+                more = routes.size - 1,
+            )
+        }
+    }
+}
+
+class AiCardStrings(private val ru: Boolean) {
+    val label get() = text("ИИ-подключение", "AI connection")
+    val none get() = text("Нет", "None")
+    val connect get() = text("Подключить", "Connect")
+    val change get() = text("Сменить", "Change")
+
+    /** Одна строка под именем: что это даёт, пока подключения нет; модель и число других подключений, когда оно есть. */
+    fun subtitle(summary: AiConnectionSummary): String {
+        if (!summary.connected) {
+            return text("Свой ключ включает ИИ-агента, перевод и генерацию субтитров", "Your own key powers the AI agent, subtitle translation and generation")
+        }
+        val model = summary.model?.let { text("Модель $it", "Model $it") } ?: text("Агент и перевод субтитров на вашем ключе", "The agent and subtitle translation run on your key")
+        return if (summary.more > 0) model + text(" · ещё ${summary.more}", " · ${summary.more} more") else model
+    }
+
+    private fun text(ruText: String, enText: String) = if (ru) ruText else enText
+}
+
+/**
+ * Карточка сверху настроек: «ИИ-подключение», имя провайдера (или «Нет») и одна строка о том, что это даёт. Справа «Подключить»,
+ * пока ключа нет, и «Сменить», когда он есть. Нажатие на любое место карточки открывает мастер AI Connect. Высота — две строки списка,
+ * ширина — вся группа. [summary] == null — подключения ещё читаются.
  */
 @Composable
-fun SubscriptionCard(
-    strings: SubscriptionStrings,
-    status: CloudStatus?,
-    tokenFailed: Boolean,
+fun AiConnectionCard(
+    strings: AiCardStrings,
+    summary: AiConnectionSummary?,
     isDark: Boolean,
     onClick: () -> Unit,
 ) {
-    val entitled = status as? CloudStatus.Entitled
+    val shown = summary ?: AiConnectionSummary.None
     val shape = remember { SquircleShape(IosDesign.RadiusMd) }
     val secondary = (if (isDark) Color.White else Color.Black).copy(alpha = 0.55f)
     val primary = if (isDark) Color.White else Color.Black
@@ -73,7 +108,7 @@ fun SubscriptionCard(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = strings.cardLabel.uppercase(),
+                        text = strings.label.uppercase(),
                         color = secondary,
                         fontFamily = SnProFamily,
                         fontWeight = FontWeight.SemiBold,
@@ -81,7 +116,7 @@ fun SubscriptionCard(
                         letterSpacing = 0.6.sp,
                     )
                     Text(
-                        text = strings.planTitle(status),
+                        text = if (summary == null) "…" else shown.provider ?: strings.none,
                         color = primary,
                         fontFamily = SnProFamily,
                         fontWeight = FontWeight.SemiBold,
@@ -90,7 +125,7 @@ fun SubscriptionCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = strings.subtitle(status, tokenFailed),
+                        text = strings.subtitle(shown),
                         color = secondary,
                         fontFamily = SnProFamily,
                         fontSize = 13.sp,
@@ -99,8 +134,8 @@ fun SubscriptionCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (entitled == null) {
-                    PlanButton(text = strings.upgrade, filled = true)
+                if (!shown.connected) {
+                    CardButton(text = strings.connect, filled = true)
                 } else {
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(
@@ -111,13 +146,13 @@ fun SubscriptionCard(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                painter = painterResource(com.phnem.vetro.R.drawable.ph_star_fill),
+                                painter = painterResource(com.phnem.vetro.R.drawable.ic_ai_sparkle),
                                 contentDescription = null,
                                 tint = BrandOrange,
                                 modifier = Modifier.size(22.dp),
                             )
                         }
-                        PlanButton(text = strings.renew, filled = false)
+                        CardButton(text = strings.change, filled = false)
                     }
                 }
             }
@@ -125,9 +160,9 @@ fun SubscriptionCard(
     )
 }
 
-/** Кнопка-капсула справа: залитая оранжевая («Улучшить») или контурная («Продлить»). Нажатие принимает вся карточка. */
+/** Кнопка-капсула справа: залитая оранжевая («Подключить») или контурная («Сменить»). Нажатие принимает вся карточка. */
 @Composable
-private fun PlanButton(text: String, filled: Boolean) {
+private fun CardButton(text: String, filled: Boolean) {
     Box(
         modifier = Modifier
             .height(36.dp)

@@ -19,37 +19,29 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
-import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 
 /*
- * Облачный перевод субтитров ИИ (api.vetrostudio.bid/v1/subs, tools/books-api/src/subs.js, скилл tools/books-api/skills/subtitle-translate).
- * Доступен только по подписке: сервер сам решает, есть ли права у установки (токен ставит CatalogAuthInterceptor).
+ * Субтитры из облака. Сервер Vetro (api.vetrostudio.bid/v1/subs, tools/books-api/src/subs.js) отдаёт всем установкам файлы субтитров
+ * (Wyzie): ключ провайдера лежит на сервере и приложению не виден, токен установки ставит CatalogAuthInterceptor. Перевод ИИ делает
+ * телефон на ключе самого пользователя (BYOK, [ByokSubtitleTranslator]), сервер ничего не переводит.
  * VETRO-TAIL[subtitle-sources]: файл для перевода пока берётся из OpenSubtitles ([CloudSubtitleService.loadSource]); новые источники
  * (Wyzie, Jimaku) подключаются там же: достаточно отдать SubtitleLoad с файлом.
  */
 
-/** Что показывать в меню: пункт «Перевод ИИ» виден только при [Entitled]. */
-sealed interface CloudStatus {
-    /** Сеть или сервер недоступны. */
-    data object Unavailable : CloudStatus
-
-    /** Сервер выключил перевод (подписка ещё не запущена). */
-    data object Disabled : CloudStatus
-    data object NotEntitled : CloudStatus
-    /** [sources] — на сервере подключены файлы субтитров Wyzie: перевод работает и без аккаунта OpenSubtitles. */
-    data class Entitled(val plan: String, val used: Int, val limit: Int, val sources: Boolean = false) : CloudStatus
+/**
+ * Что умеет облачная часть меню. [sources] — сервер отдаёт файлы субтитров (работает у всех установок); [translate] — подключён ключ,
+ * на котором телефон переводит субтитры ИИ.
+ */
+data class CloudStatus(val sources: Boolean = false, val translate: Boolean = false) {
+    /** Хоть что-то из облака доступно: раздел «Поиск субтитров» рисует облачную часть. */
+    val any: Boolean get() = sources || translate
 }
 
 /** Файл субтитров на сервере (Wyzie); [ref] непрозрачная ссылка, по ней Worker сам скачивает файл. */
@@ -85,7 +77,8 @@ sealed interface CloudSource {
 private const val WYZIE_KEY_BASE = 2_000_000_000L
 private const val GENERATED_KEY_BASE = 10_000_000_000L
 
-enum class CloudFailure { SUBSCRIPTION_REQUIRED, QUOTA_EXCEEDED, DISABLED, RATE_LIMITED, TOO_LARGE, NO_CUES, NETWORK, SERVER }
+/** [NO_KEY] — для ИИ-перевода или распознавания речи не подключён ключ. */
+enum class CloudFailure { NO_KEY, DISABLED, RATE_LIMITED, TOO_LARGE, NO_CUES, NETWORK, SERVER }
 
 data class CloudCue(val startMs: Long, val endMs: Long, val text: String)
 
@@ -117,7 +110,7 @@ sealed interface CloudTranslation {
     /** [failed] — сколько реплик остались на языке оригинала. */
     data class Done(val cues: List<CloudCue>, val failed: Int, val src: String?) : CloudTranslation
     data class SameLanguage(val src: String?) : CloudTranslation
-    data class Failure(val reason: CloudFailure, val used: Int = 0, val limit: Int = 0) : CloudTranslation
+    data class Failure(val reason: CloudFailure) : CloudTranslation
 }
 
 interface CloudSubtitleApi {
@@ -127,7 +120,7 @@ interface CloudSubtitleApi {
     /** Файлы субтитров на сервере для серии; сбой сети или пустой ответ — пустой список. */
     suspend fun sources(query: WyzieQuery): List<WyzieOffer>
 
-    /** Файл Wyzie как есть (`GET /v1/subs/file`), без перевода и без траты квоты. */
+    /** Файл Wyzie как есть (`GET /v1/subs/file`), без перевода. */
     suspend fun file(ref: String): CloudFile = CloudFile.Failed(CloudTranslation.Failure(CloudFailure.SERVER))
 }
 
@@ -143,19 +136,12 @@ internal object CloudProtocol {
     private fun obj(body: String): JsonObject? = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
     private fun JsonObject.str(key: String) = this[key]?.jsonPrimitive?.contentOrNull
 
+    /** Ответ `/v1/subs/status`: `{enabled, sources}`. Старый ответ с правами и тарифом читается так же: нужны только эти два поля. */
     fun status(code: Int, body: String): CloudStatus {
-        if (code !in 200..299) return CloudStatus.Unavailable
-        val o = obj(body) ?: return CloudStatus.Unavailable
-        return when {
-            o["enabled"]?.jsonPrimitive?.booleanOrNull != true -> CloudStatus.Disabled
-            o["entitled"]?.jsonPrimitive?.booleanOrNull != true -> CloudStatus.NotEntitled
-            else -> CloudStatus.Entitled(
-                plan = o.str("plan").orEmpty(),
-                used = o["used"]?.jsonPrimitive?.intOrNull ?: 0,
-                limit = o["limit"]?.jsonPrimitive?.intOrNull ?: 0,
-                sources = o["sources"]?.jsonPrimitive?.booleanOrNull == true,
-            )
-        }
+        if (code !in 200..299) return CloudStatus()
+        val o = obj(body) ?: return CloudStatus()
+        val enabled = o["enabled"]?.jsonPrimitive?.booleanOrNull == true
+        return CloudStatus(sources = enabled && o["sources"]?.jsonPrimitive?.booleanOrNull == true)
     }
 
     fun sources(code: Int, body: String): List<WyzieOffer> {
@@ -173,64 +159,17 @@ internal object CloudProtocol {
         }
     }
 
-    fun failure(code: Int, body: String): CloudTranslation.Failure {
-        val o = obj(body)
-        return when {
-            code == 402 -> CloudTranslation.Failure(CloudFailure.SUBSCRIPTION_REQUIRED)
-            code == 429 && o?.str("error") == "quota_exceeded" -> CloudTranslation.Failure(
-                CloudFailure.QUOTA_EXCEEDED, o["used"]?.jsonPrimitive?.intOrNull ?: 0, o["limit"]?.jsonPrimitive?.intOrNull ?: 0,
-            )
-            code == 429 -> CloudTranslation.Failure(CloudFailure.RATE_LIMITED)
-            code == 413 -> CloudTranslation.Failure(CloudFailure.TOO_LARGE)
-            code == 422 -> CloudTranslation.Failure(CloudFailure.NO_CUES)
-            // 401/403: у установки нет токена (аттестация не прошла) — для пользователя то же, что «сервис выключен».
-            code == 503 || code == 401 || code == 403 -> CloudTranslation.Failure(CloudFailure.DISABLED)
-            else -> CloudTranslation.Failure(CloudFailure.SERVER)
-        }
-    }
-
-    /** Ответ без потока: язык файла уже равен целевому. */
-    fun single(body: String): CloudTranslation {
-        val o = obj(body)
-        return if (o?.get("same_language")?.jsonPrimitive?.booleanOrNull == true) {
-            CloudTranslation.SameLanguage(o.str("src"))
-        } else {
-            CloudTranslation.Failure(CloudFailure.SERVER)
-        }
-    }
-
-    /** Поток NDJSON: порции собираются, пока не придёт `done`; обрыв без `done` — сбой сети. */
-    fun stream(lines: Sequence<String>): CloudTranslation {
-        val cues = mutableListOf<CloudCue>()
-        var src: String? = null
-        var done: JsonObject? = null
-        for (line in lines) {
-            val o = if (line.isBlank()) null else obj(line)
-            when (o?.str("t")) {
-                "meta" -> src = o.str("src")
-                "batch" -> o["cues"]?.jsonArray?.forEach { c ->
-                    val cue = c.jsonObject
-                    val a = cue["a"]?.jsonPrimitive?.longOrNull
-                    val b = cue["b"]?.jsonPrimitive?.longOrNull
-                    val x = cue.str("x")
-                    if (a != null && b != null && !x.isNullOrBlank()) cues += CloudCue(a, b, x)
-                }
-                "same_language" -> return CloudTranslation.SameLanguage(src)
-                "error" -> return CloudTranslation.Failure(CloudFailure.SERVER)
-                "done" -> done = o
-            }
-        }
-        val finished = done ?: return CloudTranslation.Failure(CloudFailure.NETWORK)
-        if (cues.isEmpty()) return CloudTranslation.Failure(CloudFailure.SERVER)
-        return CloudTranslation.Done(
-            cues = cues.sortedBy { it.startMs },
-            failed = finished["failed"]?.jsonArray?.size ?: 0,
-            src = finished.str("src") ?: src,
-        )
+    fun failure(code: Int, body: String): CloudTranslation.Failure = when (code) {
+        429 -> CloudTranslation.Failure(CloudFailure.RATE_LIMITED)
+        413 -> CloudTranslation.Failure(CloudFailure.TOO_LARGE)
+        422 -> CloudTranslation.Failure(CloudFailure.NO_CUES)
+        // 401/402/403: у установки нет токена (аттестация не прошла) или старый сервер ещё просит права: для пользователя то же, что «сервис выключен».
+        503, 401, 402, 403 -> CloudTranslation.Failure(CloudFailure.DISABLED)
+        else -> CloudTranslation.Failure(CloudFailure.SERVER)
     }
 }
 
-/** Клиент с токеном установки (CATALOG_HTTP): без него Worker отвечает 401. */
+/** Клиент с токеном установки (CATALOG_HTTP): без него Worker отвечает 401. Статус, поиск и скачивание файлов субтитров. */
 class HttpCloudSubtitleApi(
     http: OkHttpClient,
     private val apiV1: String = BookCatalogConfig.API_V1,
@@ -244,7 +183,7 @@ class HttpCloudSubtitleApi(
         try {
             client.newCall(Request.Builder().url("$apiV1/subs/status").build()).await().use { CloudProtocol.status(it.code, it.body.string()) }
         } catch (_: IOException) {
-            CloudStatus.Unavailable
+            CloudStatus()
         }
     }
 
@@ -280,39 +219,8 @@ class HttpCloudSubtitleApi(
         }
     }
 
-    override suspend fun translate(request: CloudRequest): CloudTranslation = withContext(Dispatchers.IO) {
-        try {
-            val payload = buildJsonObject {
-                request.srt?.let { put("srt", it) }
-                request.sourceRef?.let { put("source_ref", it) }
-                put("target", request.target)
-                request.providerLanguage?.let { put("provider_language", it) }
-                put("from_ms", request.fromMs)
-                request.meta.title?.let { put("title", it) }
-                request.meta.titleRu?.let { put("titleRu", it) }
-                request.meta.year?.let { put("year", it) }
-                request.meta.type?.let { put("type", it) }
-                request.meta.season?.let { put("season", it) }
-                request.meta.episode?.let { put("episode", it) }
-                request.meta.synopsis?.let { put("synopsis", it) }
-                request.meta.vetroId?.let { put("vetro_id", it) }
-            }.toString()
-            val call = Request.Builder().url("$apiV1/subs/translate")
-                .post(payload.toRequestBody("application/json".toMediaType())).build()
-            client.newCall(call).await().use { resp ->
-                when {
-                    !resp.isSuccessful -> CloudProtocol.failure(resp.code, resp.body.string())
-                    resp.header("content-type")?.contains("ndjson") != true -> CloudProtocol.single(resp.body.string())
-                    else -> {
-                        val source = resp.body.source()
-                        CloudProtocol.stream(generateSequence { source.readUtf8Line() })
-                    }
-                }
-            }
-        } catch (_: IOException) {
-            CloudTranslation.Failure(CloudFailure.NETWORK)
-        }
-    }
+    /** Сервер субтитры не переводит: перевод идёт на ключе пользователя ([ByokAwareCloudSubtitleApi]). */
+    override suspend fun translate(request: CloudRequest): CloudTranslation = CloudTranslation.Failure(CloudFailure.NO_KEY)
 }
 
 object CloudSrt {

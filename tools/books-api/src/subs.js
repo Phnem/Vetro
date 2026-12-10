@@ -1,6 +1,7 @@
-// Облачный перевод субтитров (скилл skills/subtitle-translate, модель Workers AI). Только для установок с подпиской.
+// Субтитры на сервере. Файлы Wyzie (status, sources, file) отдаются всем установкам с токеном: ключ Wyzie лежит только здесь.
+// Перевод и распознавание ниже приложение больше не вызывает: перевод, агент и речь идут на ключе самого пользователя (BYOK).
 //
-//   GET  /v1/subs/status      → {enabled, entitled, plan, expires_at, used, limit}     что показать в меню приложения
+//   GET  /v1/subs/status      → {enabled, sources}     что показать в меню приложения; sources — подключены ли файлы Wyzie
 //   POST /v1/subs/translate   {srt, target, src?, provider_language?, from_ms?, vetro_id?, title?, titleRu?, year?, type?, season?, episode?, synopsis?}
 //                             → application/x-ndjson, по строке на событие:
 //                               {"t":"meta","src","target","cues","batches","skill"}
@@ -10,13 +11,13 @@
 //                             Если язык файла равен целевому, вместо потока приходит JSON {"same_language":true,"src"}.
 //                             Вместо `srt` можно передать `source_ref` из /v1/subs/sources: файл тогда скачивает Worker.
 //   GET  /v1/subs/sources?imdb=|tmdb=&season=&episode=&languages=en,ru   → {items:[{ref,lang,release,hi,src,n}]}   файлы Wyzie (src/subs-sources.js)
-//   GET  /v1/subs/file?ref=…   → text/plain, файл Wyzie как есть (UTF-8), язык файла в заголовке x-sub-lang; квоту не тратит
+//   GET  /v1/subs/file?ref=…   → text/plain, файл Wyzie как есть (UTF-8), язык файла в заголовке x-sub-lang
 //   POST /v1/subs/transcribe   {audio: base64 WAV/MP3 до ~90 с, job, language?, from_ms?}
 //                              → {text, language, segments:[{a,b,x}]}   Whisper large-v3-turbo (Workers AI); время в мс от начала куска.
 //                              Квота — одно место на `job` (тайтл+серия) за месяц, как у перевода: куски одной серии место не множат.
 //
-// Доступ: только токен установки (va_…). Права на перевод — строка в D1 `subs_entitlements` (её пишет платёжный Worker) или id установки
-// в SUBS_FREE_INSTALLS (владелец, проверка). SUBS_MODE=on включает маршрут; по умолчанию off → 503.
+// Доступ: только токен установки (va_…), прав и тарифов для status/sources/file нет. SUBS_MODE=on включает маршрут; по умолчанию off → 503.
+// translate и transcribe по-прежнему требуют строку в D1 `subs_entitlements` или id установки в SUBS_FREE_INSTALLS, но приложение их не зовёт.
 // VETRO-TAIL[subs-entitlement]: откуда берутся права — entitlementOf() ниже. VETRO-TAIL[translate-models]: модель и запасная — manifest.json скилла.
 
 import manifest from "../skills/subtitle-translate/manifest.json" with { type: "json" };
@@ -270,17 +271,11 @@ export async function handleSubs(request, env, ctx, principal, deps = {}) {
   if (url.pathname === "/v1/subs/status") {
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
     if (!enabled) return json({ enabled: false });
-    const ent = await entitlementOf(env, principal.id, now);
-    if (!ent) return json({ enabled: true, entitled: false });
-    return json({
-      enabled: true, entitled: true, plan: ent.plan, expires_at: ent.expiresAt, used: await usedThisMonth(env, principal.id, now),
-      limit: PLAN_QUOTAS[ent.plan], sources: sourcesConfigured(env),
-    });
+    return json({ enabled: true, sources: sourcesConfigured(env) });
   }
   if (url.pathname === "/v1/subs/sources") {
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
     if (!enabled) return json({ error: "subs_disabled" }, 503);
-    if (!(await entitlementOf(env, principal.id, now))) return json({ error: "subscription_required" }, 402);
     if (env.LIMITER && !(await env.LIMITER.limit({ key: `subs:${principal.id}` })).success) return json({ error: "rate_limited" }, 429, { "retry-after": "60" });
     const query = parseSourceQuery(url.searchParams);
     if (!query) return json({ error: "bad_request", reason: "id_or_episode" }, 400);
@@ -290,7 +285,6 @@ export async function handleSubs(request, env, ctx, principal, deps = {}) {
   if (url.pathname === "/v1/subs/file") {
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
     if (!enabled) return json({ error: "subs_disabled" }, 503);
-    if (!(await entitlementOf(env, principal.id, now))) return json({ error: "subscription_required" }, 402);
     if (env.LIMITER && !(await env.LIMITER.limit({ key: `subs:${principal.id}` })).success) return json({ error: "rate_limited" }, 429, { "retry-after": "60" });
     const ref = url.searchParams.get("ref");
     if (!ref) return json({ error: "bad_request", reason: "ref" }, 400);
