@@ -83,6 +83,10 @@ private val IslandPillSide = 44.dp
 private val IslandPillRim = 6.dp
 private val IslandPillMinHeight = 32.dp
 
+/** Невидимая зона нажатия под таблеткой (строка состояния касаний не пропускает): запас по бокам и высота. */
+internal val IslandHitSlack = 12.dp
+internal val IslandHitHeight = 32.dp
+
 /** Раскрытая карточка: высота и боковой отступ от краёв экрана. */
 internal val IslandCardHeight = 216.dp
 internal val IslandCardMargin = 12.dp

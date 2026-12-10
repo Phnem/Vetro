@@ -109,6 +109,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -453,6 +454,8 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
         val islandTopPx = WindowInsets.statusBars.union(WindowInsets.displayCutout).getTop(density).toFloat() +
             with(density) { IslandTopGap.toPx() }
         val cutoutTop = WindowInsets.displayCutout.getTop(density)
+        val islandStatusBottomPx = WindowInsets.statusBars.getTop(density).toFloat()
+        val coverTint = rememberCoverTint(shownBook.artworkUri)
         val islandGeo = remember(widthPx, islandTopPx, cutoutTop) {
             islandGeometry(cameraHole(view), widthPx, islandTopPx, density)
         }
@@ -541,9 +544,9 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
                     rect = { windowRect(expansion.value.coerceIn(0f, 1f)) },
                     t = { islandT.value },
                     radius = { islandRadius(islandT.value, islandGeo, density) },
-                    // Тонкая кромка только на тёмном фоне, цвета активности: играет — оранжевая, пауза — нейтральная.
+                    // Тонкая кромка только на тёмном фоне, цвета обложки книги; на паузе она бледнее.
                     keyline = if (darkTheme) {
-                        islandKeylineColor(if (shownBook.isPlaying) BrandOrange else Color.White)
+                        islandKeylineColor(coverTint).let { if (shownBook.isPlaying) it else it.copy(alpha = it.alpha * 0.55f) }
                     } else {
                         null
                     },
@@ -649,6 +652,26 @@ fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifi
                         ),
                 )
             }
+        }
+
+        // Строка состояния — окно системы поверх приложения: касания в ней до нас не доходят (на Xiaomi 13 это 0–121 px),
+        // а свёрнутая таблетка вокруг камеры целиком лежит в этой полосе. Поэтому нажимается невидимая зона сразу под ней.
+        if (islandMode && !isFull && !islandOpen && islandGeo.pillTop + islandGeo.pillHeight <= islandStatusBottomPx) {
+            val zoneWidth = with(density) { (islandGeo.pillWidth + IslandHitSlack.toPx() * 2).toDp() }
+            Box(
+                Modifier
+                    .zIndex(1f)
+                    .offset {
+                        IntOffset(
+                            (islandGeo.pillCenterX - islandGeo.pillWidth / 2f - IslandHitSlack.toPx()).roundToInt(),
+                            islandStatusBottomPx.roundToInt(),
+                        )
+                    }
+                    .size(zoneWidth, IslandHitHeight)
+                    .pointerInput(shownBook.mediaId) {
+                        detectTapGestures(onTap = { islandOpen = true }, onLongPress = { closeMini() })
+                    },
+            )
         }
 
         if (sheet != null) {
