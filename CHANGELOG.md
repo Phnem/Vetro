@@ -1,5 +1,25 @@
 # Vetro changelog
 
+## v3.8.4-Alpha — December 11, 2026
+
+App version: `v3.8.4-Alpha`. Android version code: `384`.
+
+### Fixed
+
+- Downloading from a torrent source no longer spins forever. The file is now downloaded the way a normal torrent client does it: the chosen file is fetched in full, the progress is real, and when nobody seeds it for three minutes the download fails with a clear message instead of running for half an hour. A cancelled or failed download removes the torrent and its partial file.
+- Torrent metadata is now taken from the magnet link with trackers or the `.torrent` file found by the search, not from the bare hash, which often never arrived.
+- The "Show more" pill on the Details screen is hidden when the description already fits in five lines.
+
+### Changed
+
+- Playing an episode first looks in the downloads folder: if the episode is there, the local file plays even when the screen has not scanned the folder yet.
+- The book mini player is back to the previous design; the island around the camera is removed.
+
+### Known limits
+
+- The end of a torrent download (moving the finished file into place and playing it from the folder) has been checked in code only, not on a phone with a finished file. The start of a download was checked on a phone.
+- The episode row still shows a spinner without a percentage while a torrent downloads.
+
 ## v3.8.3-Alpha — December 10, 2026
 
 App version: `v3.8.3-Alpha`. Android version code: `383`.
