@@ -1138,6 +1138,8 @@ private fun DetailsInfoPage(
                         SectionHeader(text = if (ru) "Описание" else "Description", color = onBg)
                         Spacer(Modifier.height(12.dp))
                         // Описание лежит в плашке; рост плашки при «Подробнее» идёт той же пружиной, что и текст.
+                        // Кнопка нужна, только когда текст реально не влез в 5 строк (замер при свёрнутом виде).
+                        var descriptionOverflows by remember(descText) { mutableStateOf(false) }
                         Column(
                             Modifier
                                 .fillMaxWidth()
@@ -1156,48 +1158,51 @@ private fun DetailsInfoPage(
                                 color = muted,
                                 maxLines = if (descriptionExpanded) Int.MAX_VALUE else 5,
                                 overflow = TextOverflow.Ellipsis,
+                                onTextLayout = { if (!descriptionExpanded) descriptionOverflows = it.hasVisualOverflow },
                             )
-                            Spacer(Modifier.height(16.dp))
+                            if (descriptionOverflows || descriptionExpanded) {
+                                Spacer(Modifier.height(16.dp))
 
-                            val pillBg = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
-                            val chevronRotation by animateFloatAsState(
-                                targetValue = if (descriptionExpanded) 180f else 0f,
-                                animationSpec = MotionTokens.standard(),
-                                label = "descExpandChevron",
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(pillBg)
-                                    .border(1.dp, onBg.copy(alpha = 0.09f), CircleShape)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                    ) { descriptionExpanded = !descriptionExpanded }
-                                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = if (descriptionExpanded) {
-                                        if (ru) "Свернуть" else "Show less"
-                                    } else {
-                                        if (ru) "Подробнее" else "Show more"
-                                    },
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontFamily = SnProFamily,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = onBg,
+                                val pillBg = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
+                                val chevronRotation by animateFloatAsState(
+                                    targetValue = if (descriptionExpanded) 180f else 0f,
+                                    animationSpec = MotionTokens.standard(),
+                                    label = "descExpandChevron",
                                 )
-                                Spacer(Modifier.width(6.dp))
-                                Icon(
-                                    Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    tint = onBg,
+                                Row(
                                     modifier = Modifier
-                                        .size(18.dp)
-                                        .graphicsLayer { rotationZ = chevronRotation },
-                                )
+                                        .clip(CircleShape)
+                                        .background(pillBg)
+                                        .border(1.dp, onBg.copy(alpha = 0.09f), CircleShape)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                        ) { descriptionExpanded = !descriptionExpanded }
+                                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (descriptionExpanded) {
+                                            if (ru) "Свернуть" else "Show less"
+                                        } else {
+                                            if (ru) "Подробнее" else "Show more"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = SnProFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = onBg,
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon(
+                                        Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = onBg,
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .graphicsLayer { rotationZ = chevronRotation },
+                                    )
+                                }
                             }
                         }
                     }
