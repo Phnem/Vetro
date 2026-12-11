@@ -54,6 +54,7 @@ class VftTorrentEngine(
      */
     suspend fun fetchMetadataByHash(hash: String): TorrentInfo {
         val key = hash.lowercase()
+        require(INFO_HASH.matches(key)) { "bad info hash" }
         getCachedInfo(key)?.let { return it }
         val saved = runCatching { File(sourcesDir, "$key.src").readLines() }.getOrDefault(emptyList())
         val magnet = saved.getOrNull(0)?.takeIf { it.startsWith("magnet:", ignoreCase = true) }
@@ -70,6 +71,8 @@ class VftTorrentEngine(
     /** Запоминает, откуда брать метаданные раздачи [infoHash] (см. [fetchMetadataByHash]). */
     fun rememberSource(infoHash: String, magnetUrl: String, torrentUrl: String?) {
         val key = infoHash.lowercase()
+        // Хеш приходит из разобранной страницы трекера и попадает в имя файла: только 40 hex.
+        if (!INFO_HASH.matches(key)) return
         runCatching {
             File(sourcesDir, "$key.src").writeText(magnetUrl + "\n" + torrentUrl.orEmpty())
         }
@@ -177,6 +180,8 @@ class VftTorrentEngine(
     }
 
     companion object {
+        private val INFO_HASH = Regex("^[0-9a-f]{40}$")
+
         private val VIDEO_EXT = setOf("mkv", "mp4", "avi", "mov", "webm", "ts", "m4v", "flv")
 
         fun isVideoFile(name: String): Boolean {
