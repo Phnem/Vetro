@@ -4,9 +4,6 @@ import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.glassControl
 import com.example.myapplication.ui.shared.rememberPinnableBackdrop
-import androidx.compose.runtime.rememberCoroutineScope
-import com.example.myapplication.agent.AgentPreferences
-import com.example.myapplication.agent.AgentStrings
 import com.example.myapplication.data.ai.byok.ByokConnector
 import android.content.Intent
 import androidx.core.net.toUri
@@ -166,7 +163,6 @@ import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.SquircleShape
 import com.example.myapplication.utils.DevRepairDbStrings
 import com.example.myapplication.utils.formatApkSizeLabel
-import com.example.myapplication.utils.getAiConnectStrings
 import com.example.myapplication.utils.getDevRepairDbStrings
 import com.example.myapplication.utils.getTitleDubbingStrings
 import com.example.myapplication.utils.TitleDubbingStrings
@@ -278,7 +274,6 @@ fun SettingsScreen(
     val updateStrings = remember(uiState.language) { com.example.myapplication.update.updateStrings(uiState.language) }
     val updateManager: com.example.myapplication.update.AppUpdateManager = org.koin.compose.koinInject()
     val updateState by updateManager.state.collectAsStateWithLifecycle()
-    val aiConnectStrings = getAiConnectStrings(uiState.language)
     val playerSettingsStrings = getPlayerSettingsStrings(uiState.language)
 
     var activeSheet by remember { mutableStateOf<SettingsOverlaySheet?>(null) }
@@ -288,12 +283,6 @@ fun SettingsScreen(
     val settingsStore: DataStore<Preferences> = koinInject(qualifier = named("settings"))
     val reducedMotion = rememberReducedMotion()
     val ruUi = uiState.language == AppLanguage.RU
-    val agentPreferences: AgentPreferences = koinInject()
-    val agentEnabled by agentPreferences.enabled.collectAsStateWithLifecycle(initialValue = false)
-    val agentStatus by agentPreferences.status.collectAsStateWithLifecycle()
-    val agentStrings = remember(ruUi) { AgentStrings(ruUi) }
-    val agentScope = rememberCoroutineScope()
-    LaunchedEffect(agentEnabled) { if (agentEnabled && agentStatus == null) agentPreferences.refresh() }
     // Карточка сверху: у кого подключён ИИ. Читается с фонового потока (ключи лежат в зашифрованном хранилище) и обновляется,
     // когда мастер AI Connect добавил, заменил или убрал подключение.
     val byokConnector: ByokConnector = koinInject()
@@ -626,41 +615,11 @@ fun SettingsScreen(
                                     })
                                 } else emptyArray()),
                                 {
-                                    IosRow(
-                                        title = aiConnectStrings.tileTitle,
-                                        subtitle = aiConnectStrings.tileSubtitle,
-                                        isDark = isDark,
-                                        iconRes = R.drawable.ic_ai_sparkle,
-                                        help = SettingHelpBinding(SettingHelpIds.AI_CONNECT),
-                                        iconWell = false,
-                                        showChevron = true,
-                                        onClick = { performHaptic(view, Haptic.Light); activeSheet = SettingsOverlaySheet.AiConnect },
-                                    )
-                                },
-                                {
                                     MangaAutoTranslateRow(
                                         language = uiState.language,
                                         isDark = isDark,
                                         onHaptic = { performHaptic(view, Haptic.Light) },
                                         onOpenModels = { activeSheet = SettingsOverlaySheet.MangaModels },
-                                    )
-                                },
-                                {
-                                    IosRow(
-                                        title = agentStrings.enable,
-                                        subtitle = agentStrings.preferenceStatus(agentEnabled, agentStatus),
-                                        isDark = isDark,
-                                        iconRes = R.drawable.ph_sparkle_fill,
-                                        iconWell = false,
-                                        trailing = {
-                                            IosSwitch(
-                                                checked = agentEnabled,
-                                                onCheckedChange = { value ->
-                                                    performHaptic(view, Haptic.Light)
-                                                    agentScope.launch { agentPreferences.setEnabled(value) }
-                                                },
-                                            )
-                                        },
                                     )
                                 },
                                 {

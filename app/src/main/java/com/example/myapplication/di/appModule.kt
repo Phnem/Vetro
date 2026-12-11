@@ -54,7 +54,7 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val appModule = module {
-    single { com.example.myapplication.agent.AgentPreferences(get(named("settings")), get()) }
+    single { com.example.myapplication.agent.AgentPreferences(get()) }
     single { com.example.myapplication.agent.AgentSubtitleCheck() }
     single { com.example.myapplication.agent.AgentChatHistory(java.io.File(androidContext().filesDir, "agent-chats")) }
     // Библиотека агента отдельным синглтоном: её читает не только реестр инструментов, но и выбор тайтла для вложения.

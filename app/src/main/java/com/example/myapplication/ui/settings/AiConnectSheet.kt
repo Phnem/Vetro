@@ -1,13 +1,20 @@
 package com.example.myapplication.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Delete
@@ -22,11 +29,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myapplication.data.ai.byok.FingerprintLevel
 import com.example.myapplication.data.ai.byok.OriginRejection
@@ -34,7 +48,11 @@ import com.example.myapplication.data.ai.byok.ProbeOutcome
 import com.example.myapplication.data.ai.byok.ProviderSpec
 import com.example.myapplication.data.ai.byok.TargetProblem
 import com.example.myapplication.data.ai.byok.UnreachableReason
+import com.example.myapplication.ui.shared.mascot.LoginMascot
+import com.example.myapplication.ui.shared.mascot.PeekAspect
+import com.example.myapplication.ui.shared.mascot.PeekSeatFraction
 import com.example.myapplication.ui.shared.theme.SnProFamily
+import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.utils.ByokStrings
 import com.example.myapplication.utils.getAiConnectStrings
 import com.example.myapplication.utils.getByokStrings
@@ -67,10 +85,10 @@ fun AiConnectSheet(
 
     SettingsPanelColumn(modifier = sharedModifier.heightIn(max = 640.dp)) {
         SettingsPanelHeader(title = strings.sheetTitle, doneLabel = strings.doneButton, onDone = onDismiss)
-        PanelHint(strings.sheetSubtitle)
+        if (uiState.step != ConnectStep.INPUT) PanelHint(strings.sheetSubtitle)
 
         when (uiState.step) {
-            ConnectStep.INPUT -> InputStep(uiState, viewModel, strings.inputPlaceholder, byok) {
+            ConnectStep.INPUT -> InputStep(uiState, viewModel, strings.sheetSubtitle, strings.inputPlaceholder, byok) {
                 uriHandler.openUri(viewModel.apiKeyUrlForCurrentInput())
             }
             ConnectStep.CHOOSE -> ChooseStep(uiState, viewModel, byok)
@@ -89,9 +107,7 @@ fun AiConnectSheet(
             color = muted,
         )
 
-        if (uiState.profiles.isEmpty()) {
-            PanelHint(strings.emptyHint)
-        } else {
+        if (uiState.profiles.isNotEmpty()) {
             Text(
                 text = byok.connectedTitle,
                 style = MaterialTheme.typography.titleSmall,
@@ -127,48 +143,91 @@ fun AiConnectSheet(
 private fun InputStep(
     uiState: AiConnectUiState,
     viewModel: AiConnectViewModel,
+    hint: String,
     placeholder: String,
     byok: ByokStrings,
     onGetKey: () -> Unit,
 ) {
-    PanelCard {
-        PanelPillField(
-            value = uiState.input,
-            onValueChange = viewModel::onInputChange,
-            placeholder = placeholder,
-            icon = Icons.Outlined.Key,
-            enabled = !uiState.isBusy,
-            masked = !uiState.showKey,
-            revealIcon = if (uiState.showKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-            onToggleReveal = viewModel::toggleShowKey,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            keyboardActions = KeyboardActions(onNext = { viewModel.next() }),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+    val isDark = isAppInDarkTheme()
+    var focused by remember { mutableStateOf(false) }
+    // Как на экране входа: пока в поле печатают скрытый ключ, маскот закрывает глаза ладонями;
+    // стоит открыть ключ глазком, и он смотрит.
+    val covered = focused && !uiState.showKey && !uiState.isBusy
+    val mascotWidth = 190.dp
+    val mascotHeight = mascotWidth / PeekAspect
+    // Сиденье маскота — верхняя кромка карточки: корпус над ней, ноги свисают поверх карточки.
+    val seatY = mascotHeight * PeekSeatFraction
+    val legs = mascotHeight - seatY
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Box(Modifier.fillMaxWidth()) {
+        Column {
+            Spacer(Modifier.height(seatY - 3.dp))
+            PanelCard {
+                Spacer(Modifier.height(legs - 14.dp))
+                PanelPillField(
+                    value = uiState.input,
+                    onValueChange = viewModel::onInputChange,
+                    placeholder = placeholder,
+                    icon = Icons.Outlined.Key,
+                    enabled = !uiState.isBusy,
+                    masked = !uiState.showKey,
+                    revealIcon = if (uiState.showKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    onToggleReveal = viewModel::toggleShowKey,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { viewModel.next() }),
+                    onFocusChange = { focused = it },
+                )
+                PanelButton(
+                    text = byok.next,
+                    onClick = viewModel::next,
+                    enabled = uiState.input.isNotBlank() && !uiState.isBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    InputLink(byok.getKey, MaterialTheme.colorScheme.primary, onGetKey)
+                    InputLink(byok.pickProvider, muted, viewModel::openPicker, Modifier.weight(1f, fill = false))
+                }
+            }
+        }
+        Box(
+            Modifier.align(Alignment.TopStart).fillMaxWidth(0.5f).height(seatY),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            PanelPillButton(
-                // Коротко: полная подпись вытесняла основную кнопку и переносила её на две строки.
-                text = byok.getKey,
-                icon = Icons.Filled.QuestionMark,
-                compact = true,
-                onClick = onGetKey,
-            )
-            PanelButton(
-                text = byok.next,
-                onClick = viewModel::next,
-                enabled = uiState.input.isNotBlank() && !uiState.isBusy,
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = SnProFamily,
+                color = muted,
             )
         }
-        PanelPillButton(
-            text = byok.pickProvider,
-            icon = Icons.Outlined.Language,
-            compact = true,
-            onClick = viewModel::openPicker,
+        LoginMascot(
+            covered = covered,
+            isDark = isDark,
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 6.dp).width(mascotWidth),
         )
     }
+}
+
+/** Текстовая ссылка под кнопкой, как «Забыли пароль?» на экране входа. */
+@Composable
+private fun InputLink(text: String, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        color = color,
+        fontFamily = SnProFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp,
+        maxLines = 2,
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+    )
 }
 
 @Composable
