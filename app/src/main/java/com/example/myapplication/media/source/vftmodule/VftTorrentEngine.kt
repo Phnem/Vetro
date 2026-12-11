@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.libtorrent4j.Priority
+import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
 import java.io.File
@@ -29,6 +30,8 @@ class VftTorrentEngine(
         rootDir = File(context.filesDir, "video/torrents").apply { mkdirs() },
     )
 
+    private val sourcesDir = File(rootDir, ".meta").apply { mkdirs() }
+
     /**
      * Загружает метаданные торрента по magnet или ссылке на .torrent.
      */
@@ -43,6 +46,45 @@ class VftTorrentEngine(
             fetchTorrentFileBytes(fileLink.url)
         }
     }
+
+    /**
+     * Метаданные по хешу. Magnet с трекерами и ссылка на .torrent, запомненные при поиске
+     * ([rememberSource]), надёжнее голого хеша: по нему метаданные идут только через DHT и
+     * на части сетей не приходят совсем.
+     */
+    suspend fun fetchMetadataByHash(hash: String): TorrentInfo {
+        val key = hash.lowercase()
+        getCachedInfo(key)?.let { return it }
+        val saved = runCatching { File(sourcesDir, "$key.src").readLines() }.getOrDefault(emptyList())
+        val magnet = saved.getOrNull(0)?.takeIf { it.startsWith("magnet:", ignoreCase = true) }
+            ?: "magnet:?xt=urn:btih:$key"
+        val torrentUrl = saved.getOrNull(1)?.takeIf { it.isNotBlank() }
+        if (torrentUrl != null) {
+            // Файл .torrent приходит сразу, а не через поиск пиров.
+            val fromFile = runCatching { fetchMetadata(torrentUrl) }.getOrNull()
+            if (fromFile != null && fromFile.infoHash().toHex().equals(key, ignoreCase = true)) return fromFile
+        }
+        return fetchMetadata(magnet)
+    }
+
+    /** Запоминает, откуда брать метаданные раздачи [infoHash] (см. [fetchMetadataByHash]). */
+    fun rememberSource(infoHash: String, magnetUrl: String, torrentUrl: String?) {
+        val key = infoHash.lowercase()
+        runCatching {
+            File(sourcesDir, "$key.src").writeText(magnetUrl + "\n" + torrentUrl.orEmpty())
+        }
+    }
+
+    /** Качает файл раздачи на диск целиком, как обычный клиент (см. [VftTorrentDownloader]). */
+    fun startDownload(info: TorrentInfo, fileIndex: Int, workDir: File?): TorrentHandle =
+        engine.ensureDownload(info, fileIndex, workDir)
+
+    fun fileBytesDone(handle: TorrentHandle, fileIndex: Int): Long = engine.fileBytesDone(handle, fileIndex)
+    fun peerCount(handle: TorrentHandle): Int = engine.peerCount(handle)
+    fun flush(handle: TorrentHandle) = engine.flush(handle)
+    fun stopFile(handle: TorrentHandle, fileIndex: Int) = engine.stopFile(handle, fileIndex)
+    fun release(hash: Sha1Hash, deleteFiles: Boolean) = engine.release(hash, deleteFiles)
+    fun awaitReleased(hash: Sha1Hash) = engine.awaitReleased(hash)
 
     /**
      * Получает список всех файлов раздачи с определением видеофайлов и номеров серий.

@@ -14,7 +14,9 @@ import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TorrentFlags
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
+import org.libtorrent4j.SessionHandle
 import org.libtorrent4j.swig.settings_pack
+import org.libtorrent4j.swig.torrent_flags_t
 
 /**
  * Торрент-движок аудиокниг (libtorrent). Раздача качается в папку приложения по порядку файлов,
@@ -89,6 +91,59 @@ class TorrentEngine(private val root: File) {
     /** Где на диске лежит файл раздачи (куски пишутся на свои места по мере загрузки). */
     fun fileOnDisk(handle: TorrentHandle, index: Int): File =
         File(handle.savePath(), handle.torrentFile().files().filePath(index))
+
+    /**
+     * Раздача качается как в обычном торрент-клиенте: нужный файл целиком, куски в порядке
+     * редкости (так быстрее всего), без потоковых дедлайнов. Если раздачу уже запускали для
+     * просмотра, потоковый режим с неё снимается. [saveDir] — куда класть данные (по умолчанию
+     * общая папка движка).
+     */
+    @Synchronized
+    fun ensureDownload(info: TorrentInfo, fileIndex: Int, saveDir: File? = null): TorrentHandle {
+        val hash = info.infoHash()
+        session.find(hash)?.takeIf { it.isValid }?.let { existing ->
+            existing.unsetFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD)
+            existing.filePriority(fileIndex, Priority.DEFAULT)
+            existing.resume()
+            return existing
+        }
+        val priorities = Array(info.numFiles()) { if (it == fileIndex) Priority.DEFAULT else Priority.IGNORE }
+        val dir = (saveDir ?: File(root, hash.toHex())).apply { mkdirs() }
+        // Пустые флаги: раздача не auto-managed, очередь «3 активные загрузки» её не усыпит.
+        session.download(info, dir, null, priorities, null, torrent_flags_t())
+        return session.find(hash) ?: throw IOException("torrent did not start")
+    }
+
+    /** Сколько байт файла [index] уже лежит на диске (считаются только проверенные куски). */
+    fun fileBytesDone(handle: TorrentHandle, index: Int): Long =
+        handle.fileProgress(TorrentHandle.PIECE_GRANULARITY).getOrElse(index) { 0L }
+
+    fun peerCount(handle: TorrentHandle): Int = runCatching { handle.status().numPeers() }.getOrDefault(0)
+
+    /** Дописывает на диск то, что ещё в кэше записи. */
+    fun flush(handle: TorrentHandle) {
+        runCatching { handle.flushCache() }
+    }
+
+    /** Файл раздачи больше не качать. */
+    fun stopFile(handle: TorrentHandle, index: Int) {
+        runCatching { handle.filePriority(index, Priority.IGNORE) }
+    }
+
+    /** Снимает раздачу с сессии; [deleteFiles] стирает и скачанное. */
+    @Synchronized
+    fun release(hash: Sha1Hash, deleteFiles: Boolean) {
+        val handle = session.find(hash)?.takeIf { it.isValid } ?: return
+        if (deleteFiles) session.remove(handle, SessionHandle.DELETE_FILES) else session.remove(handle)
+    }
+
+    /** Снятие раздачи асинхронно: ждём, пока движок закроет её файлы. */
+    fun awaitReleased(hash: Sha1Hash, timeoutMs: Long = 15_000L) {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (session.find(hash)?.isValid == true && System.currentTimeMillis() < end) {
+            Thread.sleep(100)
+        }
+    }
 
     /** Раздача скачана целиком — её можно слушать без сети. */
     fun isComplete(hash: String): Boolean =

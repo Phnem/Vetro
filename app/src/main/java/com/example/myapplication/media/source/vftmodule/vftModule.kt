@@ -67,6 +67,9 @@ val vftModule = module {
             searcher = get<VftTorrentSearcher>(),
             localStreamServer = get<VftLocalStreamServer>(),
             torrServerClient = get<TorrServerClient>(),
+            torrentEngine = get<VftTorrentEngine>(),
         )
     }
+
+    single { VftTorrentDownloader(engine = get<VftTorrentEngine>()) }
 }

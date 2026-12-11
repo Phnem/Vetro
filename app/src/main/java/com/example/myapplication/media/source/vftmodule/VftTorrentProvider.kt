@@ -24,6 +24,7 @@ class VftTorrentProvider(
     private val searcher: VftTorrentSearcher,
     private val localStreamServer: VftLocalStreamServer,
     private val torrServerClient: TorrServerClient,
+    private val torrentEngine: VftTorrentEngine,
 ) : MovieSeriesStreamingProvider {
 
     override val id: ProviderId = ProviderId("vft_torrents")
@@ -80,6 +81,8 @@ class VftTorrentProvider(
 
         // Берём лучшие раздачи (до 8 штук)
         val topItems = items.take(8)
+        // Метаданные по хешу без трекеров приходят только через DHT; magnet и .torrent со страницы надёжнее.
+        topItems.forEach { torrentEngine.rememberSource(it.infoHash, it.magnetUrl, it.torrentUrl) }
 
         val hosters = topItems.map { item ->
             val qualityLabel = item.parsedInfo.quality ?: "Auto"

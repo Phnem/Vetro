@@ -150,7 +150,7 @@ class VftLocalStreamServer(
             }
 
             val info = torrentEngine.getCachedInfo(hash) ?: kotlinx.coroutines.runBlocking {
-                runSuspendCatching { torrentEngine.fetchMetadata("magnet:?xt=urn:btih:$hash") }.getOrNull()
+                runSuspendCatching { torrentEngine.fetchMetadataByHash(hash) }.getOrNull()
             }
 
             if (info == null) {
@@ -346,7 +346,33 @@ class VftLocalStreamServer(
         else -> "video/mp4"
     }
 
+    /** Что закодировано в локальной ссылке потока: раздача, файл и (для серий) сезон/серия. */
+    data class StreamRef(
+        val infoHash: String,
+        val fileIndex: Int?,
+        val season: Int?,
+        val episode: Int?,
+    )
+
     companion object {
+        /**
+         * Разбирает ссылку, которую выдаёт [buildStreamUrl]/[buildAutoStreamUrl]. Ссылки TorrServer
+         * и любые чужие дают null.
+         */
+        fun parseStreamUrl(url: String): StreamRef? {
+            val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+            if (uri.host != "127.0.0.1") return null
+            val match = Regex("^/stream/([a-fA-F0-9]{40})/(\\d+|auto)").find(uri.rawPath.orEmpty()) ?: return null
+            val query = uri.rawQuery.orEmpty().split('&').filter { '=' in it }
+                .associate { it.substringBefore('=') to it.substringAfter('=') }
+            return StreamRef(
+                infoHash = match.groupValues[1].lowercase(),
+                fileIndex = match.groupValues[2].toIntOrNull(),
+                season = query["season"]?.toIntOrNull(),
+                episode = query["episode"]?.toIntOrNull(),
+            )
+        }
+
         private const val TAG = "VftLocalStreamServer"
         private const val DEFAULT_PORT = 18092
         private const val BUFFER_SIZE = 32 * 1024

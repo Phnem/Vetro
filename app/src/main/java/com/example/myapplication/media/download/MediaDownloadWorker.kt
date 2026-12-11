@@ -19,6 +19,8 @@ import com.example.myapplication.media.source.rehydrateWebDavCredentials
 import com.example.myapplication.media.source.PersonalMediaServerProvider
 import com.example.myapplication.media.source.rehydratePersonalServerCredentials
 import com.example.myapplication.media.source.forPlaybackCandidate
+import com.example.myapplication.media.source.vftmodule.VftLocalStreamServer
+import com.example.myapplication.media.source.vftmodule.VftTorrentDownloader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -44,6 +46,7 @@ class MediaDownloadWorker(
 
     private val okHttpClient: OkHttpClient by inject()
     private val playbackCredentials: PlaybackSourceCredentialsStore by inject()
+    private val torrentDownloader: VftTorrentDownloader by inject()
     private val json = AppJson
 
     /**
@@ -139,7 +142,22 @@ class MediaDownloadWorker(
                             "${if (video.isHlsOrDash) "HLS/DASH" else "progressive"} " +
                             "host=${safeHost(video.url)}",
                     )
-                    if (video.isHlsOrDash) {
+                    val torrent = if (video.providerKey == TORRENT_PROVIDER_KEY) {
+                        VftLocalStreamServer.parseStreamUrl(video.url)
+                    } else {
+                        null
+                    }
+                    if (torrent != null) {
+                        // Торрент качается как обычным клиентом, а не читается как HTTP-поток.
+                        torrentDownloader.download(
+                            ref = torrent,
+                            destination = candidateFile,
+                            checkCancelled = { checkCancelled(jobId) },
+                            onProgress = { percent ->
+                                MediaJobBus.update(MediaJobProgress(jobId, "downloading", percent))
+                            },
+                        )
+                    } else if (video.isHlsOrDash) {
                         if (!video.url.contains(".m3u8", ignoreCase = true)) {
                             throw IOException("Компонент HLS-загрузки недоступен")
                         }
@@ -484,6 +502,7 @@ class MediaDownloadWorker(
 
     companion object {
         private const val TAG = "MediaDownloadWorker"
+        private const val TORRENT_PROVIDER_KEY = "vft_torrents"
         private const val CHANNEL_ID = "vetro_media_download"
         private const val MIN_PLAUSIBLE_VIDEO_BYTES = 128 * 1024L
         private const val COPY_BUFFER_BYTES = 64 * 1024

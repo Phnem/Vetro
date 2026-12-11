@@ -365,15 +365,23 @@ class EpisodeMenuViewModel(
 
     fun play(season: SeasonInfo, episodeNumber: Int) {
         val key = EpisodeKey(season.seasonNumber, episodeNumber)
-        if (currentAction(key).localPath() != null) {
-            // Проверка читает заголовки всех скачанных MP4 сезона — не на главном потоке.
-            viewModelScope.launch {
-                val local = withContext(Dispatchers.IO) { localPlayback(key) }
-                if (local != null) _events.emit(local) else watchOnline(season, episodeNumber)
+        // Сначала папка загрузок: серия, которая там лежит, играет с диска, даже если экран ещё не
+        // успел её отсканировать (торрент мог докачаться, пока Details был закрыт).
+        // Проверка читает заголовки скачанных файлов — не на главном потоке.
+        viewModelScope.launch {
+            val local = withContext(Dispatchers.IO) {
+                val file = episodeFile(key)
+                val known = currentAction(key)
+                if (known.localPath() == null && known !is EpisodeActionState.Downloading &&
+                    known !is EpisodeActionState.Resolving &&
+                    file.isFile && MediaFileValidator.isPlayableMp4(file)
+                ) {
+                    setAction(key, EpisodeActionState.Downloaded(file.absolutePath))
+                }
+                if (currentAction(key).localPath() != null) localPlayback(key) else null
             }
-            return
+            if (local != null) _events.emit(local) else watchOnline(season, episodeNumber)
         }
-        watchOnline(season, episodeNumber)
     }
 
     private fun watchOnline(season: SeasonInfo, episodeNumber: Int) {
