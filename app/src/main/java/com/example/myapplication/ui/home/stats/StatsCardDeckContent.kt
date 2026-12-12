@@ -86,8 +86,8 @@ private fun RatingByGenreCard(
     val entries = remember(animeList) { buildBarChartData(animeList) }
     val names = entries.map { genreRepository.getLabel(it.tagId, appLanguage) }
     val labels = abbreviateGenres(names)
-    // Лучший жанр выделен сразу, повторное нажатие снимает выбор.
-    var selected by rememberSaveable { mutableStateOf<Int?>(0) }
+    // Чёрным выделяется только нажатый элемент, повторное нажатие снимает выбор.
+    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     StatsFlipTile(
         backTitle = strings.statsCardRatingTitle,
         description = insightStrings.ratingDesc,
@@ -127,7 +127,7 @@ private fun GenreFrequencyCard(
     val slices = data?.slices.orEmpty()
     val names = slices.map { genreRepository.getLabel(it.tagId, appLanguage) }
     val labels = abbreviateGenres(names)
-    var selected by rememberSaveable { mutableStateOf<Int?>(0) }
+    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     StatsFlipTile(
         backTitle = strings.statsCardFrequencyTitle,
         description = insightStrings.frequencyDesc,
@@ -188,9 +188,7 @@ private fun OverviewCard(
     val episodes = remember(titles) { titles.sumOf { it.episodes } }
     val favorites = remember(titles) { titles.count { it.isFavorite } }
 
-    // Первая плитка выделена сразу; пояснение появляется после нажатия.
-    var selected by rememberSaveable { mutableStateOf(0) }
-    var hinted by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
 
     StatsFlipTile(
         backTitle = strings.statsCardOverviewTitle,
@@ -220,11 +218,7 @@ private fun OverviewCard(
                 StatsRow(strings.favorites, favorites.toString(), insightStrings.favoritesHint, Icons.Default.Favorite),
             ),
             selected = selected,
-            hinted = hinted,
-            onTap = {
-                hinted = !(hinted && selected == it)
-                selected = it
-            },
+            onTap = { selected = if (selected == it) null else it },
         )
     }
 }

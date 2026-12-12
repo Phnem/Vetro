@@ -167,7 +167,7 @@ private val RowGap = 10.dp
 private val RowShape = RoundedCornerShape(22.dp)
 
 @Composable
-internal fun StatsRows(rows: List<StatsRow>, selected: Int, hinted: Boolean, onTap: (Int) -> Unit) {
+internal fun StatsRows(rows: List<StatsRow>, selected: Int?, onTap: (Int) -> Unit) {
     val reveal = LocalStatsReveal.current
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -226,9 +226,11 @@ internal fun StatsRows(rows: List<StatsRow>, selected: Int, hinted: Boolean, onT
                 }
             }
         }
-        val tip = rows.getOrNull(selected)?.takeIf { hinted }?.let {
-            with(density) {
-                StatsTip(it.hint, Offset(maxWidth.toPx() / 2f, ((RowHeight + RowGap) * selected + 8.dp).toPx()))
+        val tip = selected?.let { i ->
+            rows.getOrNull(i)?.let {
+                with(density) {
+                    StatsTip(it.hint, Offset(maxWidth.toPx() / 2f, ((RowHeight + RowGap) * i + 8.dp).toPx()))
+                }
             }
         }
         StatsTooltipLayer(tip)

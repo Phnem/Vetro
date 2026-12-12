@@ -121,8 +121,7 @@ private fun ActivityCard(events: List<ActivityEvent>, strings: StatsInsightsStri
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
     val heatmap = remember(events, filter) { CollectionInsights.heatmap(events, filter, today, zone) }
-    // Самый активный день выделен сразу.
-    var selected by rememberSaveable(filter) { mutableStateOf(heatmap.bestDay?.date) }
+    var selected by rememberSaveable(filter) { mutableStateOf<LocalDate?>(null) }
     val shortDate = remember(locale) { DateTimeFormatter.ofPattern("d MMM", locale) }
 
     StatsFlipTile(backTitle = strings.activityTitle, description = strings.activityDesc) {
@@ -232,8 +231,7 @@ private fun MonthlyCard(events: List<ActivityEvent>, strings: StatsInsightsStrin
         CollectionInsights.monthly(events, ActivityFilter.ALL, today, zone, monthCount = count)
     }
     val peak = months.indices.maxByOrNull { months[it].units }?.takeIf { months[it].units > 0 }
-    // Пиковый месяц выделен сразу.
-    var selected by rememberSaveable(period) { mutableStateOf(peak) }
+    var selected by rememberSaveable(period) { mutableStateOf<Int?>(null) }
 
     StatsFlipTile(backTitle = strings.monthlyTitle, description = strings.monthlyDesc) {
         StatsCardHeader(strings.monthlyTitle) {
@@ -300,9 +298,7 @@ private fun ReturnsCard(returns: ReturnsSummary, strings: StatsInsightsStrings) 
             strings.relistenHint(returns.relistenBooks),
         ),
     )
-    // Самый частый вид возврата выделен сразу; пояснение — после нажатия.
-    var selected by rememberSaveable { mutableStateOf(tiles.indices.maxBy { tiles[it].value }) }
-    var hinted by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
 
     StatsFlipTile(backTitle = strings.returnsTitle, description = strings.returnsDesc) {
         StatsCardHeader(strings.returnsTitle)
@@ -328,10 +324,7 @@ private fun ReturnsCard(returns: ReturnsSummary, strings: StatsInsightsStrings) 
                             .height(ReturnTileHeight)
                             .clip(RoundedCornerShape(20.dp))
                             .background(background)
-                            .statsTap {
-                                hinted = !(hinted && selected == i)
-                                selected = i
-                            }
+                            .statsTap { selected = if (selected == i) null else i }
                             .padding(horizontal = 4.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
@@ -358,9 +351,9 @@ private fun ReturnsCard(returns: ReturnsSummary, strings: StatsInsightsStrings) 
                     }
                 }
             }
-            val tip = tiles.getOrNull(selected)?.takeIf { hinted }?.let {
+            val tip = selected?.let { i ->
                 with(density) {
-                    StatsTip(it.hint, Offset(((width + gap) * selected + width / 2).toPx(), 6.dp.toPx()))
+                    StatsTip(tiles[i].hint, Offset(((width + gap) * i + width / 2).toPx(), 6.dp.toPx()))
                 }
             }
             StatsTooltipLayer(tip)
@@ -380,9 +373,7 @@ private fun GenreQualityCard(
 ) {
     val names = genres.map { genreName(it.tagId) }
     val labels = abbreviateGenres(names)
-    var selected by rememberSaveable {
-        mutableStateOf(genres.indices.maxByOrNull { genres[it].completionRate })
-    }
+    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     StatsFlipTile(
         backTitle = strings.genreQualityTitle,
         description = strings.genreQualityDesc,
@@ -418,9 +409,7 @@ private fun ProfileCard(profile: ProfileShift, strings: StatsInsightsStrings, ge
     val genres = if (profile.hasRecent) profile.genres else emptyList()
     val names = genres.map { genreName(it.tagId) }
     val labels = abbreviateGenres(names)
-    var selected by rememberSaveable {
-        mutableStateOf(genres.indices.maxByOrNull { genres[it].recentShare })
-    }
+    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     // Доли малы, поэтому шкала растянута до самой большой из них.
     val scale = genres.maxOfOrNull { it.recentShare }?.coerceAtLeast(0.01f) ?: 1f
 
@@ -467,8 +456,7 @@ private fun SourceStandingsCard(strings: StatsInsightsStrings, appLanguage: AppL
         value = runSuspendCatching { intelligence.leaderboard() }.getOrDefault(emptyList())
             .filter { it.language == appLanguage && it.stats.evidence > 0 }
     }
-    var selected by rememberSaveable { mutableStateOf(0) }
-    var hinted by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
 
     StatsFlipTile(backTitle = strings.sourcesTitle, description = strings.sourcesDesc) {
         StatsCardHeader(strings.sourcesTitle)
@@ -492,11 +480,7 @@ private fun SourceStandingsCard(strings: StatsInsightsStrings, appLanguage: AppL
                     )
                 },
                 selected = selected,
-                hinted = hinted,
-                onTap = {
-                    hinted = !(hinted && selected == it)
-                    selected = it
-                },
+                onTap = { selected = if (selected == it) null else it },
             )
             Spacer(Modifier.height(10.dp))
             MutedText(strings.sourcesNote)
