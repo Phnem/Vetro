@@ -1,12 +1,18 @@
 package com.example.myapplication.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +40,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -57,6 +64,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,9 +77,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -89,6 +99,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myapplication.data.ai.AiProvider
+import com.example.myapplication.ui.shared.components.SheetStepBackEffect
 import com.example.myapplication.data.ai.byok.FingerprintLevel
 import com.example.myapplication.data.ai.byok.OriginRejection
 import com.example.myapplication.data.ai.byok.ProbeOutcome
@@ -199,70 +210,109 @@ fun AiConnectSheet(
         onDismiss()
     }
 
-    // Системный «назад» на внутреннем шаге возвращает на шаг раньше. Обработчик объявлен внутри
-    // содержимого шторки, поэтому он старше её собственного жеста закрытия.
-    BackHandler(
-        enabled = uiState.step == ConnectStep.CHOOSE ||
-            uiState.step == ConnectStep.DETAILS ||
-            uiState.step == ConnectStep.RESULT,
-        onBack = viewModel::back,
-    )
+    // Внутренний шаг закрывается первым: «назад», крестик-стрелка, свайп вниз и тап по фону.
+    val inStep = uiState.step == ConnectStep.CHOOSE ||
+        uiState.step == ConnectStep.DETAILS ||
+        uiState.step == ConnectStep.RESULT
+    BackHandler(enabled = inStep, onBack = viewModel::back)
+    SheetStepBackEffect(enabled = inStep, onBack = viewModel::back)
+
+    // Высота первого экрана: подразделы занимают ровно её, поэтому переход не дёргает шторку.
+    var rootHeightPx by remember { mutableIntStateOf(0) }
+    val rootHeight = with(LocalDensity.current) { rootHeightPx.toDp() }
 
     CompositionLocalProvider(LocalContentColor provides colors.text) {
-        Column(
-            modifier = sharedModifier
-                .fillMaxWidth()
-                .heightIn(max = maxHeight)
-                .verticalScroll(rememberScrollState(), flingBehavior = IosScroll.flingBehavior())
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)
-                // Нижнюю панель отступает сама шторка; здесь нужен только отступ под клавиатуру.
-                .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            SheetTitle(strings.sheetTitle, screen.close, colors, onDismiss)
-
-            when (uiState.step) {
-                ConnectStep.INPUT -> InputStep(uiState, viewModel, screen, colors) {
-                    uriHandler.openUri(viewModel.apiKeyUrlForCurrentInput())
-                }
-                ConnectStep.CHOOSE -> ChooseStep(uiState, viewModel, byok)
-                ConnectStep.DETAILS -> DetailsStep(uiState, viewModel, byok)
-                ConnectStep.CHECKING -> PanelCard {
-                    Text(byok.checking, fontFamily = SnProFamily, style = MaterialTheme.typography.bodyMedium)
-                    uiState.destination?.let { DestinationLine(byok, it) }
-                }
-                ConnectStep.RESULT -> ResultStep(uiState, viewModel, byok)
-            }
-
-            Footnote(if (keyStaysLocal(uiState)) screen.footnoteLocal else screen.footnoteSynced, colors)
-
-            if (uiState.profiles.isNotEmpty()) {
-                Text(
-                    text = byok.connectedTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = SnProFamily,
-                    color = colors.muted,
-                )
-                uiState.profiles.asReversed().forEach { profile ->
-                    PanelRowCard(
-                        title = profile.label,
-                        summary = profile.selectedModel,
-                        status = if (profile.state == com.example.myapplication.data.ai.byok.ProfileState.VERIFIED) {
-                            strings.connectedLabel
+        AnimatedContent(
+            targetState = uiState.step,
+            modifier = sharedModifier.fillMaxWidth(),
+            transitionSpec = {
+                // Вперёд страница приходит справа, назад — слева; высоту переход не анимирует.
+                val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                (
+                    slideInHorizontally(MotionTokens.springSurface()) { direction * it / 4 } +
+                        fadeIn(MotionTokens.easeEnter(delayMillis = MotionTokens.ContentRevealDelayMillis))
+                    )
+                    .togetherWith(
+                        slideOutHorizontally(MotionTokens.springExit()) { -direction * it / 4 } +
+                            fadeOut(MotionTokens.easeExit()),
+                    )
+                    .using(SizeTransform(clip = false) { _, _ -> snap() })
+            },
+            label = "aiConnectStep",
+        ) { step ->
+            val root = step == ConnectStep.INPUT
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (root || rootHeightPx == 0) {
+                            Modifier.heightIn(max = maxHeight)
                         } else {
-                            byok.unverifiedLabel
-                        },
-                        leading = { PanelGlyphTile(if (profile.local) Icons.Outlined.Language else Icons.Outlined.Key) },
-                        trailing = {
-                            IconButton(onClick = { viewModel.delete(profile) }) {
-                                Icon(
-                                    Icons.Outlined.Delete,
-                                    contentDescription = strings.removeCd,
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            }
+                            Modifier.height(minOf(rootHeight, maxHeight))
                         },
                     )
+                    .onSizeChanged { if (root) rootHeightPx = it.height }
+                    .verticalScroll(rememberScrollState(), flingBehavior = IosScroll.flingBehavior())
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)
+                    // Нижнюю панель отступает сама шторка; здесь нужен только отступ под клавиатуру.
+                    .imePadding(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (step == ConnectStep.CHOOSE || step == ConnectStep.DETAILS || step == ConnectStep.RESULT) {
+                    SheetTitle(
+                        title = if (step == ConnectStep.CHOOSE && uiState.manualPick) screen.allTitle else strings.sheetTitle,
+                        buttonLabel = byok.back,
+                        colors = colors,
+                        onClick = viewModel::back,
+                        back = true,
+                    )
+                } else {
+                    SheetTitle(strings.sheetTitle, screen.close, colors, onDismiss)
+                }
+
+                when (step) {
+                    ConnectStep.INPUT -> InputStep(uiState, viewModel, screen, colors) {
+                        uriHandler.openUri(viewModel.apiKeyUrlForCurrentInput())
+                    }
+                    ConnectStep.CHOOSE -> ChooseStep(uiState, viewModel, byok)
+                    ConnectStep.DETAILS -> DetailsStep(uiState, viewModel, byok)
+                    ConnectStep.CHECKING -> PanelCard {
+                        Text(byok.checking, fontFamily = SnProFamily, style = MaterialTheme.typography.bodyMedium)
+                        uiState.destination?.let { DestinationLine(byok, it) }
+                    }
+                    ConnectStep.RESULT -> ResultStep(uiState, viewModel, byok)
+                }
+
+                Footnote(if (keyStaysLocal(uiState)) screen.footnoteLocal else screen.footnoteSynced, colors)
+
+                if (uiState.profiles.isNotEmpty()) {
+                    Text(
+                        text = byok.connectedTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontFamily = SnProFamily,
+                        color = colors.muted,
+                    )
+                    uiState.profiles.asReversed().forEach { profile ->
+                        PanelRowCard(
+                            title = profile.label,
+                            summary = profile.selectedModel,
+                            status = if (profile.state == com.example.myapplication.data.ai.byok.ProfileState.VERIFIED) {
+                                strings.connectedLabel
+                            } else {
+                                byok.unverifiedLabel
+                            },
+                            leading = { PanelGlyphTile(if (profile.local) Icons.Outlined.Language else Icons.Outlined.Key) },
+                            trailing = {
+                                IconButton(onClick = { viewModel.delete(profile) }) {
+                                    Icon(
+                                        Icons.Outlined.Delete,
+                                        contentDescription = strings.removeCd,
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -278,9 +328,35 @@ private fun keyStaysLocal(uiState: AiConnectUiState): Boolean {
 
 private fun hostOf(url: String): String = url.substringAfter("://").substringBefore('/')
 
+/** Шапка шторки. На внутреннем шаге вместо крестика стрелка слева: она закрывает только подраздел. */
 @Composable
-private fun SheetTitle(title: String, closeLabel: String, colors: ByokColors, onClose: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun SheetTitle(
+    title: String,
+    buttonLabel: String,
+    colors: ByokColors,
+    onClick: () -> Unit,
+    back: Boolean = false,
+) {
+    val button: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .fluidClickable(scaleDown = 0.96f, onClick = onClick)
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(colors.quiet)
+                .border(1.dp, colors.border, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (back) Icons.AutoMirrored.Outlined.ArrowBack else Icons.Outlined.Close,
+                contentDescription = buttonLabel,
+                tint = colors.soft,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (back) button()
         Text(
             text = title,
             color = colors.text,
@@ -290,17 +366,7 @@ private fun SheetTitle(title: String, closeLabel: String, colors: ByokColors, on
             lineHeight = 30.sp,
             modifier = Modifier.weight(1f),
         )
-        Box(
-            modifier = Modifier
-                .fluidClickable(scaleDown = 0.96f, onClick = onClose)
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(colors.quiet)
-                .border(1.dp, colors.border, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Outlined.Close, contentDescription = closeLabel, tint = colors.soft, modifier = Modifier.size(20.dp))
-        }
+        if (!back) button()
     }
 }
 
@@ -709,7 +775,6 @@ private fun ChooseStep(uiState: AiConnectUiState, viewModel: AiConnectViewModel,
     if (!uiState.showAll && uiState.candidates.isNotEmpty()) {
         PanelPillButton(text = byok.allProviders, compact = true, onClick = viewModel::showAllProviders)
     }
-    PanelPillButton(text = byok.back, compact = true, onClick = viewModel::back)
 }
 
 @Composable

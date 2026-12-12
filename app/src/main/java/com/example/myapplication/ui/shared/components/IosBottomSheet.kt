@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -116,10 +118,27 @@ fun IosSheetScaffold(
     var measuredPanelPx by remember { mutableFloatStateOf(0f) }
 
     // Режим «назад как в extera» (dev-флаг): null, пока выключен — тогда ниже ничего не меняется.
-    val sheetBack = rememberExteraSheetBack(enabled = sheetVisible, onDismiss = onDismiss)
+    // Пока внутри шторки открыт подраздел, «закрыть» относится к нему: жест «назад» достаётся
+    // обработчику самого содержимого, а свайп вниз и тап по фону возвращают на шаг раньше.
+    val stepBack = remember { SheetStepBack() }
+    val sheetBack = rememberExteraSheetBack(enabled = sheetVisible && stepBack.onBack == null, onDismiss = onDismiss)
 
     // Содержимое дотянуто до верха и палец идёт вниз — едет шторка (см. SheetPullConnection), закрытие по тем же порогам, что у ручки.
-    val currentOnDismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    val requestDismiss by androidx.compose.runtime.rememberUpdatedState {
+        val back = stepBack.onBack
+        if (back == null) {
+            onDismiss()
+        } else {
+            back()
+            scope.launch {
+                androidx.compose.animation.core.animate(
+                    initialValue = dragPx,
+                    targetValue = 0f,
+                    animationSpec = MotionTokens.sheetPresent(),
+                ) { v, _ -> dragPx = v }
+            }
+        }
+    }
     val contentPull = remember {
         SheetPullConnection(
             offset = { dragPx },
@@ -131,7 +150,7 @@ fun IosSheetScaffold(
                     velocity = velocity / density.density,
                 )
                 if (dismiss) {
-                    currentOnDismiss()
+                    requestDismiss()
                 } else {
                     scope.launch {
                         androidx.compose.animation.core.animate(
@@ -301,7 +320,7 @@ fun IosSheetScaffold(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = onDismiss,
+                            onClick = { requestDismiss() },
                         ),
                 )
             }
@@ -362,7 +381,9 @@ fun IosSheetScaffold(
                         }
                     ),
             ) {
-                NoOverscroll { sheetContent() }
+                CompositionLocalProvider(LocalSheetStepBack provides stepBack) {
+                    NoOverscroll { sheetContent() }
+                }
 
                 if (showGrabber) {
                     val dragMod = if (dragToDismiss) {
@@ -378,7 +399,7 @@ fun IosSheetScaffold(
                                     velocity = velocity / density.density,
                                 )
                                 if (dismiss) {
-                                    onDismiss()
+                                    requestDismiss()
                                 } else {
                                     scope.launch {
                                         val start = dragPx
@@ -399,6 +420,24 @@ fun IosSheetScaffold(
                 }
             }
         }
+    }
+}
+
+/** Куда шторка отдаёт «закрыть», пока внутри открыт подраздел. */
+class SheetStepBack {
+    var onBack by mutableStateOf<(() -> Unit)?>(null)
+}
+
+val LocalSheetStepBack = compositionLocalOf<SheetStepBack?> { null }
+
+/** Вызывается содержимым шторки: пока [enabled], все способы закрытия ведут в [onBack]. */
+@Composable
+fun SheetStepBackEffect(enabled: Boolean, onBack: () -> Unit) {
+    val holder = LocalSheetStepBack.current ?: return
+    val current by androidx.compose.runtime.rememberUpdatedState(onBack)
+    androidx.compose.runtime.DisposableEffect(holder, enabled) {
+        if (enabled) holder.onBack = { current() }
+        onDispose { holder.onBack = null }
     }
 }
 
