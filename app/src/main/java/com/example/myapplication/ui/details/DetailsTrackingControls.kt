@@ -39,6 +39,9 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Общая высота чипов под названием и колокольчика в их строке. */
+internal val DetailsChipHeight = 36.dp
+
 private val watchDateFormat = DateTimeFormatter.ofPattern("dd.MM.yy")
 
 internal fun watchDatesLabel(preferences: TitleTrackingPreferences): String {
@@ -55,18 +58,19 @@ internal fun TrackingChip(label: String, description: String, icon: ImageVector,
     val accent = if (isDark) Color.White.copy(alpha = 0.78f) else Color.Black.copy(alpha = 0.66f)
     Row(
         modifier = Modifier
+            .height(DetailsChipHeight)
             .clip(CircleShape)
             .background(accent.copy(alpha = if (isDark) 0.20f else 0.13f))
             .semantics { contentDescription = "$description: $label" }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
-            .padding(start = 12.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+            .padding(start = 9.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = accent, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold), color = accent)
-        Spacer(Modifier.width(2.dp))
-        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = accent.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+        Icon(icon, null, tint = accent, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp), color = accent, maxLines = 1)
+        Spacer(Modifier.width(1.dp))
+        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = accent.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
     }
 }
 

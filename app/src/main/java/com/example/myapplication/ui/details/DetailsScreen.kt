@@ -1,5 +1,15 @@
 package com.example.myapplication.ui.details
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.Velocity
+import com.phnem.vetro.R
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.theme.iosOverscrollFactory
@@ -39,8 +49,6 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -882,8 +890,16 @@ private fun DetailsInfoPage(
                 .fillMaxSize()
                 .verticalScroll(scrollState, flingBehavior = IosScroll.flingBehavior()),
         ) {
-            // Прозрачное окно, сквозь которое виден hero; дальше начинается сам лист.
-            Spacer(Modifier.height(heroHeight - sheetOverlap))
+            // Прозрачное окно, сквозь которое виден hero; дальше начинается сам лист. Кнопка трейлера
+            // лежит здесь, а не на арте: прокрутка перекрывает арт и забрала бы нажатие себе.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(heroHeight - sheetOverlap),
+                contentAlignment = Alignment.Center,
+            ) {
+                enrichment?.trailer?.let { trailer -> TrailerPlayButton(trailer = trailer, ru = ru) }
+            }
 
             Column(
                 modifier = Modifier
@@ -914,77 +930,50 @@ private fun DetailsInfoPage(
                 color = onBg,
             )
 
-            // Статус просмотра: тап открывает выбор. Без ручного выбора показывается выведенный из прогресса.
+            // Статус просмотра, режимы и колокольчик — одной строкой. Колокольчик закреплён справа,
+            // а чипы прокручиваются, если не помещаются (даты, ручной рейтинг, крупный шрифт).
             Spacer(Modifier.height(12.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (watchStatus != null) {
-                    WatchStatusChip(watchStatus, ru, anime.mediaType == MediaType.MANGA, isDark, onOpenStatus)
-                }
-                if (anime.mediaType != MediaType.MANGA) {
-                    TrackingChip(
-                        label = if (tracking.preferences.manualRating) "Manual · ${RatingScale.format(anime.rating)}" else "Auto",
-                        description = if (ru) "Режим рейтинга" else "Rating mode",
-                        icon = Icons.Rounded.Star,
-                        isDark = isDark,
-                        onClick = onOpenRatingMode,
-                    )
-                    TrackingChip(
-                        label = watchDatesLabel(tracking.preferences),
-                        description = if (ru) "Даты просмотра" else "Watch dates",
-                        icon = Icons.Rounded.Schedule,
-                        isDark = isDark,
-                        onClick = onOpenDateMode,
-                    )
-                }
-            }
-
-            // Строки мета-чипов «дата · рейтинг · серии» здесь больше нет: дата дублировала
-            // карточку «Релиз», число серий — карточку «Эпизоды», а рейтинг переехал в сетку
-            // фактов отдельной карточкой (см. buildDetailFacts, ключ "rating").
-
-            Spacer(Modifier.height(18.dp))
-
-            // ——— Действия: закладка / Смотреть / Скачать → обе пилюли ведут на страницу серий ———
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                FavoriteButton(
-                    isFavorite = anime.isFavorite,
-                    isDark = isDark,
-                    ru = ru,
-                    onClick = onToggleFavorite,
-                )
-                val manga = anime.mediaType == MediaType.MANGA
-                ActionButton(
-                    label = if (manga) { if (ru) "Читать" else "Read" } else { if (ru) "Смотреть" else "Watch" },
-                    icon = if (manga) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.PlayArrow,
-                    bg = MaterialTheme.colorScheme.primary,
-                    fg = Color.White,
-                    onClick = onWatch,
-                    modifier = Modifier.weight(1f),
-                )
-                ActionButton(
-                    label = if (ru) "Скачать" else "Download",
-                    icon = Icons.Rounded.Download,
-                    bg = if (isDark) Color.White else Color.Black,
-                    fg = if (isDark) Color.Black else Color.White,
-                    onClick = onDownload,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            // ——— Трейлер (слой обогащения) и колокольчик уведомлений тайтла — рядом с действиями ———
-            Spacer(Modifier.height(14.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                enrichment?.trailer?.let { trailer ->
-                    TrailerPill(trailer = trailer, ru = ru, isDark = isDark)
+                val chipScroll = rememberScrollState()
+                // Остаток жеста не уходит дальше: иначе конец прокрутки листал бы страницу или закрывал экран.
+                val keepSwipeInRow = remember(chipScroll) {
+                    object : NestedScrollConnection {
+                        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+                            if (chipScroll.maxValue > 0) Offset(available.x, 0f) else Offset.Zero
+
+                        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
+                            if (chipScroll.maxValue > 0) Velocity(available.x, 0f) else Velocity.Zero
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .nestedScroll(keepSwipeInRow)
+                        .horizontalScroll(chipScroll),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (watchStatus != null) {
+                        WatchStatusChip(watchStatus, ru, anime.mediaType == MediaType.MANGA, isDark, onOpenStatus)
+                    }
+                    if (anime.mediaType != MediaType.MANGA) {
+                        TrackingChip(
+                            label = if (tracking.preferences.manualRating) "Manual · ${RatingScale.format(anime.rating)}" else "Auto",
+                            description = if (ru) "Режим рейтинга" else "Rating mode",
+                            icon = Icons.Rounded.Star,
+                            isDark = isDark,
+                            onClick = onOpenRatingMode,
+                        )
+                        TrackingChip(
+                            label = watchDatesLabel(tracking.preferences),
+                            description = if (ru) "Даты просмотра" else "Watch dates",
+                            icon = Icons.Rounded.Schedule,
+                            isDark = isDark,
+                            onClick = onOpenDateMode,
+                        )
+                    }
                 }
                 // Выключатель живёт на устройстве; выключенный тайтл не даёт пушей, плашек и записей в центре.
                 BellButton(
@@ -993,7 +982,37 @@ private fun DetailsInfoPage(
                     // Без надписи: состояние читается по цвету и значку; текст нужен только для TalkBack.
                     label = if (ru) "Уведомления выключены" else "Notifications off",
                     subscribedLabel = if (ru) "Уведомления включены" else "Notifications on",
+                    modifier = Modifier.size(DetailsChipHeight),
                     variant = com.example.myapplication.ui.shared.components.BellButtonVariant.Icon,
+                )
+            }
+
+            // Строки мета-чипов «дата · рейтинг · серии» здесь больше нет: дата дублировала
+            // карточку «Релиз», число серий — карточку «Эпизоды», а рейтинг переехал в сетку
+            // фактов отдельной карточкой (см. buildDetailFacts, ключ "rating").
+
+            Spacer(Modifier.height(18.dp))
+
+            // ——— Действия: широкая «Смотреть», рядом круги «Скачать» и «В избранное» ———
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val manga = anime.mediaType == MediaType.MANGA
+                ActionButton(
+                    label = if (manga) { if (ru) "Читать" else "Read" } else { if (ru) "Смотреть" else "Watch" },
+                    icon = ImageVector.vectorResource(if (manga) R.drawable.ph_book_open else R.drawable.ph_play),
+                    bg = if (isDark) Color.White else Color.Black,
+                    fg = if (isDark) Color.Black else Color.White,
+                    onClick = onWatch,
+                    modifier = Modifier.weight(1f),
+                )
+                DownloadButton(isDark = isDark, ru = ru, onClick = onDownload)
+                FavoriteButton(
+                    isFavorite = anime.isFavorite,
+                    isDark = isDark,
+                    ru = ru,
+                    onClick = onToggleFavorite,
                 )
             }
 
@@ -1277,7 +1296,7 @@ private fun FavoriteButton(
         label = "favoriteBg",
     )
     val tint by animateColorAsState(
-        targetValue = if (isFavorite) Color.White else accent,
+        targetValue = if (isFavorite || isDark) Color.White else Color.Black,
         animationSpec = MotionTokens.standard(),
         label = "favoriteTint",
     )
@@ -1294,7 +1313,9 @@ private fun FavoriteButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = if (isFavorite) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+            painter = painterResource(
+                if (isFavorite) R.drawable.ph_bookmark_simple_fill else R.drawable.ph_bookmark_simple,
+            ),
             contentDescription = when {
                 isFavorite && ru -> "Убрать из избранного"
                 isFavorite -> "Remove from favorites"
@@ -1302,6 +1323,30 @@ private fun FavoriteButton(
                 else -> "Add to favorites"
             },
             tint = tint,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+/** Круг «Скачать» — тот же вид, что у выключенной кнопки «в избранное». */
+@Composable
+private fun DownloadButton(isDark: Boolean, ru: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ph_download_simple),
+            contentDescription = if (ru) "Скачать" else "Download",
+            tint = if (isDark) Color.White else Color.Black,
             modifier = Modifier.size(24.dp),
         )
     }
@@ -1402,6 +1447,7 @@ private fun WatchStatusChip(status: WatchStatus, ru: Boolean, manga: Boolean, is
     val accent = status.accent(neutral = if (isDark) Color.White.copy(alpha = 0.78f) else Color.Black.copy(alpha = 0.66f))
     Row(
         modifier = Modifier
+            .height(DetailsChipHeight)
             .clip(CircleShape)
             .background(accent.copy(alpha = if (isDark) 0.20f else 0.13f))
             .clickable(
@@ -1409,30 +1455,32 @@ private fun WatchStatusChip(status: WatchStatus, ru: Boolean, manga: Boolean, is
                 indication = null,
                 onClick = onClick,
             )
-            .padding(start = 12.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+            .padding(start = 9.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = status.icon(),
             contentDescription = null,
             tint = accent,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(15.dp),
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(4.dp))
         Text(
             text = status.label(ru, manga),
             style = MaterialTheme.typography.labelLarge.copy(
                 fontFamily = SnProFamily,
                 fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
             ),
             color = accent,
+            maxLines = 1,
         )
-        Spacer(Modifier.width(2.dp))
+        Spacer(Modifier.width(1.dp))
         Icon(
             imageVector = Icons.Rounded.KeyboardArrowDown,
             contentDescription = null,
             tint = accent.copy(alpha = 0.7f),
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(14.dp),
         )
     }
 }

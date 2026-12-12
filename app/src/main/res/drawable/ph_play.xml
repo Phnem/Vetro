@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Контурная иконка по сетке Phosphor regular (256, штрих 16 = 1.5dp). Цвет — через tint. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <path
+        android:pathData="M72,39.88V216.12a8,8 0,0 0,12.15 6.84l144.08,-88.12a8,8 0,0 0,0 -13.68L84.15,33.04A8,8 0,0 0,72 39.88Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

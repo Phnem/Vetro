@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.details
 
+import androidx.compose.ui.res.painterResource
+import com.phnem.vetro.R
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.ui.shared.mininotif.MiniNotifKind
 import android.content.Intent
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -273,28 +274,27 @@ internal fun openYouTubeVideo(context: android.content.Context, videoId: String)
     }
 }
 
-/** Пилюля «Трейлер»: открывает ролик в приложении YouTube. */
+/** Play поверх обложки: есть трейлер — нажатие открывает его в YouTube. */
 @Composable
-internal fun TrailerPill(trailer: VideoClip, ru: Boolean, isDark: Boolean) {
+internal fun TrailerPlayButton(trailer: VideoClip, ru: Boolean) {
     val context = LocalContext.current
-    val onBg = MaterialTheme.colorScheme.onBackground
-    val pillBg = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
-    Row(
+    Box(
         modifier = Modifier
+            .size(68.dp)
             .clip(CircleShape)
-            .background(pillBg)
+            // Тёмная подложка, а не стекло: арт лежит в слое layerBackdrop, читать его отсюда нельзя.
+            .background(Color.Black.copy(alpha = 0.42f))
+            .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 openYouTubeVideo(context, trailer.key)
-            }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            },
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = BrandOrange, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = if (ru) "Трейлер" else "Trailer",
-            style = MaterialTheme.typography.labelLarge.copy(fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold),
-            color = onBg,
+        Icon(
+            painter = painterResource(R.drawable.ph_play_fill),
+            contentDescription = if (ru) "Трейлер" else "Trailer",
+            tint = Color.White,
+            modifier = Modifier.size(28.dp),
         )
     }
 }
