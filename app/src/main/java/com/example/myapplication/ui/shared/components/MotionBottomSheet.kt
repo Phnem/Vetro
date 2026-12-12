@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.shared.SheetGateEffect
 import com.example.myapplication.ui.shared.theme.SheetStyle
@@ -79,7 +78,6 @@ fun MotionBottomSheet(
     scrimModifier: Modifier = Modifier,
     swipe: IosSheetSwipe? = null,
     scrimAlpha: Float = OverlayThemeTokens.scrimAlpha(isDark),
-    topCorner: Dp = IosDesign.SheetCorner,
     containerColor: Color = IosDesign.sheetSurface(isDark),
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -165,7 +163,7 @@ fun MotionBottomSheet(
                     val travel = panelHeight + SHADOW_ALLOWANCE.toPx() +
                         SheetStyle.FloatExtraTravel.toPx()
                     translationY = (1f - shell.value) * travel
-                    sheetBack?.applyTo(this, topCorner.toPx())
+                    sheetBack?.applyTo(this)
                 }
                 .iosSheetContainer(shape, isDark, containerColor),
         ) {

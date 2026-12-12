@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.settings
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Delete
@@ -24,6 +29,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -52,6 +57,7 @@ import com.example.myapplication.ui.shared.mascot.LoginMascot
 import com.example.myapplication.ui.shared.mascot.PeekAspect
 import com.example.myapplication.ui.shared.mascot.PeekSeatFraction
 import com.example.myapplication.ui.shared.theme.SnProFamily
+import com.example.myapplication.ui.shared.theme.SquircleShape
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.utils.ByokStrings
 import com.example.myapplication.utils.getAiConnectStrings
@@ -83,9 +89,17 @@ fun AiConnectSheet(
     val uriHandler = LocalUriHandler.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
+    // Системный «назад» на внутреннем шаге возвращает на шаг раньше. Обработчик объявлен внутри
+    // содержимого шторки, поэтому он старше её собственного жеста закрытия.
+    BackHandler(
+        enabled = uiState.step == ConnectStep.CHOOSE ||
+            uiState.step == ConnectStep.DETAILS ||
+            uiState.step == ConnectStep.RESULT,
+        onBack = viewModel::back,
+    )
+
     SettingsPanelColumn(modifier = sharedModifier.heightIn(max = 640.dp)) {
         SettingsPanelHeader(title = strings.sheetTitle, doneLabel = strings.doneButton, onDone = onDismiss)
-        if (uiState.step != ConnectStep.INPUT) PanelHint(strings.sheetSubtitle)
 
         when (uiState.step) {
             ConnectStep.INPUT -> InputStep(uiState, viewModel, strings.sheetSubtitle, strings.inputPlaceholder, byok) {
@@ -184,15 +198,14 @@ private fun InputStep(
                     enabled = uiState.input.isNotBlank() && !uiState.isBusy,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    InputLink(byok.getKey, MaterialTheme.colorScheme.primary, onGetKey)
-                    InputLink(byok.pickProvider, muted, viewModel::openPicker, Modifier.weight(1f, fill = false))
-                }
             }
+            Spacer(Modifier.height(14.dp))
+            OtherProviderPlaque(
+                text = byok.pickProvider,
+                getKeyText = byok.getKey,
+                onPick = viewModel::openPicker,
+                onGetKey = onGetKey,
+            )
         }
         Box(
             Modifier.align(Alignment.TopStart).fillMaxWidth(0.5f).height(seatY),
@@ -213,28 +226,73 @@ private fun InputStep(
     }
 }
 
-/** Текстовая ссылка под кнопкой, как «Забыли пароль?» на экране входа. */
+/**
+ * Плашка под карточкой ключа: вся строка открывает список провайдеров, капсула справа ведёт
+ * за ключом.
+ */
 @Composable
-private fun InputLink(text: String, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        color = color,
-        fontFamily = SnProFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        maxLines = 2,
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-    )
+private fun OtherProviderPlaque(text: String, getKeyText: String, onPick: () -> Unit, onGetKey: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onPick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = SquircleShape(22.dp),
+        color = scheme.surfaceVariant.copy(alpha = 0.55f),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Language, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = text,
+                    color = scheme.onSurface,
+                    fontFamily = SnProFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 2,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .height(40.dp)
+                    .clip(CircleShape)
+                    .background(scheme.primary.copy(alpha = 0.12f))
+                    .border(1.dp, scheme.primary.copy(alpha = 0.35f), CircleShape)
+                    .clickable(onClick = onGetKey)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = getKeyText,
+                    color = scheme.primary,
+                    fontFamily = SnProFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
 }
 
 @Composable
 private fun ChooseStep(uiState: AiConnectUiState, viewModel: AiConnectViewModel, byok: ByokStrings) {
-    val hint = when (uiState.level) {
-        FingerprintLevel.HIGH -> null
-        FingerprintLevel.AMBIGUOUS -> byok.ambiguousHint
+    val hint = when {
+        uiState.manualPick -> byok.pickHint
+        uiState.level == FingerprintLevel.HIGH -> null
+        uiState.level == FingerprintLevel.AMBIGUOUS -> byok.ambiguousHint
         else -> byok.unknownHint
     }
     hint?.let { PanelHint(it) }

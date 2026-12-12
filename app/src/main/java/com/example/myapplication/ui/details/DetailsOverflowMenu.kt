@@ -41,7 +41,6 @@ import com.phnem.vetro.R
 import androidx.annotation.DrawableRes
 import com.example.myapplication.ui.shared.LocalModernUi
 import com.example.myapplication.ui.shared.glassControl
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.utils.Haptic
 import com.example.myapplication.utils.performHaptic
@@ -83,7 +82,7 @@ internal fun BoxScope.DetailsOverflowMenu(
         if (showCatalogActions) {
             add(DetailsMenuItem(R.drawable.ph_check_circle, if (ru) "Просмотрено" else "Mark as watched", haptic = Haptic.Success, onClick = onMarkWatched))
             add(DetailsMenuItem(R.drawable.ph_image, if (ru) "Сменить обложку" else "Change cover", onClick = onChangeCover))
-            add(DetailsMenuItem(R.drawable.ph_link_break, if (ru) "Источник неверен" else "Wrong source", accent = true, onClick = onWrongSource))
+            add(DetailsMenuItem(R.drawable.ph_link_break, if (ru) "Источник неверен" else "Wrong source", onClick = onWrongSource))
         }
         add(
             DetailsMenuItem(
@@ -102,11 +101,10 @@ internal fun BoxScope.DetailsOverflowMenu(
     DetailsOverflowMenu(backdrop, isDark, ru, items)
 }
 
-/** Пункт меню «⋯»: [accent] красит его в акцентный цвет (опасное или «исправить»), [haptic] — отклик. */
+/** Пункт меню «⋯»: [haptic] — отклик на нажатие. Все пункты одного цвета. */
 internal data class DetailsMenuItem(
     @DrawableRes val icon: Int,
     val label: String,
-    val accent: Boolean = false,
     val haptic: Haptic? = null,
     val onClick: () -> Unit,
 )
@@ -181,7 +179,7 @@ internal fun BoxScope.DetailsOverflowMenu(
                 DetailsMenuRow(
                     icon = item.icon,
                     label = item.label,
-                    tint = if (item.accent) BrandOrangeBright else textColor,
+                    tint = textColor,
                     onClick = {
                         expanded = false
                         item.haptic?.let { performHaptic(view, it) }

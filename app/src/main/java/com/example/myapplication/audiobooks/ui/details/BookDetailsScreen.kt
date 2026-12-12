@@ -230,7 +230,7 @@ fun BookDetailsScreen(
                     DetailsMenuItem(R.drawable.ph_microphone_stage, menu.editPeople, onClick = viewModel::openPeople),
                     // У своей папки сайта нет — «источник неверен» ей не к чему.
                     if (state.source == LOCAL_SOURCE_ID) null
-                    else DetailsMenuItem(R.drawable.ph_link_break, menu.wrongSource, accent = true, onClick = viewModel::rejectSource),
+                    else DetailsMenuItem(R.drawable.ph_link_break, menu.wrongSource, onClick = viewModel::rejectSource),
                 ),
             )
         }

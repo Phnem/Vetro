@@ -6,6 +6,15 @@ import com.example.myapplication.ui.shared.mascot.MascotScene
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +73,7 @@ import com.example.myapplication.ui.shared.components.accent
 import com.example.myapplication.ui.shared.components.icon
 import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.IosDesign
+import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 
 /** Что сейчас выбирает пользователь в шторке меню «⋯» экрана Details. */
@@ -116,14 +126,36 @@ internal fun DetailsPickerContent(
             .padding(top = com.example.myapplication.ui.shared.components.GrabberReservedTop)
             .navigationBarsPadding(),
     ) {
-        when (state) {
-            is DetailsPickerState.Covers -> CoversContent(state, ru, onPickCover)
-            is DetailsPickerState.Sources -> SourcesContent(state, ru, onPickSource, onNoneOfThese, onSearch)
-            is DetailsPickerState.Status -> StatusContent(state, ru, manga, isDark, onPickStatus)
-            is DetailsPickerState.RatingMode -> TrackingModeContent(true, state.manual, ru, isDark, onPickRatingMode)
-            is DetailsPickerState.DateMode -> TrackingModeContent(false, state.preferences.manualDates, ru, isDark, onPickDateMode)
-            is DetailsPickerState.WatchDates -> WatchDatesContent(state, ru, isDark, onSaveWatchDates)
-            DetailsPickerState.None -> Unit
+        AnimatedContent(
+            targetState = state,
+            modifier = Modifier.weight(1f, fill = false),
+            contentKey = { it::class },
+            transitionSpec = {
+                // Анимируется только смена содержимого в уже открытой шторке: «режим дат → календарь».
+                // Остальные смены происходят, пока шторка закрыта или выезжает, там они мгновенные.
+                if (initialState is DetailsPickerState.DateMode && targetState is DetailsPickerState.WatchDates) {
+                    val enter = fadeIn(MotionTokens.easeEnter(220, MotionTokens.EaseExitMillis)) +
+                        slideInVertically(MotionTokens.sheetPresent()) { it / 8 }
+                    (enter togetherWith fadeOut(MotionTokens.easeExit()))
+                        .using(SizeTransform { _, _ -> MotionTokens.sheetPresent() })
+                } else {
+                    (EnterTransition.None togetherWith ExitTransition.None)
+                        .using(SizeTransform { _, _ -> snap() })
+                }
+            },
+            label = "pickerContent",
+        ) { current ->
+            Column(Modifier.fillMaxWidth()) {
+                when (current) {
+                    is DetailsPickerState.Covers -> CoversContent(current, ru, onPickCover)
+                    is DetailsPickerState.Sources -> SourcesContent(current, ru, onPickSource, onNoneOfThese, onSearch)
+                    is DetailsPickerState.Status -> StatusContent(current, ru, manga, isDark, onPickStatus)
+                    is DetailsPickerState.RatingMode -> TrackingModeContent(true, current.manual, ru, isDark, onPickRatingMode)
+                    is DetailsPickerState.DateMode -> TrackingModeContent(false, current.preferences.manualDates, ru, isDark, onPickDateMode)
+                    is DetailsPickerState.WatchDates -> WatchDatesContent(current, ru, isDark, onSaveWatchDates)
+                    DetailsPickerState.None -> Unit
+                }
+            }
         }
     }
 }

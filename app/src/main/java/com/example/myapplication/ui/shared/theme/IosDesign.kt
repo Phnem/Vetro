@@ -173,6 +173,10 @@ object IosDesign {
     fun sheetSurface(isDark: Boolean): Color =
         if (isDark) Color(0xFF111111) else LightBackground
 
+    /** Плитка под значок внутри карточки: нейтральная, как в листе статуса; значок на ней белый. */
+    fun iconTile(isDark: Boolean): Color =
+        if (isDark) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.05f)
+
     /** Заливка вложенной карточки-опции поверх [rowBackground] (ещё на тон светлее). */
     fun elevatedCard(isDark: Boolean): Color =
         if (isDark) DarkSurfaceVariant else Color(0xFFF0F0F0)

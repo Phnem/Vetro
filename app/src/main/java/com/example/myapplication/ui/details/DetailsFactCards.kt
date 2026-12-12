@@ -47,7 +47,6 @@ import com.example.myapplication.data.models.Anime
 import com.example.myapplication.data.models.MediaType
 import com.example.myapplication.data.models.RatingScale
 import com.example.myapplication.network.AnimeDetails
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.SquircleShape
 
@@ -212,7 +211,7 @@ private fun DetailFactCard(
             Icon(
                 imageVector = fact.icon,
                 contentDescription = null,
-                tint = BrandOrange,
+                tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(20.dp),
             )
         }

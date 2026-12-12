@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -142,13 +143,13 @@ fun AiConnectionCard(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(SquircleShape(14.dp))
-                                .background(BrandOrange.copy(alpha = if (isDark) 0.18f else 0.12f)),
+                                .background(IosDesign.iconTile(isDark)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 painter = painterResource(com.phnem.vetro.R.drawable.ic_ai_sparkle),
                                 contentDescription = null,
-                                tint = BrandOrange,
+                                tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(22.dp),
                             )
                         }

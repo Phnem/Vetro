@@ -78,6 +78,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -930,8 +933,9 @@ private fun DetailsInfoPage(
                 color = onBg,
             )
 
-            // Статус просмотра, режимы и колокольчик — одной строкой. Колокольчик закреплён справа,
-            // а чипы прокручиваются, если не помещаются (даты, ручной рейтинг, крупный шрифт).
+            // Статус просмотра, режимы и колокольчик — одной строкой. Колокольчик закреплён справа.
+            // Когда тесно, сначала обрезается название статуса («Просм…»), и только если не хватает
+            // и этого (узкий экран, длинные даты, крупный шрифт), чипы прокручиваются.
             Spacer(Modifier.height(12.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -948,31 +952,35 @@ private fun DetailsInfoPage(
                             if (chipScroll.maxValue > 0) Velocity(available.x, 0f) else Velocity.Zero
                     }
                 }
-                Row(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .nestedScroll(keepSwipeInRow)
-                        .horizontalScroll(chipScroll),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (watchStatus != null) {
-                        WatchStatusChip(watchStatus, ru, anime.mediaType == MediaType.MANGA, isDark, onOpenStatus)
-                    }
-                    if (anime.mediaType != MediaType.MANGA) {
-                        TrackingChip(
-                            label = if (tracking.preferences.manualRating) "Manual · ${RatingScale.format(anime.rating)}" else "Auto",
-                            description = if (ru) "Режим рейтинга" else "Rating mode",
-                            icon = Icons.Rounded.Star,
-                            isDark = isDark,
-                            onClick = onOpenRatingMode,
-                        )
-                        TrackingChip(
-                            label = watchDatesLabel(tracking.preferences),
-                            description = if (ru) "Даты просмотра" else "Watch dates",
-                            icon = Icons.Rounded.Schedule,
-                            isDark = isDark,
-                            onClick = onOpenDateMode,
-                        )
+                BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                    val viewportPx = constraints.maxWidth
+                    Box(Modifier.nestedScroll(keepSwipeInRow).horizontalScroll(chipScroll)) {
+                        ShrinkFirstRow(
+                            viewportPx = viewportPx,
+                            shrinkFirst = watchStatus != null,
+                            gap = 6.dp,
+                            minFirst = 92.dp,
+                        ) {
+                            if (watchStatus != null) {
+                                WatchStatusChip(watchStatus, ru, anime.mediaType == MediaType.MANGA, isDark, onOpenStatus)
+                            }
+                            if (anime.mediaType != MediaType.MANGA) {
+                                TrackingChip(
+                                    label = if (tracking.preferences.manualRating) "Manual · ${RatingScale.format(anime.rating)}" else "Auto",
+                                    description = if (ru) "Режим рейтинга" else "Rating mode",
+                                    icon = Icons.Rounded.Star,
+                                    isDark = isDark,
+                                    onClick = onOpenRatingMode,
+                                )
+                                TrackingChip(
+                                    label = watchDatesLabel(tracking.preferences),
+                                    description = if (ru) "Даты просмотра" else "Watch dates",
+                                    icon = Icons.Rounded.Schedule,
+                                    isDark = isDark,
+                                    onClick = onOpenDateMode,
+                                )
+                            }
+                        }
                     }
                 }
                 // Выключатель живёт на устройстве; выключенный тайтл не даёт пушей, плашек и записей в центре.
@@ -1441,6 +1449,39 @@ private fun rememberPosterAccent(imgPath: String?): Color {
     }
     return accent
 }
+/**
+ * Чипы в одну строку внутри горизонтальной прокрутки. Первый (статус) уступает место остальным и
+ * обрезается многоточием, но не уже [minFirst]; дальше строка выходит шире [viewportPx] и
+ * прокручивается.
+ */
+@Composable
+private fun ShrinkFirstRow(
+    viewportPx: Int,
+    shrinkFirst: Boolean,
+    gap: Dp,
+    minFirst: Dp,
+    content: @Composable () -> Unit,
+) {
+    Layout(content = content) { measurables, _ ->
+        val gapPx = gap.roundToPx()
+        val shrinking = if (shrinkFirst) measurables.firstOrNull() else null
+        val rest = measurables.drop(if (shrinking != null) 1 else 0).map { it.measure(Constraints()) }
+        val restWidth = rest.sumOf { it.width + gapPx }
+        val first = shrinking?.measure(
+            Constraints(maxWidth = maxOf(viewportPx - restWidth, minFirst.roundToPx())),
+        )
+        val placeables = listOfNotNull(first) + rest
+        val width = placeables.sumOf { it.width } + gapPx * (placeables.size - 1).coerceAtLeast(0)
+        layout(width, placeables.maxOfOrNull { it.height } ?: 0) {
+            var x = 0
+            placeables.forEach {
+                it.placeRelative(x, 0)
+                x += it.width + gapPx
+            }
+        }
+    }
+}
+
 /** Пилюля статуса просмотра под названием: цвет и иконка по статусу, шеврон намекает, что она нажимается. */
 @Composable
 private fun WatchStatusChip(status: WatchStatus, ru: Boolean, manga: Boolean, isDark: Boolean, onClick: () -> Unit) {
@@ -1474,6 +1515,8 @@ private fun WatchStatusChip(status: WatchStatus, ru: Boolean, manga: Boolean, is
             ),
             color = accent,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
         Spacer(Modifier.width(1.dp))
         Icon(

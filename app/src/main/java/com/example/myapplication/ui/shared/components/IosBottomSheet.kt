@@ -329,7 +329,7 @@ fun IosSheetScaffold(
                     // слоем, поверх выезда панели ниже.
                     .then(
                         if (sheetBack != null) {
-                            Modifier.graphicsLayer { sheetBack.applyTo(this, cornerRadius.toPx()) }
+                            Modifier.graphicsLayer { sheetBack.applyTo(this) }
                         } else {
                             Modifier
                         },

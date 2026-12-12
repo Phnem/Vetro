@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.imePadding
 import com.example.myapplication.ui.shared.components.SpringyBasicTextField
 import androidx.compose.foundation.background
@@ -56,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.SquircleShape
@@ -132,7 +138,7 @@ internal fun PanelCard(
     }
 }
 
-/** Плитка под значок: акцентная заливка 14% и скруглённый квадрат, как у карточек способов подключения. */
+/** Плитка под значок: нейтральная заливка и скруглённый квадрат, значок на ней белый. */
 @Composable
 internal fun PanelIconTile(
     modifier: Modifier = Modifier,
@@ -142,7 +148,7 @@ internal fun PanelIconTile(
         modifier = modifier
             .size(46.dp)
             .clip(SquircleShape(14.dp))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+            .background(IosDesign.iconTile(isAppInDarkTheme())),
         contentAlignment = Alignment.Center,
         content = content,
     )
@@ -151,7 +157,7 @@ internal fun PanelIconTile(
 @Composable
 internal fun PanelGlyphTile(icon: ImageVector) {
     PanelIconTile {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -290,8 +296,9 @@ private fun Modifier.recessedPill(focused: Boolean): Modifier {
 }
 
 /**
- * Поле ввода-капсула: слева круглая плитка со значком, посередине текст, справа (если нужно) —
- * капсула-переключатель, например «показать ключ». Вместо прямоугольного OutlinedTextField.
+ * Поле ввода-капсула: слева круглая плитка со значком (только у пустого поля без фокуса), посередине
+ * текст, справа (если нужно) — круглый переключатель, например «показать ключ». Вместо
+ * прямоугольного OutlinedTextField.
  */
 @Composable
 internal fun PanelPillField(
@@ -319,10 +326,28 @@ internal fun PanelPillField(
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(48.dp).raisedBubble(CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(22.dp))
+        // Значок виден только у пустого поля без фокуса: при вводе он уступает место тексту.
+        val showGlyph = !focused && value.isEmpty()
+        AnimatedVisibility(
+            visible = showGlyph,
+            enter = fadeIn() + expandHorizontally(),
+            exit = fadeOut() + shrinkHorizontally(),
+        ) {
+            Row {
+                Box(Modifier.size(48.dp).raisedBubble(CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+            }
         }
-        Spacer(Modifier.width(14.dp))
+        // Без значка тексту нужен свой отступ от скруглённого края капсулы.
+        AnimatedVisibility(
+            visible = !showGlyph,
+            enter = expandHorizontally(),
+            exit = shrinkHorizontally(),
+        ) {
+            Spacer(Modifier.width(12.dp))
+        }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) {
                 Text(
@@ -353,8 +378,7 @@ internal fun PanelPillField(
             Spacer(Modifier.width(8.dp))
             Box(
                 Modifier
-                    .height(48.dp)
-                    .width(68.dp)
+                    .size(48.dp)
                     .raisedBubble(CircleShape)
                     .clickable(onClick = onToggleReveal),
                 contentAlignment = Alignment.Center,

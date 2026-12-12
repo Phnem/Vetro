@@ -485,13 +485,13 @@ private fun FramePicker(
                             .size(64.dp)
                             .then(iconModifier)
                             .clip(SquircleShape(20.dp, smoothing = 0.6f))
-                            .background(BrandOrange.copy(alpha = if (isDark) 0.18f else 0.14f)),
+                            .background(IosDesign.iconTile(isDark)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ph_scan),
                             contentDescription = null,
-                            tint = BrandOrange,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(32.dp),
                         )
                     }
@@ -723,13 +723,13 @@ private fun AiConnectPromptCard(
             modifier = Modifier
                 .size(44.dp)
                 .clip(SquircleShape(14.dp, smoothing = 0.6f))
-                .background(BrandOrange.copy(alpha = if (isDark) 0.18f else 0.14f)),
+                .background(IosDesign.iconTile(isDark)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(R.drawable.ph_sparkle_fill),
                 contentDescription = null,
-                tint = BrandOrange,
+                tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(22.dp),
             )
         }

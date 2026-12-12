@@ -45,6 +45,8 @@ data class AiConnectUiState(
     val candidates: ImmutableList<ProviderSpec> = persistentListOf(),
     val allSpecs: ImmutableList<ProviderSpec> = persistentListOf(),
     val showAll: Boolean = false,
+    /** Список открыт вручную, без распознавания по ключу: подсказка не должна говорить о неудаче. */
+    val manualPick: Boolean = false,
     val selected: ProviderSpec? = null,
     val region: String? = null,
     val customUrl: String = "",
@@ -143,6 +145,7 @@ class AiConnectViewModel(
                 level = result.level,
                 candidates = result.candidates.toImmutableList(),
                 showAll = result.candidates.isEmpty(),
+                manualPick = false,
                 problem = null,
             )
         }
@@ -151,7 +154,7 @@ class AiConnectViewModel(
     /** Вручную: другой провайдер, свой адрес, локальный сервер (ключ может быть пустым). */
     fun openPicker() {
         local.update {
-            it.copy(step = ConnectStep.CHOOSE, level = FingerprintLevel.UNKNOWN, candidates = persistentListOf(), showAll = true, problem = null)
+            it.copy(step = ConnectStep.CHOOSE, level = FingerprintLevel.UNKNOWN, candidates = persistentListOf(), showAll = true, manualPick = true, problem = null)
         }
     }
 

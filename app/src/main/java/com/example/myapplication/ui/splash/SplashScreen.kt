@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.ui.shared.theme.BrandOrange
+import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.DarkSurface
 import com.example.myapplication.ui.shared.theme.LightSurface
 import com.example.myapplication.ui.shared.theme.MotionTokens
@@ -343,7 +344,7 @@ private fun SplashFolderCard(
                     Icon(
                         imageVector = Icons.Outlined.FolderOpen,
                         contentDescription = null,
-                        tint = BrandOrange,
+                        tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -393,7 +394,7 @@ private fun SplashAccentIconBubble(content: @Composable () -> Unit) {
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .background(BrandOrange.copy(alpha = 0.15f)),
+            .background(IosDesign.iconTile(isAppInDarkTheme())),
         contentAlignment = Alignment.Center,
     ) {
         content()

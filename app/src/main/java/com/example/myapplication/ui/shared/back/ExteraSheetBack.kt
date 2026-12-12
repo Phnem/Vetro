@@ -5,8 +5,6 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.shape.CornerSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -63,10 +61,12 @@ class ExteraSheetBack internal constructor() {
     }
 
     /**
-     * Накладывает позу на слой панели. [baseCornerPx] — радиус верхних углов шторки в покое.
-     * Слой должен быть внешним по отношению к тому, что сдвигает шторку при появлении.
+     * Накладывает позу на слой панели. Слой должен быть внешним по отношению к тому, что сдвигает
+     * шторку при появлении. Углы здесь не режутся: панель сама скруглена со всех сторон
+     * ([com.example.myapplication.ui.shared.theme.sheetPanelShape]), а второй клип с другим радиусом
+     * срезал её светлый кант на углах.
      */
-    fun applyTo(scope: GraphicsLayerScope, baseCornerPx: Float) = with(scope) {
+    fun applyTo(scope: GraphicsLayerScope) = with(scope) {
         if (!active) return@with
         val w = size.width
         val h = size.height
@@ -78,20 +78,15 @@ class ExteraSheetBack internal constructor() {
         val dragScale = lerp(1f, ExteraBackSpec.CLOSING_SCALE, ip)
         val follow = ExteraBackMath.yOffset(h, h * dragScale, dyUsed, dp)
         val lift = ExteraBackSpec.EDGE_MARGIN_DP * dp * ip
-        val cornerFull = ExteraBackSpec.CORNER_DP * dp
 
         var scale = dragScale
         var ty = follow - lift
-        var top = lerp(baseCornerPx, cornerFull, ip)
-        var bottom = lerp(0f, cornerFull, ip)
         var a = 1f
         if (committing) {
             val t = commitT
             val e = ExteraBackSpec.Emphasized.transform(t)
             scale = lerp(dragScale, 1f, e)
             ty = lerp(ty, ty + ExteraBackSpec.SLIDE_PAST_DP * dp, e)
-            top = lerp(top, baseCornerPx, e)
-            bottom = lerp(bottom, 0f, e)
             a = max(1f - 5f * t, 0f)
         }
         transformOrigin = TransformOrigin(0.5f, 1f)
@@ -99,14 +94,6 @@ class ExteraSheetBack internal constructor() {
         scaleY = scale
         translationY += ty
         alpha *= a
-        clip = true
-        val s = max(scale, 0.01f)
-        shape = RoundedCornerShape(
-            topStart = CornerSize(top / s),
-            topEnd = CornerSize(top / s),
-            bottomEnd = CornerSize(bottom / s),
-            bottomStart = CornerSize(bottom / s),
-        )
     }
 }
 
@@ -152,13 +139,17 @@ fun rememberExteraSheetBack(enabled: Boolean, onDismiss: () -> Unit): ExteraShee
         state.commitDy = state.dy
         state.commitT = 0f
         state.committing = true
-        dismiss()
-        animate(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = tween(ExteraBackSpec.COMMIT_MS, easing = LinearEasing),
-        ) { v, _ -> state.commitT = v }
-        state.reset()
+        // dismiss() выключает этот обработчик, и его корутина отменяется. Без NonCancellable дожим
+        // обрывался, reset() не выполнялся, и поза жеста оставалась на следующей открытой шторке.
+        withContext(NonCancellable) {
+            dismiss()
+            animate(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = tween(ExteraBackSpec.COMMIT_MS, easing = LinearEasing),
+            ) { v, _ -> state.commitT = v }
+            state.reset()
+        }
     }
     return state
 }
