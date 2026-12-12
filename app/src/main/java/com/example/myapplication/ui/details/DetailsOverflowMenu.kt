@@ -18,11 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,10 +33,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.phnem.vetro.R
+import androidx.annotation.DrawableRes
 import com.example.myapplication.ui.shared.LocalModernUi
 import com.example.myapplication.ui.shared.glassControl
 import com.example.myapplication.ui.shared.theme.BrandOrangeBright
@@ -55,6 +52,7 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 
 private val PanelShape = RoundedCornerShape(22.dp)
+internal val DetailsMenuPanelPadding = 6.dp
 
 /**
  * Пузырь «⋯» в углу Details: то, что нужно, когда алгоритм ошибся или тайтл досмотрен вне
@@ -83,13 +81,13 @@ internal fun BoxScope.DetailsOverflowMenu(
 ) {
     val items = buildList {
         if (showCatalogActions) {
-            add(DetailsMenuItem(Icons.Rounded.CheckCircle, if (ru) "Просмотрено" else "Mark as watched", haptic = Haptic.Success, onClick = onMarkWatched))
-            add(DetailsMenuItem(Icons.Rounded.Image, if (ru) "Сменить обложку" else "Change cover", onClick = onChangeCover))
-            add(DetailsMenuItem(Icons.Rounded.LinkOff, if (ru) "Источник неверен" else "Wrong source", accent = true, onClick = onWrongSource))
+            add(DetailsMenuItem(R.drawable.ph_check_circle, if (ru) "Просмотрено" else "Mark as watched", haptic = Haptic.Success, onClick = onMarkWatched))
+            add(DetailsMenuItem(R.drawable.ph_image, if (ru) "Сменить обложку" else "Change cover", onClick = onChangeCover))
+            add(DetailsMenuItem(R.drawable.ph_link_break, if (ru) "Источник неверен" else "Wrong source", accent = true, onClick = onWrongSource))
         }
         add(
             DetailsMenuItem(
-                icon = if (isSecret) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                icon = if (isSecret) R.drawable.ph_lock_simple_open else R.drawable.ph_lock_simple,
                 label = when {
                     isSecret && ru -> "Вернуть в ленту"
                     isSecret -> "Move back to collection"
@@ -106,7 +104,7 @@ internal fun BoxScope.DetailsOverflowMenu(
 
 /** Пункт меню «⋯»: [accent] красит его в акцентный цвет (опасное или «исправить»), [haptic] — отклик. */
 internal data class DetailsMenuItem(
-    val icon: ImageVector,
+    @DrawableRes val icon: Int,
     val label: String,
     val accent: Boolean = false,
     val haptic: Haptic? = null,
@@ -128,8 +126,7 @@ internal fun BoxScope.DetailsOverflowMenu(
         animationSpec = if (expanded) MotionTokens.menuPop() else MotionTokens.sheetDismissForced(),
         label = "detailsOverflow",
     )
-    val modern = LocalModernUi.current
-    val textColor = if (modern) MaterialTheme.colorScheme.onSurface else Color.White
+    val textColor = detailsMenuTextColor()
 
     BackHandler(enabled = expanded) { expanded = false }
 
@@ -163,8 +160,6 @@ internal fun BoxScope.DetailsOverflowMenu(
     )
 
     if (progress > 0.001f) {
-        val tint = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.18f)
-        val border = Color.White.copy(alpha = if (isDark) 0.22f else 0.28f)
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -180,23 +175,10 @@ internal fun BoxScope.DetailsOverflowMenu(
                     alpha = progress.coerceIn(0f, 1f)
                 }
                 .widthIn(min = 232.dp)
-                .clip(PanelShape)
-                .glassControl(backdrop, PanelShape) {
-                    drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { PanelShape },
-                        effects = {
-                            vibrancy()
-                            blur(24f.dp.toPx())
-                            lens(8f.dp.toPx(), 24f.dp.toPx())
-                        },
-                        onDrawSurface = { drawRect(tint) },
-                    ).border(0.5.dp, border, PanelShape)
-                }
-                .padding(vertical = 6.dp),
+                .detailsMenuPanel(backdrop, isDark),
         ) {
             items.forEach { item ->
-                MenuRow(
+                DetailsMenuRow(
                     icon = item.icon,
                     label = item.label,
                     tint = if (item.accent) BrandOrangeBright else textColor,
@@ -211,21 +193,53 @@ internal fun BoxScope.DetailsOverflowMenu(
     }
 }
 
+/** Стеклянная панель меню Details: общая для «⋯» и выбора качества, чтобы они не разъехались. */
 @Composable
-private fun MenuRow(
-    icon: ImageVector,
+internal fun Modifier.detailsMenuPanel(backdrop: Backdrop, isDark: Boolean): Modifier {
+    val tint = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.18f)
+    val border = Color.White.copy(alpha = if (isDark) 0.22f else 0.28f)
+    return clip(PanelShape)
+        .glassControl(backdrop, PanelShape) {
+            drawBackdrop(
+                backdrop = backdrop,
+                shape = { PanelShape },
+                effects = {
+                    vibrancy()
+                    blur(24f.dp.toPx())
+                    lens(8f.dp.toPx(), 24f.dp.toPx())
+                },
+                onDrawSurface = { drawRect(tint) },
+            ).border(0.5.dp, border, PanelShape)
+        }
+        .padding(vertical = DetailsMenuPanelPadding)
+}
+
+@Composable
+internal fun detailsMenuTextColor(): Color =
+    if (LocalModernUi.current) MaterialTheme.colorScheme.onSurface else Color.White
+
+/** Строка меню: контурная иконка 24dp, 16dp до подписи; [trailing] — отметка выбранного справа. */
+@Composable
+internal fun DetailsMenuRow(
+    @DrawableRes icon: Int,
     label: String,
     tint: Color,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(16.dp))
         Text(label, color = tint, style = MaterialTheme.typography.bodyLarge)
+        if (trailing != null) {
+            Spacer(Modifier.weight(1f))
+            trailing()
+        }
     }
 }

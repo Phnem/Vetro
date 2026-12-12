@@ -164,12 +164,13 @@ fun ModernDetailsEpisodesPage(
     releaseYear: Int? = null,
     /** Не null, когда записи нечем искать серии (см. [UnlinkedTitleNotice]). */
     onFindTitle: (() -> Unit)? = null,
+    /** Где на экране чип качества: само меню рисует экран Details, см. [EpisodeQualityOverlay]. */
+    onQualityAnchorChanged: (Rect) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val view = LocalView.current
     val ru = language == AppLanguage.RU
-    var qualityAnchor by remember { mutableStateOf<Rect?>(null) }
     val normalizedSeasons = remember(seasons, fallbackEpisodes, anilistId, malId, animeTitle, notYetReleased) {
         // У анонса запасной «сезон из одной серии» был бы выдумкой; настоящие сезоны из расклада остаются.
         seasons.takeIf { it.isNotEmpty() }
@@ -288,7 +289,7 @@ fun ModernDetailsEpisodesPage(
                     resolvingQuality = state.resolvingQuality,
                     ru = ru,
                     onQualityClick = viewModel::openQualityPicker,
-                    onQualityAnchorChanged = { qualityAnchor = it },
+                    onQualityAnchorChanged = onQualityAnchorChanged,
                 )
                 Spacer(Modifier.height(12.dp))
             }
@@ -447,29 +448,14 @@ fun ModernDetailsEpisodesPage(
             }
         }
 
-        state.qualityPicker?.let { picker ->
-            if (picker.sources.isNotEmpty()) {
-                // Movies and series pick a source first; anime keeps the anchored quality menu.
-                MovieSeriesSourceSheet(
-                    sources = picker.sources,
-                    ru = ru,
-                    onSelect = viewModel::selectSourceStream,
-                    onDismiss = viewModel::dismissQualityPicker,
-                )
-            } else {
-                // Шапка с чипом могла уехать за край списка: тогда меню встаёт у середины экрана.
-                val anchor = qualityAnchor?.takeIf { it.bottom > 0f && it.top < view.height }
-                    ?: Rect(view.width / 2f - 40f, view.height * 0.35f, view.width / 2f + 40f, view.height * 0.35f)
-                EpisodeQualityPopover(
-                    state = picker,
-                    selectedQuality = state.selectedQuality,
-                    anchor = anchor,
-                    ru = ru,
-                    isDark = isDark,
-                    onSelect = viewModel::selectQuality,
-                    onDismiss = viewModel::dismissQualityPicker,
-                )
-            }
+        // Фильмы и сериалы сначала выбирают источник; меню качества аниме рисует экран Details.
+        state.qualityPicker?.takeIf { it.sources.isNotEmpty() }?.let { picker ->
+            MovieSeriesSourceSheet(
+                sources = picker.sources,
+                ru = ru,
+                onSelect = viewModel::selectSourceStream,
+                onDismiss = viewModel::dismissQualityPicker,
+            )
         }
     }
 }

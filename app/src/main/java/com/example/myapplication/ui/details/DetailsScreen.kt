@@ -187,6 +187,7 @@ fun DetailsScreen(
     // смотрел). Отдельный признак видимости — оверлей обязан доиграть уход, см. ActionMenuOverlay.
     var episodeMenu by remember { mutableStateOf<EpisodeMenuRequest?>(null) }
     var episodeMenuVisible by remember { mutableStateOf(false) }
+    var qualityAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     // Карточка «Что я смотрю» и комментарий к ней. Комментарий лежит в хранилище (viewModel.cardComment):
     // его показывают и пузырь на карточке, и отдельная секция на странице «Детали».
     var showCardSheet by remember { mutableStateOf(false) }
@@ -376,6 +377,7 @@ fun DetailsScreen(
                                 viewModel = checkNotNull(episodeMenuViewModel),
                                 selectedEpisodes = selectedEpisodes,
                                 onToggleEpisode = ::toggleEpisodeSelection,
+                                onQualityAnchorChanged = { qualityAnchor = it },
                                 onOpenRowMenu = { request ->
                                     menuGesture?.arm()
                                     episodeMenu = request
@@ -517,6 +519,16 @@ fun DetailsScreen(
                             commentLeaving = true
                         },
                         onDismiss = { showDeleteComment = false },
+                    )
+                }
+
+                // Меню качества — сосед слоя с layerBackdrop, поэтому оно стеклянное, как «⋯».
+                episodeMenuViewModel?.let { menuViewModel ->
+                    EpisodeQualityOverlay(
+                        viewModel = menuViewModel,
+                        anchor = { qualityAnchor },
+                        backdrop = backdrop,
+                        isDark = isDark,
                     )
                 }
 

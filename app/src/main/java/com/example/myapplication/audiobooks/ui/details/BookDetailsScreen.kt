@@ -76,10 +76,6 @@ import coil3.compose.AsyncImage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.ui.platform.LocalContext
 import com.example.myapplication.ui.details.DetailsMenuItem
 import com.example.myapplication.ui.details.DetailsOverflowMenu
@@ -225,16 +221,16 @@ fun BookDetailsScreen(
                 ru = language == AppLanguage.RU,
                 items = listOfNotNull(
                     DetailsMenuItem(
-                        Icons.Rounded.CheckCircle,
+                        R.drawable.ph_check_circle,
                         if (listened) menu.markNotListened else menu.markListened,
                         haptic = Haptic.Success,
                         onClick = viewModel::toggleListened,
                     ),
-                    DetailsMenuItem(Icons.Rounded.Image, menu.changeCover, onClick = viewModel::openCovers),
-                    DetailsMenuItem(Icons.Rounded.RecordVoiceOver, menu.editPeople, onClick = viewModel::openPeople),
+                    DetailsMenuItem(R.drawable.ph_image, menu.changeCover, onClick = viewModel::openCovers),
+                    DetailsMenuItem(R.drawable.ph_microphone_stage, menu.editPeople, onClick = viewModel::openPeople),
                     // У своей папки сайта нет — «источник неверен» ей не к чему.
                     if (state.source == LOCAL_SOURCE_ID) null
-                    else DetailsMenuItem(Icons.Rounded.LinkOff, menu.wrongSource, accent = true, onClick = viewModel::rejectSource),
+                    else DetailsMenuItem(R.drawable.ph_link_break, menu.wrongSource, accent = true, onClick = viewModel::rejectSource),
                 ),
             )
         }
