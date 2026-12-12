@@ -1,5 +1,32 @@
 # Vetro changelog
 
+## v3.8.5-Alpha — December 12, 2026
+
+App version: `v3.8.5-Alpha`. Android version code: `385`.
+
+### New
+
+- Statistics is redrawn. Every block is its own coral card with white columns, ring, tiles and line. Tap a column, a ring segment, a day, a month or a row: it turns black and a bubble explains it; tap again to clear. Tap the card itself to flip it to the description.
+- Genre labels on the charts are two letters; the back of the card spells them out. The colour legends are gone.
+- The collection overview can be limited to the last year or month (by the date a title was added), and the monthly chart shows half a year, a year or all time.
+
+### Changed
+
+- Details: "Watch" is now a wide button next to round Download and Favorite; the status chips and the notification bell share one line; the trailer is a play button on the cover.
+- Menus on Details have outlined icons, and the quality menu is glass like the others.
+- AI connection: the separate "AI Connect" row and the agent switch are gone, the card at the top of Settings does it all, and the agent is on whenever a key is connected. The key step has the mascot, which covers its eyes while a hidden key is typed. "Done" is a button, the provider links are one plaque, the system Back gesture steps back inside the sheet.
+- Tile icons are neutral instead of orange.
+
+### Fixed
+
+- A sheet opened after a back gesture no longer has its top corners cut off.
+- The calendar for watch dates now opens with an animation.
+
+### Known limits
+
+- The new statistics was checked on a phone in the dark theme, in Russian. The light theme and English were not checked, and genre charts with several columns were not seen on real data.
+- The "OK" button at the bottom of statistics still has the old orange style.
+
 ## v3.8.4-Alpha — December 11, 2026
 
 App version: `v3.8.4-Alpha`. Android version code: `384`.
