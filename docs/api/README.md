@@ -7,7 +7,7 @@ Base URL: `https://api.vetrostudio.bid`. Russian version: [README.ru.md](README.
 |---|---|
 | Format | JSON, UTF-8; covers are AVIF images |
 | Protocol | HTTPS only, CORS enabled for browsers |
-| Catalogue | about 269,000 books and about 190,000 anime, films and series, with covers, refreshed regularly |
+| Catalogue | about 269,000 books, about 190,000 anime, films and series and about 500,000 games, with covers, refreshed regularly |
 | Access | an API key per client, obtained through a Telegram bot, in three plans |
 | Availability | best effort, no uptime guarantee (see [terms](terms.md)) |
 
@@ -66,12 +66,13 @@ Full-text search over titles and authors in both languages.
 `ru`/`en` titles, `ra`/`ea` authors, `y` year, `cv` cover revision (use it as `?v=` when you request the cover),
 `f` flags: bit 1 = has a cover, bit 2 = the cover has a restricted licence (see [terms](terms.md)), bit 4 = core catalogue.
 
-### `GET /v1/find?q=<text>&kind=<all|anime|movie|tv|book>&limit=<n>`
-One search over the three databases (books, anime, films and series), or over just one of them. **Every result in every route carries `kind`**
+### `GET /v1/find?q=<text>&kind=<all|anime|movie|tv|book|game>&limit=<n>`
+One search over the three databases (books, anime, films and series), or over just one of them; games are searched on their own with `kind=game`. **Every result in every route carries `kind`**
 (`book`, `anime`, `movie`, `tv`), so a client always knows which database an item came from; ids differ too (books are nine digits, media are a letter and eight digits).
 
 - `kind=all` (default): each database is ranked on its own and the lists are interleaved (anime, series, films, books, then the second best of each…), so the best match of every database is near the top. `counts` says how many items came from each.
 - `kind=anime`, `movie`, `tv` or `book`: only that database is searched. Use it when the user has already chosen a direction, for example a search screen with "Anime", "Series" and "Books" buttons: the query "attack on titan" with `kind=anime` never returns books or series.
+- `kind=game`: games only. `kind=all` does not include games.
 - An unknown `kind` returns `400 bad_kind` with the allowed values.
 - Every item also carries `alt` (other titles, when known) and `detail`, the same card the single-title route returns, so no second request is needed. The example below leaves them out.
 
@@ -120,6 +121,20 @@ and `cover` `{src, lic, w, h}` the source and licence of the cover, `nat` the ti
 number of sources behind it, `stu` anime studios, `prod` production companies, `dirs` directors, `cast` actors, `net` the network, `attr` the attribution
 of the data, `rel` ids of other titles in the same franchise. Search matches Latin, Cyrillic and transliterated titles; Japanese characters are not searchable.
 Some titles exist both as `anime` and as `tv_series` because they come from different databases.
+
+### Games: `/v1/games/...`
+
+About 500,000 games. Same key, plan limits and errors: `/v1/find?kind=game` counts as a search, cards and batches count as book lookups.
+
+- `GET /v1/find?q=<text>&kind=game&limit=<n>`: titles in English, Russian (where known) and the original language.
+- `GET /v1/games/{id}`: one game with its card. Ids are `G` and eight digits (`G00005245`).
+- `GET /v1/games?ids=G00005245,G00000215`: several games, rows only.
+- `GET /v1/games/ext?ids=steam:292030,igdb:1942,gog:1207664643`: which games of the catalogue carry these Steam, IGDB or GOG ids.
+- `GET /covers/games/{small|large}/{id}.avif?v={cv}`: the cover, when bit 1 of `f` is set. Otherwise use the `img` link to the source.
+
+Row keys: `ru`, `en`, `orig` titles, `y` year, `st` release status, `dev` developer, `pl` platforms, `img` the cover link at its source,
+`ext` external ids. The card (`detail`) holds `desc` `{t, l}`, `descEn`, `gen` genres, `pl`, `dev`, `ser` series, `date`, `modes`, `rate` `{v, n}`, `critic`,
+`cover` `{src, lic}`. Covers belong to their rights holders and are mostly licensed for non-commercial use only.
 
 ### `GET /v1/manifest` and `GET /v1/index/...` (Ultra)
 The offline search index used by the Vetro app: a manifest plus versioned base and delta files (zstd-compressed SQLite). `Range` requests are supported.

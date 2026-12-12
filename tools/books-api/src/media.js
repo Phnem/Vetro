@@ -103,7 +103,8 @@ const ALL_ORDER = ["anime", "tv", "movie", "book"];
 export async function find(h, env, ctx, request, url) {
   const q = h.norm(url.searchParams.get("q") ?? "");
   const kind = (url.searchParams.get("kind") ?? "all").toLowerCase();
-  if (!KINDS.includes(kind)) return h.json({ error: "bad_kind", allowed: KINDS }, 400, 60);
+  // kind=game отвечает src/games.js (worker.js выбирает его до этой функции).
+  if (!KINDS.includes(kind)) return h.json({ error: "bad_kind", allowed: [...KINDS, "game"] }, 400, 60);
   if (q.length < 2) return h.json({ q, kind, items: [] }, 200, h.SEARCH_TTL);
   const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") ?? "20", 10) || 20, 1), h.MAX_LIMIT);
   const tokens = q.split(" ").filter((t) => t.length <= 40).slice(0, h.MAX_TOKENS);

@@ -27,7 +27,7 @@ const WRITES_PER_DAY = 30;
 const DEFAULT_MOD_DAILY = 4000;
 const DEFAULT_TR_DAILY = 6000;
 const DEFAULT_ATTEMPTS_DAILY = 40;
-const TITLE_ID = /^[AMS]\d{8}$/;
+const TITLE_ID = /^[AMSG]\d{8}$/;
 const DAY_MS = 86_400_000;
 
 const json = (body, status = 200, headers = {}) =>

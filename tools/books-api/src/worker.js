@@ -10,6 +10,7 @@
 //   GET /v1/find?q=&kind=all|anime|movie|tv|book   one search over the three databases or just one; every item carries `kind`
 //   GET /v1/media/search, /v1/media/{id}, /v1/media?ids=, /v1/media/ext?ids=, /covers/media/{small|large}/{id}.avif   anime, films, series (src/media.js)
 //
+//   GET /v1/games/{id}, /v1/games?ids=, /v1/games/ext?ids=, /covers/games/{small|large}/{id}.avif, /v1/find?kind=game   games (src/games.js)
 //   GET /v1/subs/status, POST /v1/subs/translate   AI subtitle translation for subscribed installs (src/subs.js; install token only)
 //   GET/POST/DELETE /v1/reviews   public anonymous reviews under catalogue titles, AI-moderated, cached AI translation (src/reviews.js; install token + account for writes)
 //   GET /v1/agent/status, GET /v1/agent/tools, POST /v1/agent/chat   conversational agent with tool calls for subscribed installs (src/agent.js; install token only)
@@ -26,6 +27,7 @@ import { handleAgent } from "./agent.js";
 import { handleReviews, processPending } from "./reviews.js";
 import { norm } from "./norm.js";
 import { MEDIA_COVER_PATH, MEDIA_ID_PATH, find, mediaBatch, mediaByExt, mediaById, mediaSearch } from "./media.js";
+import { GAME_COVER_PATH, GAME_ID_PATH, findGames, gameBatch, gameByExt, gameById } from "./games.js";
 
 const COVER_PATH = /^\/covers\/(small|large)\/(\d{9})\.avif$/;
 const INDEX_PATH = /^\/v1\/index\/((?:base|delta)\/[A-Za-z0-9._-]+)$/;
@@ -105,8 +107,19 @@ async function handle(request, env, ctx, principal) {
     } else if (MEDIA_COVER_PATH.test(path)) {
       const [, size, id] = path.match(MEDIA_COVER_PATH);
       res = await cached(ctx, url.origin + path, () => serveR2(env, request, `covers/media/${size}/${id}.avif`, IMMUTABLE, "image/avif"));
+    } else if (GAME_COVER_PATH.test(path)) {
+      const [, size, id] = path.match(GAME_COVER_PATH);
+      res = await cached(ctx, url.origin + path, () => serveR2(env, request, `covers/games/${size}/${id}.avif`, IMMUTABLE, "image/avif"));
     } else if (path === "/v1/find") {
-      res = await find(helpers, env, ctx, request, url);
+      // Игры ищутся только по явному kind=game (src/games.js): в kind=all их нет, чтобы прежние клиенты не получили незнакомый тип.
+      const games = url.searchParams.get("kind")?.toLowerCase() === "game";
+      res = await (games ? findGames : find)(helpers, env, ctx, request, url);
+    } else if (GAME_ID_PATH.test(path)) {
+      res = await gameById(helpers, env, ctx, request, path.match(GAME_ID_PATH)[1]);
+    } else if (path === "/v1/games/ext") {
+      res = await gameByExt(helpers, env, request, url);
+    } else if (path === "/v1/games") {
+      res = await gameBatch(helpers, env, request, url);
     } else if (path === "/v1/media/search") {
       res = await mediaSearch(helpers, env, ctx, request, url);
     } else if (MEDIA_ID_PATH.test(path)) {
