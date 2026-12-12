@@ -11,7 +11,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -22,14 +21,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,7 +34,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -58,20 +51,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.data.models.UiStrings
 import com.example.myapplication.domain.stats.StatsCardExplanationState
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.OverlayThemeTokens
-import com.example.myapplication.ui.shared.theme.SnProFamily
-import com.example.myapplication.ui.shared.theme.glassEdge
-import com.example.myapplication.ui.shared.theme.glassFill
 import com.phnem.vetro.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 // ==========================================
-// StatsFlipTile — обычная плитка статистики, которая переворачивается «рубашкой»: на обороте —
-// описание пункта и комментарий. Пока плитка не попала в зону видимости, её график «лежит на нуле»;
-// как только показалась — вырастает (LocalStatsReveal: 0→1 один раз за жизнь плитки).
+// StatsFlipTile — коралловая карточка статистики, которая переворачивается «рубашкой»: на обороте —
+// описание пункта, расшифровка подписей и комментарий. Пока карточка не попала в зону видимости, её
+// график «лежит на нуле»; как только показалась — вырастает (LocalStatsReveal: 0→1 один раз).
 // ==========================================
 
 /** Прогресс «вырастания» графика плитки, 0..1. Читать только в draw/graphicsLayer-лямбдах. */
@@ -80,19 +69,19 @@ internal val LocalStatsReveal = compositionLocalOf<() -> Float> { { 1f } }
 /** Шрифт обратной стороны: книжная антиква вместо рубленого — оборот читается как подпись к графику. */
 private val BackSerif = FontFamily(Font(R.font.noto_serif_variable, FontWeight.Normal))
 
+private val CardShape = RoundedCornerShape(28.dp)
+
 @Composable
 internal fun StatsFlipTile(
-    isDark: Boolean,
     backTitle: String,
     description: String,
     modifier: Modifier = Modifier,
+    /** Расшифровка сокращённых подписей: «ДР» — «Драма». */
+    legend: List<Pair<String, String>> = emptyList(),
     /** Блок «комментарий» под описанием на обороте; null — только описание. */
     comment: (@Composable ColumnScope.() -> Unit)? = null,
     front: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(OverlayThemeTokens.TileCornerRadius)
-    val tileBg = if (isDark) OverlayThemeTokens.TileBackgroundDark else MaterialTheme.colorScheme.surfaceVariant
-    val tileRim = if (isDark) OverlayThemeTokens.RimDark else MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
     val density = LocalDensity.current.density
 
     var flipped by rememberSaveable { mutableStateOf(false) }
@@ -131,45 +120,31 @@ internal fun StatsFlipTile(
                 rotationY = angle
                 cameraDistance = 14f * density
             }
-            .clip(shape)
-            .background(tileBg)
-            .glassFill(isDark)
-            .glassEdge(OverlayThemeTokens.TileCornerRadius, isDark)
-            .border(1.dp, tileRim, shape)
+            .clip(CardShape)
+            .background(StatsColors.Card)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 flipped = !flipped
             },
     ) {
         if (!showBack) {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.padding(18.dp)) {
                 CompositionLocalProvider(LocalStatsReveal provides { reveal.value }) {
                     front()
                 }
             }
-            Icon(
-                imageVector = Icons.Rounded.Info,
-                contentDescription = null,
-                tint = (if (isDark) Color.White else Color.Black).copy(alpha = 0.28f),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp)
-                    .size(15.dp),
-            )
         } else {
-            StatsTileBack(isDark, backTitle, description, comment)
+            StatsTileBack(backTitle, description, legend, comment)
         }
     }
 }
 
 @Composable
 private fun StatsTileBack(
-    isDark: Boolean,
     title: String,
     description: String,
+    legend: List<Pair<String, String>>,
     comment: (@Composable ColumnScope.() -> Unit)?,
 ) {
-    val ink = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
-    val muted = if (isDark) OverlayThemeTokens.LabelMutedDark else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = Modifier
             // Оборот нарисован зеркально вместе со всей плиткой — переворачиваем его обратно.
@@ -177,12 +152,12 @@ private fun StatsTileBack(
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 20.dp),
     ) {
-        Box(Modifier.width(28.dp).height(3.dp).clip(CircleShape).background(BrandOrange))
+        Box(Modifier.width(28.dp).height(3.dp).clip(CircleShape).background(StatsColors.OnCard))
         Spacer(Modifier.height(12.dp))
         Text(
             text = title.uppercase(),
             style = OverlayThemeTokens.SectionLabel,
-            color = muted,
+            color = StatsColors.OnCardMuted,
         )
         Spacer(Modifier.height(10.dp))
         Text(
@@ -193,11 +168,21 @@ private fun StatsTileBack(
                 lineHeight = 26.sp,
                 letterSpacing = 0.1.sp,
             ),
-            color = ink,
+            color = StatsColors.OnCard,
         )
+        if (legend.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            legend.forEach { (short, full) ->
+                Text(
+                    text = "• $short — $full",
+                    style = statsText(15.sp, FontWeight.SemiBold),
+                    modifier = Modifier.padding(vertical = 2.dp),
+                )
+            }
+        }
         if (comment != null) {
             Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background((if (isDark) Color.White else Color.Black).copy(alpha = 0.08f)))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.3f)))
             Spacer(Modifier.height(14.dp))
             comment()
         }
@@ -209,41 +194,35 @@ private fun StatsTileBack(
 internal fun StatsAiComment(
     state: StatsCardExplanationState,
     strings: UiStrings,
-    isDark: Boolean,
     footerPhrase: String = "",
 ) {
-    val muted = if (isDark) OverlayThemeTokens.LabelMutedDark else MaterialTheme.colorScheme.onSurfaceVariant
-    val ink = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
     Column(Modifier.fillMaxWidth()) {
         Text(
             text = strings.statsAiTitle.uppercase(),
             style = OverlayThemeTokens.SectionLabel,
-            color = BrandOrange,
+            color = StatsColors.OnCard,
         )
         Spacer(Modifier.height(8.dp))
         val bodyStyle = TextStyle(fontFamily = BackSerif, fontSize = 15.sp, lineHeight = 23.sp)
+        val small = bodyStyle.copy(fontSize = 13.sp, lineHeight = 19.sp)
         when (state) {
-            is StatsCardExplanationState.Ready -> Text(state.text, style = bodyStyle, color = ink.copy(alpha = 0.92f))
-            is StatsCardExplanationState.Loading -> CommentSkeleton(muted)
+            is StatsCardExplanationState.Ready -> Text(state.text, style = bodyStyle, color = StatsColors.OnCard)
+            is StatsCardExplanationState.Loading -> CommentSkeleton()
             is StatsCardExplanationState.Unavailable ->
-                Text(strings.statsAiUnavailable, style = bodyStyle.copy(fontSize = 13.sp, lineHeight = 19.sp), color = muted)
+                Text(strings.statsAiUnavailable, style = small, color = StatsColors.OnCardMuted)
             is StatsCardExplanationState.InsufficientData ->
-                Text(strings.statsAiInsufficient, style = bodyStyle.copy(fontSize = 13.sp, lineHeight = 19.sp), color = muted)
+                Text(strings.statsAiInsufficient, style = small, color = StatsColors.OnCardMuted)
         }
         if (footerPhrase.isNotBlank()) {
             Spacer(Modifier.height(14.dp))
-            Text(
-                text = footerPhrase,
-                style = TextStyle(fontFamily = SnProFamily, fontSize = 12.sp, lineHeight = 17.sp),
-                color = muted,
-            )
+            Text(text = footerPhrase, style = statsText(12.sp, color = StatsColors.OnCardMuted))
         }
     }
 }
 
 /** Короткий шиммер вместо спиннера: текст обычно уже готов из кэша, так что виден он редко. */
 @Composable
-private fun CommentSkeleton(base: Color) {
+private fun CommentSkeleton() {
     val transition = rememberInfiniteTransition(label = "commentSkeleton")
     val alpha by transition.animateFloat(
         initialValue = 0.25f,
@@ -258,7 +237,7 @@ private fun CommentSkeleton(base: Color) {
                     .fillMaxWidth(fraction)
                     .height(13.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(base.copy(alpha = alpha)),
+                    .background(Color.White.copy(alpha = alpha)),
             )
         }
     }

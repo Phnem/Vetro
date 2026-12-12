@@ -1,6 +1,5 @@
 package com.example.myapplication.ui.home
 
-import com.example.myapplication.ui.shared.components.RollingNumberText
 
 import com.example.myapplication.ui.shared.components.extendUnderGrabber
 import com.example.myapplication.ui.shared.theme.IosScroll
@@ -17,8 +16,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,13 +60,8 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.Hyphens
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -108,7 +99,6 @@ import com.example.myapplication.ui.shared.theme.OverlayThemeTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.glassEdge
 import com.example.myapplication.ui.shared.theme.glassFill
-import com.example.myapplication.ui.shared.theme.softPlateShadowForLightSheet
 import org.koin.compose.koinInject
 import java.util.Locale
 
@@ -266,7 +256,6 @@ private fun StatsContent(
                     animeList = animeList,
                     strings = strings,
                     appLanguage = appLanguage,
-                    isDark = isDark,
                     explanations = explanations,
                     footerPhrase = footerPhrase,
                 )
@@ -277,7 +266,6 @@ private fun StatsContent(
             StatsInsightsSection(
                 animeList = animeList,
                 appLanguage = appLanguage,
-                isDark = isDark,
             )
 
             Spacer(Modifier.height(20.dp))
@@ -344,137 +332,6 @@ private fun StatsDoneButton(
                 fontFamily = SnProFamily,
                 fontSize = 16.sp,
                 letterSpacing = 0.2.sp
-            )
-        }
-    }
-}
-
-/**
- * Стеклянная плитка-метрика: иконка + caps-label сверху, крупная цифра внизу.
- * Объёмность создаётся за счёт fill, rim и edge-highlight, а не толстого accent-border.
- */
-@Composable
-internal fun StatsMetricTile(
-    value: String,
-    label: String,
-    accent: Color,
-    icon: ImageVector,
-    isDark: Boolean,
-    modifier: Modifier = Modifier,
-    minHeight: androidx.compose.ui.unit.Dp = 116.dp,
-    /** Компактная горизонтальная раскладка (иконка+метка слева, число справа) для невысоких тайлов. */
-    horizontal: Boolean = false
-) {
-    val tileBg = if (isDark) {
-        OverlayThemeTokens.TileBackgroundDark
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    val labelMuted = if (isDark) {
-        OverlayThemeTokens.LabelMutedDark
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val tileCorner = OverlayThemeTokens.TileCornerRadius
-    val shape = RoundedCornerShape(tileCorner)
-    val accentRim = accent.copy(alpha = if (isDark) 0.35f else 0.55f)
-    val accentGlow = accent.copy(
-        alpha = if (isDark) 0.18f else OverlayThemeTokens.TileGlowAlphaLight
-    )
-
-    val visualModifier = modifier
-        .defaultMinSize(minHeight = minHeight)
-        .then(
-            if (isDark) Modifier else Modifier.softPlateShadowForLightSheet(
-                isDark = false,
-                shape = shape,
-                elevation = OverlayThemeTokens.SortOverlayGridLightShadowElevation,
-            )
-        )
-        .clip(shape)
-        .background(tileBg)
-        .background(
-            Brush.radialGradient(
-                colors = listOf(accentGlow, Color.Transparent),
-                center = Offset(0f, 0f),
-                radius = 320f
-            )
-        )
-        .glassFill(isDark)
-        .glassEdge(tileCorner, isDark)
-        .border(1.dp, accentRim, shape)
-
-    val iconBox: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(
-                    if (isDark) OverlayThemeTokens.TileIconBgDark
-                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(16.dp)
-            )
-        }
-    }
-    val labelText: @Composable (Modifier) -> Unit = { mod ->
-        Text(
-            text = label.uppercase(Locale.getDefault()),
-            style = OverlayThemeTokens.MetricLabel.copy(
-                lineBreak = LineBreak.Heading,
-                hyphens = Hyphens.None
-            ),
-            color = labelMuted,
-            maxLines = 2,
-            overflow = TextOverflow.Clip,
-            modifier = mod
-        )
-    }
-
-    if (horizontal) {
-        // Компактно: иконка + метка слева, крупное число справа по вертикальному центру.
-        Row(
-            modifier = visualModifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            iconBox()
-            labelText(Modifier.weight(1f))
-            RollingNumberText(
-                text = value,
-                style = OverlayThemeTokens.MetricValue,
-                color = accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    } else {
-        Column(
-            modifier = visualModifier.padding(horizontal = 14.dp, vertical = 14.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                iconBox()
-                labelText(Modifier.weight(1f))
-            }
-            Spacer(Modifier.weight(1f))
-            RollingNumberText(
-                text = value,
-                style = OverlayThemeTokens.MetricValue,
-                color = accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
             )
         }
     }

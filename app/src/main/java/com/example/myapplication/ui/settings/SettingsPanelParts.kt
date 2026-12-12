@@ -51,7 +51,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -102,8 +101,23 @@ internal fun SettingsPanelHeader(title: String, doneLabel: String, onDone: () ->
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onDone) {
-            Text(doneLabel, fontFamily = SnProFamily)
+        // Кнопка того же вида, что «Получить» в AI Connect: голый текст на кнопку не похож.
+        val accent = MaterialTheme.colorScheme.primary
+        androidx.compose.material3.Surface(
+            onClick = onDone,
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = accent.copy(alpha = 0.12f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        ) {
+            Box(Modifier.height(40.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = doneLabel,
+                    color = accent,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontFamily = SnProFamily,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }
