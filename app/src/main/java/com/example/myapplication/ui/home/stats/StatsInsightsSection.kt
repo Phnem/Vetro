@@ -422,7 +422,7 @@ private fun ProfileCard(profile: ProfileShift, strings: StatsInsightsStrings, ge
         mutableStateOf(genres.indices.maxByOrNull { genres[it].recentShare })
     }
     // Доли малы, поэтому шкала растянута до самой большой из них.
-    val scale = genres.maxOfOrNull { maxOf(it.recentShare, it.overallShare) }?.coerceAtLeast(0.01f) ?: 1f
+    val scale = genres.maxOfOrNull { it.recentShare }?.coerceAtLeast(0.01f) ?: 1f
 
     StatsFlipTile(
         backTitle = strings.profileTitle,
@@ -440,7 +440,6 @@ private fun ProfileCard(profile: ProfileShift, strings: StatsInsightsStrings, ge
                     StatsColumnItem(
                         label = labels[i],
                         fraction = g.recentShare / scale,
-                        marker = g.overallShare / scale,
                         tip = strings.profileTip(names[i], percent(g.recentShare), percent(g.overallShare)),
                     )
                 },

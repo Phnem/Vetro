@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -77,8 +76,6 @@ internal data class StatsColumnItem(
     /** Высота заполнения, 0..1. */
     val fraction: Float,
     val tip: String,
-    /** Отметка для сравнения на той же шкале (черта поперёк столбца). */
-    val marker: Float? = null,
 )
 
 private val ColumnHeight = 170.dp
@@ -130,22 +127,6 @@ internal fun StatsColumns(items: List<StatsColumnItem>, selected: Int?, onToggle
                                 .clip(ColumnShape)
                                 .background(fill),
                         )
-                        item.marker?.let { marker ->
-                            Box(
-                                Modifier
-                                    .offset(y = -ColumnHeight * marker.coerceIn(0f, 0.98f))
-                                    .fillMaxWidth()
-                                    .height(3.dp)
-                                    // На чёрном выбранном столбце черта светлая, иначе её не видно.
-                                    .background(
-                                        if (isSelected && marker <= item.fraction) {
-                                            Color.White.copy(alpha = 0.7f)
-                                        } else {
-                                            StatsColors.Ink.copy(alpha = 0.55f)
-                                        },
-                                    ),
-                            )
-                        }
                     }
                     Spacer(Modifier.height(10.dp))
                     StatsAxisLabel(item.label, isSelected)
