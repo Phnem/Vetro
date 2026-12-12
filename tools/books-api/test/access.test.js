@@ -202,6 +202,17 @@ test("a valid key passes with rate-limit headers; unknown, revoked and expired k
   assert.equal(await errorOf(await authorize(req("/v1/search?q=a", bearer(expired.plain)), e, T0)), "key_expired");
 });
 
+test("games are outside the paid plans: API keys are refused, the app and open access are not", async () => {
+  const e = env();
+  const ultra = await addKey(e, "ultra");
+  for (const path of ["/v1/find?q=witcher&kind=game", "/v1/games/G00005245", "/v1/games?ids=G00005245", "/covers/games/small/G00005245.avif"]) {
+    assert.equal(await errorOf(await authorize(req(path, bearer(ultra.plain)), e, T0)), "tier_forbids_route", path);
+    assert.equal((await authorize(req(path), env({ ACCESS_MODE: "open" }), T0)).response, undefined, path);
+  }
+  // остальной поиск тем же ключом работает
+  assert.equal((await authorize(req("/v1/find?q=naruto&kind=anime", bearer(ultra.plain)), e, T0)).response, undefined);
+});
+
 test("tiers gate routes: basic has no covers or index, pro no index, ultra everything", async () => {
   const e = env();
   const [basic, pro, ultra] = [await addKey(e, "basic"), await addKey(e, "pro"), await addKey(e, "ultra")];

@@ -10,6 +10,12 @@ const KEY_CACHE_SECONDS = 60;
 const MISSING_KEY_CACHE_SECONDS = 30;
 const FLUSH_ALARM_MS = 60_000;
 
+/** Игры не входят в платные тарифы: их получает приложение, а ключи API (vk_) — нет. */
+function isGamesRequest(url) {
+  if (url.pathname === "/v1/find") return url.searchParams.get("kind")?.toLowerCase() === "game";
+  return url.pathname === "/v1/games" || url.pathname.startsWith("/v1/games/") || url.pathname.startsWith("/covers/games/");
+}
+
 /** Тип запроса по пути: по нему считается расход и решается, доступен ли маршрут тарифу. */
 export function routeOf(path) {
   if (path === "/v1/health") return "health";
@@ -219,6 +225,8 @@ export async function authorize(request, env, now = Date.now()) {
   }
   if (!cred.value.startsWith("vk_")) return deny(401, "invalid_key");
   if (PAID_ROUTES.has(route)) return deny(403, "tier_forbids_route", { route }); // перевод и агент ИИ — только приложению с подпиской, не ключам сторонних клиентов
+
+  if (isGamesRequest(url)) return deny(403, "tier_forbids_route", { route: "games" });
 
   const key = await loadKey(env, await sha256Hex(cred.value));
   if (!key) return deny(401, "invalid_key");
