@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.sp
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import kotlin.math.roundToInt
-import com.example.myapplication.ui.shared.theme.CoralAccent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,7 +71,7 @@ import androidx.compose.ui.window.PopupProperties
 // ==========================================
 
 internal object StatsColors {
-    val Card = CoralAccent
+    val Card = Color(0xFFFF4E3C)
     /** Выбранный элемент и пилюля под его подписью. */
     val Ink = Color(0xFF141211)
     /** Текст на светлых плитках. */

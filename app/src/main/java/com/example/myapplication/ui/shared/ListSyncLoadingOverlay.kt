@@ -1,7 +1,5 @@
 package com.example.myapplication.ui.shared
 
-import com.example.myapplication.ui.shared.theme.CoralAccent
-import com.example.myapplication.ui.shared.theme.BrandAccent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -70,7 +68,7 @@ fun ListSyncLoadingOverlay(
     val muted = if (isDark) OverlayThemeTokens.LabelMutedDark else MaterialTheme.colorScheme.onSurfaceVariant
 
     val blue = OverlayThemeTokens.AccentNeonBlue
-    val cyan = if (BrandAccent.coral) CoralAccent else Color(0xFFFF8A3D)
+    val cyan = Color(0xFFFF8A3D)
 
     val targetFrac = if (total > 0) (processed.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
     val animatedFrac by animateFloatAsState(

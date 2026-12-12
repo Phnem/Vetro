@@ -68,7 +68,7 @@ import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.phnem.vetro.R
 import kotlinx.coroutines.launch
 
-private val SupabaseGreen: Color get() = BrandOrangeBright
+private val SupabaseGreen = BrandOrangeBright
 
 @Composable
 fun WelcomeScreen(

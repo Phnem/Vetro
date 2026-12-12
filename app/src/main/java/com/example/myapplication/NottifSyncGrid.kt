@@ -71,7 +71,7 @@ import androidx.compose.ui.draw.drawWithContent
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
-private val ConnectedGreen: Color get() = BrandOrangeBright
+private val ConnectedGreen = BrandOrangeBright
 private val LogoutRed = Color(0xFFE5382B)
 private val AutoAmber = Color(0xFFD08A4A)
 

@@ -30,8 +30,6 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
-import com.example.myapplication.ui.shared.theme.BrandAccent
-import com.example.myapplication.ui.shared.theme.CoralAccent
 
 /*
  * Риг маскота Vetro — перенос SVG-рига из одобренного прототипа (.scratch/empty-states-mascot/mascot.html)
@@ -45,7 +43,7 @@ import com.example.myapplication.ui.shared.theme.CoralAccent
  * В тёмной теме по общему силуэту идёт тёплый контур: сначала обводки всех частей, сверху заливки.
  */
 
-internal val MascotOrange: Color get() = BrandOrange
+internal val MascotOrange = BrandOrange
 
 internal class MascotPalette(
     val dark: Boolean,
@@ -89,14 +87,9 @@ internal class MascotPalette(
         )
 
         // Тёмная тема: корпус почти чёрный, силуэт держат тёплое пятно за маскотом и контур.
-        // Две готовые палитры: пятно зависит от акцента, а собирать палитру на каждом кадре незачем.
-        val Dark: MascotPalette get() = if (BrandAccent.coral) darkCoral else darkOrange
-        private val darkOrange by lazy { dark(Color(0xFFE85002)) }
-        private val darkCoral by lazy { dark(CoralAccent) }
-
-        private fun dark(accent: Color) = MascotPalette(
+        val Dark = MascotPalette(
             dark = true,
-            blob = accent.copy(alpha = 0.16f),
+            blob = MascotOrange.copy(alpha = 0.16f),
             shadow = Color.Black.copy(alpha = 0.6f),
             body = Color(0xFF16181C),
             rim = Color(0xFFFFB067).copy(alpha = 0.22f),

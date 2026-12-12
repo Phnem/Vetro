@@ -1,7 +1,5 @@
 package com.example.myapplication.ui.login
 
-import com.example.myapplication.ui.shared.theme.CoralAccent
-import com.example.myapplication.ui.shared.theme.BrandAccent
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,7 +15,6 @@ import com.example.myapplication.ui.shared.theme.rememberReducedMotion
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import com.example.myapplication.ui.shared.theme.BrandOrange
 
 /*
  * Фон экрана входа: фирменный вертикальный градиент, который медленно течёт и переливается.
@@ -76,9 +73,9 @@ fun FlowingVetroBackground(isDark: Boolean, modifier: Modifier = Modifier) {
         val third = (if (isDark) 0.58f else 0.64f) + 0.09f * wave(t, 19f, 1.7f)
         drawRect(Brush.verticalGradient(0f to c[0], second to c[1], third to c[2], 1f to c[3]))
 
-        val warm = BrandOrange.copy(alpha = if (isDark) 0.26f else 0.22f)
+        val warm = if (isDark) Color(0x42E85002) else Color(0x38E85002)
         val deep = if (isDark) Color(0x52A01C08) else Color(0x55FFB398)
-        val soft = if (isDark) (if (BrandAccent.coral) CoralAccent.copy(alpha = 0.15f) else Color(0x26FF7A3D)) else Color(0x66FFFFFF)
+        val soft = if (isDark) Color(0x26FF7A3D) else Color(0x66FFFFFF)
         glow(
             Offset(w * (0.22f + 0.24f * wave(t, 21f)), h * (0.07f + 0.06f * wave(t, 17f, 1f))),
             w * (0.82f + 0.08f * wave(t, 13f)),

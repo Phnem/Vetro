@@ -176,8 +176,6 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
-import com.example.myapplication.ui.shared.theme.BrandAccent
-import androidx.compose.material.icons.filled.Palette
 
 // Ссылка живёт в ui/shared/Links.kt — её открывает ещё и меню дока рабочей области.
 
@@ -1156,26 +1154,6 @@ private fun DeveloperGroups(
                                 checked = uiState.devFullBleedCards,
                                 onCheckedChange = onFullBleedCardsToggle,
                             )
-                        },
-                    )
-                },
-                {
-                    val ru = strings.languageName == "RU"
-                    val rowContext = LocalContext.current
-                    val onCoralToggle: (Boolean) -> Unit = { BrandAccent.set(rowContext, it) }
-                    IosRow(
-                        title = if (ru) "Коралловый акцент" else "Coral accent",
-                        subtitle = if (ru) {
-                            "Цвет статистики вместо оранжевого во всём приложении"
-                        } else {
-                            "The statistics colour instead of orange, app-wide"
-                        },
-                        isDark = isDark,
-                        icon = Icons.Filled.Palette,
-                        iconBackground = devIcon,
-                        help = SettingHelpBinding(SettingHelpIds.DEV_CORAL_ACCENT, checked = BrandAccent.coral, onToggle = onCoralToggle),
-                        trailing = {
-                            IosSwitch(checked = BrandAccent.coral, onCheckedChange = onCoralToggle)
                         },
                     )
                 },

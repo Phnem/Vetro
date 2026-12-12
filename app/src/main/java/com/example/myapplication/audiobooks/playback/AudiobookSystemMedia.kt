@@ -22,8 +22,6 @@ import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.SettableFuture
 import com.phnem.vetro.R
 import java.util.Locale
-import com.example.myapplication.ui.shared.theme.BrandOrange
-import androidx.compose.ui.graphics.toArgb
 
 /**
  * Что книга показывает системе: карточке медиа на экране блокировки, в шторке и на часах.
@@ -117,7 +115,7 @@ internal class AudiobookArtworkLoader(
 
     private companion object {
         const val PLACEHOLDER_SIZE = 512
-        val BRAND_ORANGE: Int get() = BrandOrange.toArgb()
+        const val BRAND_ORANGE = 0xFFE85002.toInt()
         const val BRAND_DARK = 0xFF121212.toInt()
     }
 }

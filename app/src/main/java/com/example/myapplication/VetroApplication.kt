@@ -19,13 +19,11 @@ import com.example.myapplication.di.databaseModule
 import com.example.myapplication.di.viewModelModule
 import com.example.myapplication.di.audiobookModule
 import com.example.myapplication.network.di.coreNetworkModule
-import com.example.myapplication.ui.shared.theme.BrandAccent
 
 class VetroApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        BrandAccent.load(this)
         com.example.myapplication.security.AppLockManager.get(this)
         startKoin {
             androidContext(this@VetroApplication)

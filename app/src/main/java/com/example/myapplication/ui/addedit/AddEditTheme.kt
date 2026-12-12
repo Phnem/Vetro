@@ -26,7 +26,7 @@ object AddEditColors {
 
     val FormatAnimeGradientStart = Color(0xFF3A1E0D)
     val FormatAnimeGradientEnd = Color(0xFF1A0D06)
-    val FormatAnimeIconBg: Color get() = BrandOrange
+    val FormatAnimeIconBg = BrandOrange
 
     val FormatMoviesGradientStart = Color(0xFF262626)
     val FormatMoviesGradientEnd = Color(0xFF101010)
@@ -36,8 +36,8 @@ object AddEditColors {
     val FormatSeriesGradientEnd = Color(0xFF1A160E)
     val FormatSeriesIconBg = BrandSand
 
-    val QuickSelectGlow: Color get() = BrandOrange
-    val QuickSelectActiveBg: Color get() = BrandOrange
+    val QuickSelectGlow = BrandOrange
+    val QuickSelectActiveBg = BrandOrange
 
     val PillBackground = Color(0xFF1C1C1C)
     val PillBackgroundLight = Color(0xFFE8E8E8)

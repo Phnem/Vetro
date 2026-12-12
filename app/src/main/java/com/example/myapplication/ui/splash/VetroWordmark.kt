@@ -17,7 +17,7 @@ import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.SnProFamily
 
 private val Cream = Color(0xFFF5F0E8)
-private val CollectionOrange: Color get() = BrandOrange.copy(alpha = 0.82f)
+private val CollectionOrange = BrandOrange.copy(alpha = 0.82f)
 
 /**
  * Lockup «Vetro / COLLECTION».

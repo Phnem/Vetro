@@ -49,8 +49,6 @@ import com.example.myapplication.audiobooks.data.CachedBook
 import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.SnProFamily
-import com.example.myapplication.ui.shared.theme.BrandAccent
-import com.example.myapplication.ui.shared.theme.CoralAccent
 
 /** Размер обложки на полке-ряду и в веере: 2:3 (spec/07 «Геометрия»). */
 internal val ShelfCoverWidth = 104.dp
@@ -134,7 +132,7 @@ internal data class PlaceholderPalette(val card: Color, val circle: Color, val l
 
 internal val PlaceholderStyle.palette: PlaceholderPalette
     get() = when (this) {
-        PlaceholderStyle.ORANGE -> PlaceholderPalette(if (BrandAccent.coral) CoralAccent else Color(0xFFF55800), PlaceholderInk, PlaceholderCream)
+        PlaceholderStyle.ORANGE -> PlaceholderPalette(Color(0xFFF55800), PlaceholderInk, PlaceholderCream)
         PlaceholderStyle.CREAM -> PlaceholderPalette(PlaceholderCream, BrandOrange, PlaceholderInk)
         PlaceholderStyle.DARK -> PlaceholderPalette(PlaceholderInk, BrandOrange, PlaceholderCream)
     }

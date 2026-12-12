@@ -79,8 +79,6 @@ import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.utils.WelcomeStrings
 import com.phnem.vetro.R
-import com.example.myapplication.ui.shared.theme.BrandAccent
-import com.example.myapplication.ui.shared.theme.CoralAccent
 
 /**
  * Экран входа: на буквах названия сидит маскот, внизу три пилюли — Google, GitHub, почта. Почта
@@ -254,7 +252,7 @@ fun LoginScreen(
 
 /** Цвета заголовка: чернильный на светлом фоне, жжёный оранжевый на тёмном. */
 private val MidnightInk = Color(0xFF04061B)
-private val BurntOrange: Color get() = if (BrandAccent.coral) CoralAccent else Color(0xFFFF7100)
+private val BurntOrange = Color(0xFFFF7100)
 
 private const val TitleTop = "VETRO"
 private const val TitleBottom = "COLLECTION"

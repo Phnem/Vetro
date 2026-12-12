@@ -36,7 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
-private val orange: Color get() = BrandOrange
+private val orange = Color(0xFFE85002)
 
 /**
  * Как открыть полный чат из любого места рабочей области. Параметр — id сохранённого разговора, который надо продолжить, или null.
