@@ -279,6 +279,9 @@ fun SettingsScreen(
     val playerSettingsStrings = getPlayerSettingsStrings(uiState.language)
 
     var activeSheet by remember { mutableStateOf<SettingsOverlaySheet?>(null) }
+    // Ключ из буфера, пока мастер AI Connect его не забрал.
+    var clipboardAiKey by remember { mutableStateOf<String?>(null) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     // Пояснения к пунктам (удержание на строке) и сценарий «покажи пункт» из плеера.
     val help = remember { SettingHelpController() }
     val spotlightUi = remember { SpotlightUi() }
@@ -496,6 +499,16 @@ fun SettingsScreen(
                             onClick = {
                                 performHaptic(view, Haptic.Light)
                                 activeSheet = SettingsOverlaySheet.AiConnect
+                            },
+                            onPasteFromClipboard = {
+                                performHaptic(view, Haptic.Light)
+                                val key = clipboardKey(clipboard.getText()?.text)
+                                if (key == null) {
+                                    MiniNotif.show(context, aiCardStrings.clipboardEmpty)
+                                } else {
+                                    clipboardAiKey = key
+                                    activeSheet = SettingsOverlaySheet.AiConnect
+                                }
                             },
                         )
                     }
@@ -976,6 +989,8 @@ fun SettingsScreen(
                     )
                     activeSheet == SettingsOverlaySheet.AiConnect -> AiConnectSheet(
                         onDismiss = { activeSheet = null },
+                        initialKey = clipboardAiKey,
+                        onInitialKeyConsumed = { clipboardAiKey = null },
                     )
                     activeSheet == SettingsOverlaySheet.PlaybackSources -> PlaybackSourcesSettingsSheet(
                         language = uiState.language,

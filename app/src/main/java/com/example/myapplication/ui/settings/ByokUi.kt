@@ -1,0 +1,132 @@
+package com.example.myapplication.ui.settings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.myapplication.ui.shared.fluidClickable
+import com.example.myapplication.ui.shared.theme.BrandOrange
+import com.example.myapplication.ui.shared.theme.BrandOrangeBright
+import com.example.myapplication.ui.shared.theme.SnProFamily
+
+/*
+ * Общие детали карточки ИИ-подключения и мастера AI Connect: поверхности, значок в плитке и кнопка-капсула.
+ */
+
+/** Поверхности и тексты BYOK в двух темах. */
+internal class ByokColors(private val dark: Boolean) {
+    private fun ink(alpha: Float) = (if (dark) Color.White else Color.Black).copy(alpha = alpha)
+
+    /** Карточка настроек поверх тёплого градиента — полупрозрачная. */
+    val glass get() = if (dark) ink(0.055f) else Color.White.copy(alpha = 0.82f)
+
+    /** Карточка и строка внутри шторки. */
+    val surface get() = if (dark) Color(0xFF171717) else Color.White
+    val field get() = if (dark) Color(0xFF252525) else Color(0xFFF0F0F0)
+    val group get() = ink(0.04f)
+    val tile get() = if (dark) Color.Black.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.05f)
+    val border get() = ink(if (dark) 0.09f else 0.07f)
+    val borderStrong get() = ink(if (dark) 0.12f else 0.10f)
+    val quiet get() = ink(if (dark) 0.08f else 0.05f)
+    val text get() = if (dark) Color(0xFFF9F9F9) else Color(0xFF141211)
+    val soft get() = if (dark) Color(0xFFB8B8B8) else Color(0xFF4A4A4A)
+    val muted get() = if (dark) Color(0xFFA7A7A7) else Color(0xFF6B6B6B)
+}
+
+/** Фон главной кнопки: брендовый акцент, притемнённый до контраста с белым текстом. */
+internal val ByokCta: Color get() = lerp(BrandOrange, Color.Black, 0.2f)
+
+internal val ByokSuccess = Color(0xFF34C759)
+
+/** Ключ из буфера обмена: одна строка разумной длины без пробелов. Прочий текст в поле ключа не подставляется. */
+internal fun clipboardKey(raw: CharSequence?): String? =
+    raw?.toString()?.trim()?.takeIf { it.length in 8..512 && it.none(Char::isWhitespace) }
+
+/** Значок в скруглённой плитке. [accent] — оранжевая плитка с кантом, иначе нейтральная. */
+@Composable
+internal fun ByokIconTile(
+    icon: ImageVector,
+    colors: ByokColors,
+    size: Dp = 32.dp,
+    accent: Boolean = false,
+    tint: Color = if (accent) BrandOrangeBright else colors.soft,
+) {
+    val shape = RoundedCornerShape(size * 0.29f)
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(shape)
+            .background(if (accent) BrandOrange.copy(alpha = 0.15f) else colors.tile)
+            .then(if (accent) Modifier.border(1.dp, BrandOrange.copy(alpha = 0.25f), shape) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.54f))
+    }
+}
+
+/** Кнопка-капсула с нажатием «вдавливанием»: залитая или тихая с кантом [border]. */
+@Composable
+internal fun ByokCapsule(
+    text: String,
+    onClick: () -> Unit,
+    background: Color,
+    foreground: Color,
+    modifier: Modifier = Modifier,
+    border: Color? = null,
+    height: Dp = 44.dp,
+    fontSize: TextUnit = 14.sp,
+    horizontalPadding: Dp = 16.dp,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    iconTint: Color = foreground,
+) {
+    Row(
+        modifier = modifier
+            .fluidClickable(scaleDown = 0.96f, enabled = enabled, onClick = onClick)
+            .height(height)
+            .clip(CircleShape)
+            .background(background)
+            .then(if (border != null) Modifier.border(BorderStroke(1.dp, border), CircleShape) else Modifier)
+            .padding(horizontal = horizontalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = text,
+            color = foreground,
+            fontFamily = SnProFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = fontSize,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

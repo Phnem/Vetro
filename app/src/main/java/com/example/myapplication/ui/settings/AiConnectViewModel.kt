@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private const val CUSTOM_SPEC_ID = "custom_openai"
+
 /** Шаги мастера: ввод ключа → выбор адреса назначения → (регион или адрес) → проверка → итог и модели. */
 enum class ConnectStep { INPUT, CHOOSE, DETAILS, CHECKING, RESULT }
 
@@ -62,6 +64,12 @@ data class AiConnectUiState(
     val busy: Boolean = false,
     val duplicate: Boolean = false,
     val profiles: ImmutableList<ConnectionProfile> = persistentListOf(),
+    /** Провайдер, однозначно распознанный по ключу ещё на экране ввода (локально, без сети). */
+    val detected: ProviderSpec? = null,
+    /** Свой OpenAI-совместимый адрес из раскрывающейся строки экрана ввода. */
+    val endpoint: String = "",
+    /** Имя только что сохранённого подключения: шторка сообщает о нём и закрывается. */
+    val savedLabel: String? = null,
 ) {
     val isBusy: Boolean get() = busy || step == ConnectStep.CHECKING
 
@@ -115,8 +123,35 @@ class AiConnectViewModel(
     }
 
     fun onInputChange(text: String) {
-        local.update { it.copy(input = text, problem = null, duplicate = false) }
+        val result = connector.classify(text.trim())
+        val detected = result.candidates.singleOrNull()?.takeIf { result.level == FingerprintLevel.HIGH }
+        local.update { it.copy(input = text, detected = detected, problem = null, duplicate = false) }
     }
+
+    fun setEndpoint(url: String) = local.update { it.copy(endpoint = url) }
+
+    /**
+     * Главная кнопка экрана ввода. Свой адрес важнее распознавания; распознанный провайдер проверяется сразу
+     * (кнопка и подпись под ней называют, куда уйдёт ключ); иначе — выбор из списка.
+     */
+    fun submit() {
+        val state = local.value
+        if (state.input.isBlank() || state.isBusy) return
+        val custom = state.allSpecs.firstOrNull { it.id == CUSTOM_SPEC_ID }
+        val detected = state.detected
+        when {
+            state.endpoint.isNotBlank() && custom != null -> {
+                local.update {
+                    it.copy(selected = custom, region = null, customUrl = state.endpoint.trim(), allowLocal = false, problem = null, duplicate = false)
+                }
+                startCheck()
+            }
+            detected != null -> choose(detected)
+            else -> next()
+        }
+    }
+
+    fun consumeSaved() = local.update { it.copy(savedLabel = null) }
 
     fun toggleShowKey() = local.update { it.copy(showKey = !it.showKey) }
 
@@ -126,11 +161,11 @@ class AiConnectViewModel(
         local.update { fresh(it) }
     }
 
-    /** Ссылка «Получить ключ»: у выбранного провайдера своя, иначе OpenRouter (один ключ — много моделей). */
+    /** Ссылка «Получить ключ»: у выбранного или распознанного провайдера своя, иначе Google AI Studio (бесплатный старт). */
     fun apiKeyUrlForCurrentInput(): String {
         val state = local.value
         val own = (state.selected ?: state.candidates.singleOrNull())?.apiKeyUrl?.takeIf { it.isNotBlank() }
-        return own ?: AiProvider.OPENROUTER.apiKeyUrl
+        return own ?: state.detected?.apiKeyUrl?.takeIf { it.isNotBlank() } ?: AiProvider.GEMINI.apiKeyUrl
     }
 
     /** «Далее»: локальное распознавание, сеть не используется. */
@@ -273,7 +308,7 @@ class AiConnectViewModel(
                 is SaveResult.Duplicate -> local.update { it.copy(busy = false, duplicate = true) }
                 is SaveResult.Saved -> {
                     target = null
-                    local.update { fresh(it) }
+                    local.update { fresh(it).copy(savedLabel = resolved.spec.displayName) }
                     applyEffect(result.effect)
                 }
             }

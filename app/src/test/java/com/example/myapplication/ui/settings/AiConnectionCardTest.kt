@@ -57,15 +57,19 @@ class AiConnectionCardTest {
     fun `texts follow the state in both languages`() {
         val ru = AiCardStrings(ru = true)
         val en = AiCardStrings(ru = false)
-        assertEquals("Нет", ru.none)
-        assertEquals("None", en.none)
         assertEquals("Подключить", ru.connect)
-        assertEquals("Сменить", ru.change)
         assertEquals("Connect", en.connect)
-        assertEquals("Change", en.change)
-        val connected = AiConnectionSummary("Gemini", "flash", 2)
-        assertEquals("Модель flash · ещё 2", ru.subtitle(connected))
-        assertEquals("Model flash · 2 more", en.subtitle(connected))
-        assertTrue(ru.subtitle(AiConnectionSummary.None).contains("ключ"))
+        val connected = AiConnectionSummary("Gemini", "flash", 2, maskedKey = "AIza•••K2mP")
+        assertEquals("Подключён Gemini (AIza•••K2mP). Доступны агент, перевод и субтитры. Ещё подключений: 2.", ru.description(connected))
+        assertTrue(en.description(connected).startsWith("Gemini (AIza•••K2mP) is connected."))
+        assertTrue(ru.description(AiConnectionSummary.None).contains("ключ"))
+        assertEquals("Активен • Gemini", ru.active("Gemini"))
+    }
+
+    @Test
+    fun `a key is shown only by its ends and a short one not at all`() {
+        assertEquals("AIza•••K2mP", AiConnectionSummary.mask("  AIzaSyD-VetroGemini94xK2mP "))
+        assertNull(AiConnectionSummary.mask("short-key"))
+        assertNull(AiConnectionSummary.mask(""))
     }
 }
