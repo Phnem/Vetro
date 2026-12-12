@@ -1,5 +1,28 @@
 # Vetro changelog
 
+## v3.8.6-Alpha — December 12, 2026
+
+App version: `v3.8.6-Alpha`. Android version code: `386`.
+
+### New
+
+- An experimental "Coral accent" switch in the developer settings swaps the brand orange for the statistics coral across the whole app. It is off by default.
+- AI connection: a key can be taken straight from the clipboard on the Settings card. The key screen names the provider as soon as the key is typed, takes your own OpenAI-compatible address, and shows the host the key will be sent to.
+
+### Changed
+
+- The AI connection card and the AI Connect screen are laid out anew: a single close button, the full mascot on the key form, a paste button and an eye inside the key field, and one group with your own address, all providers and the link to get a key.
+
+### Fixed
+
+- The period menu in statistics is drawn like the rest of the cards instead of looking like a system menu.
+- The "All time" pill and the filter labels in statistics have white text.
+- The explanation bubble in statistics sits above the tapped row or tile and no longer covers the card.
+
+### Known limits
+
+- The new AI Connect screen was checked on a phone in the dark theme, in Russian, with a made-up key. A real connection, the connected state of the card and the light theme were not checked.
+
 ## v3.8.5-Alpha — December 12, 2026
 
 App version: `v3.8.5-Alpha`. Android version code: `385`.
