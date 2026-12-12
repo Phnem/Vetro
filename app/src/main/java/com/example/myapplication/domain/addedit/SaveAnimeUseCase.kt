@@ -20,7 +20,7 @@ class SaveAnimeUseCase(
     private val enrichmentCoordinator: CollectionEnrichmentCoordinator,
 ) {
     suspend operator fun invoke(params: SaveAnimeParams): Result<Unit> = runSuspendCatching {
-        val animeId = params.animeId ?: idGenerator.generateUuid()
+        val animeId = params.animeId ?: params.newId ?: idGenerator.generateUuid()
         val imageFileName = params.imageUri?.let { uri ->
             imageStorage.saveImage(uri, animeId).getOrThrow()
         } ?: params.currentImageFileName

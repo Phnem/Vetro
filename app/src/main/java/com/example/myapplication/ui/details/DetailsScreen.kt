@@ -185,7 +185,9 @@ fun DetailsScreen(
     }
     val scope = rememberCoroutineScope()
     val view = LocalView.current
-    val menuGesture = if (current.mediaType != MediaType.MANGA) remember(view) {
+    // У игры нет ни серий, ни глав: одна страница, без дока, меню серий и плеера.
+    val isGame = current.mediaType == MediaType.GAME
+    val menuGesture = if (current.mediaType != MediaType.MANGA && !isGame) remember(view) {
         ActionMenuGesture { performHaptic(view, Haptic.Tick) }
     } else null
     var selectedEpisodes by remember(current.id) { mutableStateOf(emptySet<EpisodeKey>()) }
@@ -220,8 +222,8 @@ fun DetailsScreen(
     BackHandler(enabled = selectingEpisodes && !episodeRatingShown) { selectedEpisodes = emptySet() }
     BackHandler(enabled = episodeMenuVisible) { episodeMenuVisible = false }
     val pagerState = rememberPagerState(
-        initialPage = if (openEpisodes) 1 else 0,
-        pageCount = { 2 },
+        initialPage = if (openEpisodes && !isGame) 1 else 0,
+        pageCount = { if (isGame) 1 else 2 },
     )
     // Значки статус-бара белые, пока под ним арт страницы «Детали»; на странице серий и когда
     // лист наехал на арт — по теме.
@@ -250,7 +252,7 @@ fun DetailsScreen(
     val isManga = current.mediaType == MediaType.MANGA
     // У манги вторая страница — главы, серийный VM ей не нужен: раньше он создавался и для неё,
     // сканировал «скачанные серии» и грузил обложки серий впустую.
-    val episodeMenuViewModel: EpisodeMenuViewModel? = if (isManga) {
+    val episodeMenuViewModel: EpisodeMenuViewModel? = if (isManga || isGame) {
         null
     } else {
         // Ключ включает привязку к каталогам: после «Источник неверен» или дозагрузки ID (KP/IMDb/TMDB)
@@ -432,7 +434,7 @@ fun DetailsScreen(
                             onWrongSource = viewModel::openSourcePicker,
                             isSecret = isSecret,
                             onToggleSecret = viewModel::toggleSecret,
-                            showCatalogActions = !isManga,
+                            showCatalogActions = !isManga && !isGame,
                             showAnimeCatalogActions = current.mediaType == MediaType.ANIME,
                         )
 
@@ -549,7 +551,7 @@ fun DetailsScreen(
                 DisposableEffect(miniClearanceOwner) { onDispose { MiniPlayerClearance.clear(miniClearanceOwner) } }
 
                 AnimatedVisibility(
-                    visible = !pageSheetOpen && !selectingEpisodes,
+                    visible = !pageSheetOpen && !selectingEpisodes && !isGame,
                     enter = fadeIn(),
                     exit = fadeOut(),
                     modifier = Modifier.fillMaxSize().zIndex(4f),
@@ -740,6 +742,7 @@ fun DetailsScreen(
                 ru = language == AppLanguage.RU,
                 isDark = isDark,
                 manga = isManga,
+                game = isGame,
                 onPickCover = viewModel::pickCover,
                 onPickSource = viewModel::pickSource,
                 onNoneOfThese = viewModel::rejectSource,
@@ -962,9 +965,9 @@ private fun DetailsInfoPage(
                             minFirst = 92.dp,
                         ) {
                             if (watchStatus != null) {
-                                WatchStatusChip(watchStatus, ru, anime.mediaType == MediaType.MANGA, isDark, onOpenStatus)
+                                WatchStatusChip(watchStatus, ru, anime.mediaType == MediaType.MANGA, anime.mediaType == MediaType.GAME, isDark, onOpenStatus)
                             }
-                            if (anime.mediaType != MediaType.MANGA) {
+                            if (anime.mediaType != MediaType.MANGA && anime.mediaType != MediaType.GAME) {
                                 TrackingChip(
                                     label = if (tracking.preferences.manualRating) "Manual · ${RatingScale.format(anime.rating)}" else "Auto",
                                     description = if (ru) "Режим рейтинга" else "Rating mode",
@@ -984,7 +987,8 @@ private fun DetailsInfoPage(
                     }
                 }
                 // Выключатель живёт на устройстве; выключенный тайтл не даёт пушей, плашек и записей в центре.
-                BellButton(
+                // Игре нечего присылать: колокольчика нет.
+                if (anime.mediaType != MediaType.GAME) BellButton(
                     subscribed = notificationsOn,
                     onSubscribedChange = onNotificationsChange,
                     // Без надписи: состояние читается по цвету и значку; текст нужен только для TalkBack.
@@ -1007,15 +1011,27 @@ private fun DetailsInfoPage(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val manga = anime.mediaType == MediaType.MANGA
+                // Игру не запустить и не скачать: главная кнопка меняет статус прохождения.
+                val game = anime.mediaType == MediaType.GAME
                 ActionButton(
-                    label = if (manga) { if (ru) "Читать" else "Read" } else { if (ru) "Смотреть" else "Watch" },
-                    icon = ImageVector.vectorResource(if (manga) R.drawable.ph_book_open else R.drawable.ph_play),
+                    label = when {
+                        game -> if (ru) "Статус" else "Status"
+                        manga -> if (ru) "Читать" else "Read"
+                        else -> if (ru) "Смотреть" else "Watch"
+                    },
+                    icon = ImageVector.vectorResource(
+                        when {
+                            game -> R.drawable.ph_game_controller
+                            manga -> R.drawable.ph_book_open
+                            else -> R.drawable.ph_play
+                        },
+                    ),
                     bg = if (isDark) Color.White else Color.Black,
                     fg = if (isDark) Color.Black else Color.White,
-                    onClick = onWatch,
+                    onClick = if (game) onOpenStatus else onWatch,
                     modifier = Modifier.weight(1f),
                 )
-                DownloadButton(isDark = isDark, ru = ru, onClick = onDownload)
+                if (!game) DownloadButton(isDark = isDark, ru = ru, onClick = onDownload)
                 FavoriteButton(
                     isFavorite = anime.isFavorite,
                     isDark = isDark,
@@ -1484,7 +1500,7 @@ private fun ShrinkFirstRow(
 
 /** Пилюля статуса просмотра под названием: цвет и иконка по статусу, шеврон намекает, что она нажимается. */
 @Composable
-private fun WatchStatusChip(status: WatchStatus, ru: Boolean, manga: Boolean, isDark: Boolean, onClick: () -> Unit) {
+private fun WatchStatusChip(status: WatchStatus, ru: Boolean, manga: Boolean, game: Boolean, isDark: Boolean, onClick: () -> Unit) {
     val accent = status.accent(neutral = if (isDark) Color.White.copy(alpha = 0.78f) else Color.Black.copy(alpha = 0.66f))
     Row(
         modifier = Modifier
@@ -1507,7 +1523,7 @@ private fun WatchStatusChip(status: WatchStatus, ru: Boolean, manga: Boolean, is
         )
         Spacer(Modifier.width(4.dp))
         Text(
-            text = status.label(ru, manga),
+            text = status.label(ru, manga, game),
             style = MaterialTheme.typography.labelLarge.copy(
                 fontFamily = SnProFamily,
                 fontWeight = FontWeight.SemiBold,

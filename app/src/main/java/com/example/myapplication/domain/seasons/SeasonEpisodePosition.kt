@@ -111,11 +111,11 @@ fun watchedPositionFromCount(count: Int, seasons: List<SeasonInfo>, ownSeasonNum
  * уже просмотренной, её счётчик остаётся отметкой.
  */
 fun Anime.counterIsWatchedMark(): Boolean =
-    mediaType != MediaType.SERIES && mediaType != MediaType.MOVIE && dateAdded < NOT_STARTED_DEFAULT_SINCE_MILLIS
+    mediaType != MediaType.SERIES && mediaType != MediaType.MOVIE && mediaType != MediaType.GAME && dateAdded < NOT_STARTED_DEFAULT_SINCE_MILLIS
 
 /** Счётчик пришёл снаружи и сам по себе «просмотрено» не значит: его надо развернуть в отметки серий. */
 fun Anime.progressLivesInPlayback(): Boolean =
-    mediaType != MediaType.SERIES && mediaType != MediaType.MOVIE && dateAdded >= NOT_STARTED_DEFAULT_SINCE_MILLIS
+    mediaType != MediaType.SERIES && mediaType != MediaType.MOVIE && mediaType != MediaType.GAME && dateAdded >= NOT_STARTED_DEFAULT_SINCE_MILLIS
 
 /**
  * Счётчик просмотренных → отдельные серии «сезон/серия» (обратное к [watchedPositionFromCount]).

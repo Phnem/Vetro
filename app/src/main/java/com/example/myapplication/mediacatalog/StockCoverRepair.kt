@@ -85,6 +85,7 @@ class StockCoverRepair(
         var dropped = 0
         var postponed = 0
         for ((anime, name) in stock) {
+            if (VetroLinkService.kindOf(anime) == null) continue
             val lookup = hitFor(anime, rows[anime.id]?.vetroId)
             if (lookup.isFailure) { postponed++; continue }
             val bytes = lookup.getOrNull()?.let { catalog.downloadCover(it) }

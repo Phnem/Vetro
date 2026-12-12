@@ -115,7 +115,7 @@ object PlaybackRoutingPolicy {
             AppLanguage.EN -> PlaybackRoute.MovieSeriesEn
         }
 
-        MediaType.MANGA -> PlaybackRoute.None
+        MediaType.MANGA, MediaType.GAME -> PlaybackRoute.None
     }
 }
 

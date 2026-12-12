@@ -160,14 +160,29 @@ class SyncRepository(
 
         if (dtos.isEmpty()) return@withContext PushResult(0, null)
 
+        // Игры — отдельной пачкой: пока миграция 20261213000000 не применена к базе, ограничение media_type
+        // отклоняет такую строку вместе со всей пачкой и остановило бы синк остальной коллекции.
+        val (games, others) = dtos.partition { it.media_type == GAME }
         try {
-            supabase.postgrest["anime"].upsert(dtos)
+            if (others.isNotEmpty()) supabase.postgrest["anime"].upsert(others)
         } catch (cancelled: kotlin.coroutines.cancellation.CancellationException) {
             throw cancelled
         } catch (e: Exception) {
             val safeError = safeSyncError(e)
             Log.e(TAG, "Push anime failed: $safeError")
             return@withContext PushResult(0, safeError)
+        }
+
+        if (games.isNotEmpty()) {
+            try {
+                supabase.postgrest["anime"].upsert(games)
+            } catch (cancelled: kotlin.coroutines.cancellation.CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                // Не отправленные игры остаются в очереди и уйдут следующим синком.
+                Log.w(TAG, "Push games deferred: ${safeSyncError(e)}")
+                syncedIds.removeAll(games.mapTo(HashSet()) { it.id })
+            }
         }
 
         // Аниме уже в облаке — помечаем synced. Теги (жанры) пушим отдельно и best-effort:
@@ -466,6 +481,7 @@ class SyncRepository(
 
         /** Легаси 5-звёздочный рейтинг (1..9) → хранимые единицы 10-балльной шкалы (×20). */
         private const val AUDIOBOOK = "AUDIOBOOK"
+        private const val GAME = "GAME"
 
         private fun normalizeRemoteRating(rating: Int): Long =
             if (rating in 1..9) (rating * 20L).coerceAtMost(100L) else rating.toLong()

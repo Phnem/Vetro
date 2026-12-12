@@ -72,12 +72,14 @@ class TitleEnrichmentRepository(
         refresh: Boolean = false,
         airing: AiringSeasonRef? = null,
     ): TitleEnrichment = coroutineScope {
+        // Все источники блоков — про аниме, кино и сериалы: по названию игры они вернули бы чужие трейлеры и актёров.
+        if (anime.mediaType == MediaType.GAME) return@coroutineScope TitleEnrichment()
         val ui = if (language == AppLanguage.RU) "ru" else "en"
         val isAnime = anime.mediaType == MediaType.ANIME
         val tmdbKind = when (anime.mediaType) {
             MediaType.MOVIE -> TmdbKind.MOVIE
             MediaType.SERIES, MediaType.ANIME -> TmdbKind.TV
-            MediaType.MANGA -> null
+            MediaType.MANGA, MediaType.GAME -> null
         }
         val tmdbD = async { if (tmdbKind != null && anime.tmdbId != null) tmdbBundle(tmdbKind, anime.tmdbId, language, refresh) else null }
         val failed = java.util.concurrent.atomic.AtomicBoolean(false)

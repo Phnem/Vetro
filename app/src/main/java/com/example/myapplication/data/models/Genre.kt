@@ -1,6 +1,6 @@
 package com.example.myapplication.data.models
 
-enum class GenreCategory { ANIME, MOVIE, SERIES }
+enum class GenreCategory { ANIME, MOVIE, SERIES, GAME }
 
 data class GenreDefinition(
     val id: String,

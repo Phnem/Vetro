@@ -97,6 +97,8 @@ class HomeViewModel(
     private val microMl: MicroMlEngine? = null,
     /** Облачный каталог аниме, фильмов и сериалов: ищет только в базе выбранного направления; null — как раньше, только прежние источники. */
     private val cloudMedia: com.example.myapplication.mediacatalog.CloudMediaSearch? = null,
+    private val gameCatalog: com.example.myapplication.mediacatalog.GameCatalog? = null,
+    private val gamesCategory: com.example.myapplication.data.local.GamesCategory? = null,
 ) : ViewModel() {
 
     /** Найденные прямые ссылки по одобренным сайтам (animeId → запись). Реактивно для карточек. */
@@ -387,6 +389,10 @@ class HomeViewModel(
     private var hasCheckedForUpdatesThisSession = false
 
     init {
+        // Категорию игр выключили: фильтр и вкладка поиска не должны остаться на том, чего больше не выбрать.
+        viewModelScope.launch {
+            gamesCategory?.enabled?.collect { enabled -> if (!enabled) leaveGames() }
+        }
         viewModelScope.launch {
             // Стопка, центр и счётчик колокольчика берут записи отсюда: у тайтлов с выключенными
             // уведомлениями (колокольчик на Details) они не показываются, даже если запись уже лежала в ленте.
@@ -479,11 +485,19 @@ class HomeViewModel(
                 return@launch
             }
             val mediaType = _uiState.value.searchMediaTypeFilter
+            if (mediaType == com.example.myapplication.data.models.MediaType.GAME) {
+                // У игр один источник — каталог Vetro.
+                val games = gameCatalog?.search(trimmed, uiLanguage.value).orEmpty()
+                if (_uiState.value.searchQuery.trim() != trimmed) return@launch
+                _uiState.update { it.copy(apiSearchResults = games.toImmutableList(), apiSearchLoading = false, apiSearchError = null) }
+                return@launch
+            }
             val contentType = when (mediaType) {
                 com.example.myapplication.data.models.MediaType.ANIME -> AppContentType.ANIME
                 com.example.myapplication.data.models.MediaType.MANGA -> AppContentType.MANGA
                 com.example.myapplication.data.models.MediaType.MOVIE -> AppContentType.MOVIE
                 com.example.myapplication.data.models.MediaType.SERIES -> AppContentType.SERIES
+                com.example.myapplication.data.models.MediaType.GAME -> return@launch
             }
             val language = uiLanguage.value
             // Выдача приходит по мере ответа источников: первые результаты видны сразу, остальные
@@ -687,6 +701,22 @@ class HomeViewModel(
             it.copy(searchMediaTypeFilter = filter, searchBooks = false, apiSearchResults = persistentListOf(), apiSearchError = null)
         }
         updateSearchQuery(_uiState.value.searchQuery)
+    }
+
+    private fun leaveGames() {
+        val state = _uiState.value
+        val searching = state.searchMediaTypeFilter == com.example.myapplication.data.models.MediaType.GAME
+        val gameTags = state.filterCategory == "Games"
+        if (state.libraryMediaTypeFilter == com.example.myapplication.data.models.MediaType.GAME || gameTags) {
+            _uiState.update {
+                it.copy(
+                    libraryMediaTypeFilter = it.libraryMediaTypeFilter?.takeIf { type -> type != com.example.myapplication.data.models.MediaType.GAME },
+                    filterTags = if (gameTags) persistentListOf() else it.filterTags,
+                    filterCategory = if (gameTags) "" else it.filterCategory,
+                )
+            }
+        }
+        if (searching) setSearchMediaTypeFilter(com.example.myapplication.data.models.MediaType.ANIME)
     }
 
     /** Вкладка «Книги» есть, только если раздел аудиокниг включён в сборке. */

@@ -78,7 +78,9 @@ internal fun buildSaveAnimeParams(
         title = result.title,
         titleEn = identity.titleEn,
         titleRu = identity.titleRu,
-        episodes = if (identity.mediaType.isMovieOrSeries()) {
+        episodes = if (identity.mediaType == MediaType.GAME) {
+            0
+        } else if (identity.mediaType.isMovieOrSeries()) {
             1
         } else {
             result.episodes.coerceAtLeast(1)
@@ -122,6 +124,7 @@ internal fun ApiSearchResult.toDuplicateProbe(): Anime? {
         tmdbId = identity.tmdbId,
         kinopoiskId = identity.kinopoiskId,
         mediaType = mediaType,
+        releaseYear = seasonYear?.takeIf { it > 0 },
     )
 }
 
@@ -160,6 +163,7 @@ class AddFromApiUseCase(
     private val idGenerator: IdGenerator,
     private val genreRepository: GenreRepository,
     private val repository: AnimeRepository,
+    private val vetroLinks: com.example.myapplication.data.local.VetroLinks? = null,
 ) {
     suspend operator fun invoke(
         result: ApiSearchResult,
@@ -202,7 +206,12 @@ class AddFromApiUseCase(
             rating10 = rating10,
             dateAdded = idGenerator.currentTimeMillis(),
         )
-        saveAnimeUseCase(params.copy(initialWatchStatus = initialWatchStatus)).getOrThrow()
+        // Игре id каталога нужен для карточки Details: других идентификаторов у неё нет.
+        val gameId = result.externalId?.takeIf { params.mediaType == MediaType.GAME }
+        saveAnimeUseCase(params.copy(initialWatchStatus = initialWatchStatus, newId = animeId.takeIf { gameId != null })).getOrThrow()
+        if (gameId != null) {
+            vetroLinks?.putAll(listOf(com.example.myapplication.data.local.VetroLink(animeId, gameId, idGenerator.currentTimeMillis(), "search")))
+        }
         AddFromApiOutcome.ADDED
     }
 

@@ -21,7 +21,7 @@ enum class ContentType {
             MediaType.ANIME -> ANIME
             MediaType.MOVIE -> MOVIE
             MediaType.SERIES -> TV
-            MediaType.MANGA -> null
+            MediaType.MANGA, MediaType.GAME -> null
         }
     }
 }

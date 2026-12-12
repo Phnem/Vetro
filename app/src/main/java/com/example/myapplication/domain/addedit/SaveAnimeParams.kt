@@ -8,6 +8,8 @@ import com.example.myapplication.data.models.WatchStatus
  */
 data class SaveAnimeParams(
     val animeId: String?,
+    /** Id для новой записи, если вызывающему он нужен заранее; у правки не используется. */
+    val newId: String? = null,
     val title: String,
     /** Английское название (вариация). null = нет. */
     val titleEn: String? = null,

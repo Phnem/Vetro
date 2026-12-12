@@ -94,6 +94,7 @@ private fun mergeSettingsUi(
         autoSkipSegments = prefs[PlayerSettingsKeys.AUTO_SKIP] ?: false,
         autoNextEpisode = prefs[PlayerSettingsKeys.AUTO_NEXT] ?: true,
         availabilityThreshold = prefs[com.example.myapplication.data.local.AvailabilityThresholdPrefs.ENABLED] ?: false,
+        gamesCategory = prefs[com.example.myapplication.data.local.GamesCategory.ENABLED] ?: false,
         devFullBleedCards = prefs[DevPreferencesKeys.FULL_BLEED_CARDS] ?: true,
         devExperimentalGrid = prefs[DevPreferencesKeys.EXPERIMENTAL_GRID] ?: true,
         devLegacySplash = prefs[DevPreferencesKeys.LEGACY_SPLASH] ?: false,
@@ -255,6 +256,12 @@ class SettingsViewModel(
             settingsDataStore.edit {
                 it[com.example.myapplication.data.local.AvailabilityThresholdPrefs.ENABLED] = enabled
             }
+        }
+    }
+
+    fun setGamesCategory(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsDataStore.edit { it[com.example.myapplication.data.local.GamesCategory.ENABLED] = enabled }
         }
     }
 

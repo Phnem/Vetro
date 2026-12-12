@@ -111,7 +111,7 @@ class ReleaseCalendarRepository(
     private fun isAiring(anime: Anime, airing: Map<String, AiringProgress>): Boolean = when (anime.mediaType) {
         MediaType.ANIME -> airing[anime.id]?.let { it.totalEpisodes == null || it.airedEpisodes < it.totalEpisodes } == true
         MediaType.SERIES -> seriesSeasons.entryFor(anime.id).ongoingSeason() != null
-        MediaType.MOVIE, MediaType.MANGA -> false
+        MediaType.MOVIE, MediaType.MANGA, MediaType.GAME -> false
     }
 
     private fun seasonRef(anime: Anime): AiringSeasonRef? {

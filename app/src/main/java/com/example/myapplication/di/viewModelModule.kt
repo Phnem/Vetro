@@ -29,6 +29,8 @@ val viewModelModule = module {
     viewModel {
         HomeViewModel(
             cloudMedia = get(),
+            gameCatalog = get(),
+            gamesCategory = get(),
             repository = get(),
             localDataSource = get(),
             notifier = get(),
@@ -140,6 +142,7 @@ val viewModelModule = module {
             titleTrackingStore = get(),
             contribution = get(),
             reviews = get(),
+            gameCatalog = get(),
         )
     }
     viewModel { (anime: com.example.myapplication.data.models.Anime) ->

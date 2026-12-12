@@ -119,7 +119,14 @@ class AddEditViewModel(
             // Пикер, закрытый без выбора, присылает null: уже выбранную обложку не сбрасываем.
             is AddEditEvent.OnImageUriChanged -> event.uri?.let { uri -> _uiState.update { it.copy(imageUri = uri) } }
             is AddEditEvent.OnTagsChanged -> _uiState.update {
-                it.copy(selectedTags = event.tags, categoryType = event.categoryType)
+                // «Игры» в форме — это тип новой записи, а не только жанры: иначе добавленная вручную игра жила бы как аниме.
+                val mediaType = when {
+                    it.animeId != null -> it.mediaType
+                    event.categoryType == "Games" && event.tags.isNotEmpty() -> com.example.myapplication.data.models.MediaType.GAME
+                    it.mediaType == com.example.myapplication.data.models.MediaType.GAME -> com.example.myapplication.data.models.MediaType.ANIME
+                    else -> it.mediaType
+                }
+                it.copy(selectedTags = event.tags, categoryType = event.categoryType, mediaType = mediaType)
             }
             is AddEditEvent.OnCommentModeChanged -> _uiState.update {
                 it.copy(

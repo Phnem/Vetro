@@ -111,6 +111,7 @@ val audiobookModule = module {
     }
     // Облачный каталог аниме, фильмов и сериалов: тот же клиент с токеном установки и тот же адрес API, что у каталога книг.
     single { com.example.myapplication.mediacatalog.CloudMediaSearch(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext())) }
+    single { com.example.myapplication.mediacatalog.GameCatalog(get<OkHttpClient>(named(CATALOG_HTTP)), get(), get(), catalogApiBase(androidContext())) }
     // Каталог Vetro: привязка тайтлов коллекции к записям api.vetrostudio.bid (экран первой синхронизации), отсев рекомендаций по Vetro id.
     single<com.example.myapplication.mediacatalog.VetroCatalog> {
         com.example.myapplication.mediacatalog.HttpVetroCatalog(get<OkHttpClient>(named(CATALOG_HTTP)), catalogApiBase(androidContext()))

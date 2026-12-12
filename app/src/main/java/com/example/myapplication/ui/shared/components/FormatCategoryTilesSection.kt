@@ -21,12 +21,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,13 +69,17 @@ fun FormatCategoryTilesWithGenres(
     val animeGenres = remember { genreRepository.getGenresForCategory(GenreCategory.ANIME) }
     val movieGenres = remember { genreRepository.getGenresForCategory(GenreCategory.MOVIE) }
     val seriesGenres = remember { genreRepository.getGenresForCategory(GenreCategory.SERIES) }
+    val gameGenres = remember { genreRepository.getGenresForCategory(GenreCategory.GAME) }
+    val gamesEnabled by koinInject<com.example.myapplication.data.local.GamesCategory>().enabled.collectAsStateWithLifecycle()
+    // У игры, добавленной раньше, плитка остаётся и при выключенной категории: иначе её жанры было бы не изменить.
+    val showGames = gamesEnabled || activeCategory.equals("Games", ignoreCase = true)
 
     var expandedCategory by rememberSaveable(saveableStateKey) { mutableStateOf<String?>(null) }
     // Сохраняется вместе с категорией: после пересоздания автооткрытие не должно затирать выбор.
     var hasAutoExpanded by rememberSaveable(saveableStateKey) { mutableStateOf(false) }
     LaunchedEffect(activeCategory, saveableStateKey) {
         if (!hasAutoExpanded && activeCategory.isNotEmpty()) {
-            val match = listOf("Anime", "Movies", "Series").find {
+            val match = listOf("Anime", "Movies", "Series", "Games").find {
                 it.equals(activeCategory, ignoreCase = true)
             }
             if (match != null) {
@@ -86,21 +92,26 @@ fun FormatCategoryTilesWithGenres(
     val categoryIcons = mapOf(
         "Anime" to Icons.Outlined.AutoAwesome,
         "Movies" to Icons.Outlined.Movie,
-        "Series" to Icons.Outlined.Tv
+        "Series" to Icons.Outlined.Tv,
+        "Games" to Icons.Outlined.SportsEsports
     )
 
     val tileLabels = mapOf(
         "Anime" to strings.genreAnime,
         "Movies" to strings.genreMovies,
-        "Series" to strings.genreSeries
+        "Series" to strings.genreSeries,
+        "Games" to if (currentLanguage == AppLanguage.RU) "Игры" else "Games"
     )
 
-    val categories = listOf(
+    val categories = listOfNotNull(
         // Разные насыщенные цвета вместо прежних «бренд + два нейтрала» (#8A8A8E серый,
         // #D9C3AB бежевый): рядом с брендовым оранжевым нейтралы читались как выключенные плитки.
         GenreCategoryData("Anime", strings.genreAnime, animeGenres, OverlayThemeTokens.AccentOrange),
         GenreCategoryData("Movies", strings.genreMovies, movieGenres, OverlayThemeTokens.AccentBlue),
-        GenreCategoryData("Series", strings.genreSeries, seriesGenres, OverlayThemeTokens.AccentGreen)
+        GenreCategoryData("Series", strings.genreSeries, seriesGenres, OverlayThemeTokens.AccentGreen),
+        if (showGames) {
+            GenreCategoryData("Games", tileLabels.getValue("Games"), gameGenres, com.example.myapplication.ui.shared.theme.BrandSand)
+        } else null,
     )
 
     val isDark = isAppInDarkTheme()

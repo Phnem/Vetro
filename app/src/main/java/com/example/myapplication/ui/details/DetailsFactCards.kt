@@ -123,7 +123,17 @@ fun buildDetailFacts(
         )
     }
 
-    formatLabel(normalizeCode(details?.format) ?: normalizeCode(details?.type), ru)?.let { label ->
+    val isGame = anime.mediaType == MediaType.GAME
+    if (isGame) details?.type?.takeIf { it.isNotBlank() }?.let { platforms ->
+        facts += DetailFact(
+            key = "platforms",
+            icon = Icons.Rounded.Tv,
+            label = if (ru) "Платформы" else "Platforms",
+            value = platforms,
+        )
+    }
+
+    if (!isGame) formatLabel(normalizeCode(details?.format) ?: normalizeCode(details?.type), ru)?.let { label ->
         facts += DetailFact(
             key = "format",
             icon = if (isManga) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Tv,
@@ -154,7 +164,12 @@ fun buildDetailFacts(
         facts += DetailFact(
             key = "studio",
             icon = Icons.Rounded.Apartment,
-            label = if (ru) "Студия" else "Studio",
+            label = when {
+                isGame && ru -> "Разработчик"
+                isGame -> "Developer"
+                ru -> "Студия"
+                else -> "Studio"
+            },
             value = studio,
         )
     }

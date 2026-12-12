@@ -62,6 +62,14 @@ internal fun classifyRepairGaps(
     hasImage: Boolean,
     nowMillis: Long,
 ): RepairAnimeDbUseCase.FieldGaps {
+    // Игры чинить нечем: все источники восстановления — про аниме, кино и сериалы.
+    if (anime.mediaType == MediaType.GAME) {
+        return RepairAnimeDbUseCase.FieldGaps(
+            missingImage = false, missingTags = false, missingRating = false, missingAnimeExternalId = false,
+            missingTmdb = false, missingKinopoisk = false, kinopoiskRetryable = false, missingCategoryType = false,
+            missingEpisodes = false,
+        )
+    }
     val isMovieSeries = anime.mediaType == MediaType.MOVIE || anime.mediaType == MediaType.SERIES
     val missingKinopoisk = isMovieSeries && anime.kinopoiskId == null
     val kinopoiskRetryable = missingKinopoisk && (

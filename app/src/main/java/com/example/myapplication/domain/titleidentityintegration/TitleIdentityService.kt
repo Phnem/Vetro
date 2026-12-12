@@ -98,7 +98,7 @@ class TitleIdentityService(
 }
 
 fun Anime.toTitleIdentity(): TitleIdentity {
-    val kind = when (mediaType) { MediaType.ANIME -> TitleKind.ANIME; MediaType.MANGA -> TitleKind.MANGA; MediaType.MOVIE -> TitleKind.MOVIE; MediaType.SERIES -> TitleKind.SERIES }
+    val kind = when (mediaType) { MediaType.ANIME -> TitleKind.ANIME; MediaType.MANGA -> TitleKind.MANGA; MediaType.MOVIE -> TitleKind.MOVIE; MediaType.SERIES -> TitleKind.SERIES; MediaType.GAME -> TitleKind.MOVIE }
     return TitleIdentity(listOfNotNull(title, titleEn, titleRu).distinct(), kind, buildSet {
         if (kind == TitleKind.ANIME || kind == TitleKind.MANGA) {
             malId?.takeIf { it > 0 }?.let { add(TitleExternalId(if (kind == TitleKind.MANGA) TitleNamespace.MAL_MANGA else TitleNamespace.MAL_ANIME, it.toString())) }

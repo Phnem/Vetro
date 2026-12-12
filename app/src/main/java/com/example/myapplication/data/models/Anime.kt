@@ -43,7 +43,9 @@ enum class MediaType {
     ANIME,
     MANGA,
     MOVIE,
-    SERIES;
+    SERIES,
+    /** Игра: ни серий, ни плеера; каталог — только Vetro. */
+    GAME;
 
     companion object {
         /**
@@ -65,6 +67,7 @@ enum class MediaType {
             "ANIME" -> ANIME
             "MOVIE" -> MOVIE
             "SERIES", "TV_SERIES", "TV" -> SERIES
+            "GAME" -> GAME
             else -> null
         }
 

@@ -126,7 +126,9 @@ class VetroLinkService(
     ): LinkOutcome = coroutineScope {
         val items = library.items().filter { kindOf(it) != null }
         val stored = store.all().associateBy { it.animeId }
-        store.delete(stored.keys - items.mapTo(HashSet()) { it.id })
+        // Привязки игр ставятся при добавлении, этот проход их не проверяет и не удаляет.
+        val games = library.items().filter { it.mediaType == MediaType.GAME }.mapTo(HashSet()) { it.id }
+        store.delete(stored.keys - items.mapTo(HashSet()) { it.id } - games)
 
         val started = now()
         val todo = items.filter { needsCheck(stored[it.id], started) }
@@ -285,7 +287,7 @@ class VetroLinkService(
     /** Тайтлам, у которых нет обложки на устройстве, а в каталоге есть, обложка скачивается и сохраняется. */
     private suspend fun pullCovers(onProgress: (LinkProgress) -> Unit, budgetMs: Long, known: Map<String, VetroHit>): Int = coroutineScope {
         val links = store.all().filter { it.vetroId != null }.associateBy { it.animeId }
-        val byId = library.items().associateBy { it.id }
+        val byId = library.items().filter { kindOf(it) != null }.associateBy { it.id }
         val needing = links.values.mapNotNull { link -> byId[link.animeId]?.takeIf { !library.hasCover(it) }?.let { it to link.vetroId!! } }
         if (needing.isEmpty()) return@coroutineScope 0
 
@@ -335,7 +337,7 @@ class VetroLinkService(
             MediaType.ANIME -> "anime"
             MediaType.MOVIE -> "movie"
             MediaType.SERIES -> "tv"
-            MediaType.MANGA -> null
+            MediaType.MANGA, MediaType.GAME -> null
         }
 
         /** id тайтла в других базах в порядке доверия: `anilist` → `mal` → `shikimori`; `tmdb` → `imdb`. */
@@ -352,7 +354,7 @@ class VetroLinkService(
                     anime.tmdbId?.let { add("tmdb" to it.toString()) }
                     anime.imdbId?.takeIf { it.isNotBlank() }?.let { add("imdb" to it) }
                 }
-                MediaType.MANGA -> Unit
+                MediaType.MANGA, MediaType.GAME -> Unit
             }
         }
 

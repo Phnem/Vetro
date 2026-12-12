@@ -58,6 +58,15 @@ class DuplicateTitleRuleTest {
     // ---- Правило ----
 
     @Test
+    fun games_with_one_name_are_told_apart_by_year() {
+        val classic = anime("1", "DOOM", mediaType = MediaType.GAME).copy(releaseYear = 1993)
+        val reboot = anime("2", "DOOM", mediaType = MediaType.GAME).copy(releaseYear = 2016)
+        assertFalse(isDuplicate(classic, reboot))
+        assertTrue(isDuplicate(classic, classic.copy(id = "3")))
+    }
+
+
+    @Test
     fun same_external_id_and_type_is_duplicate() {
         val a = anime("1", "Наруто", anilistId = 20)
         val b = anime("2", "Naruto", anilistId = 20)

@@ -21,14 +21,20 @@ enum class WatchStatus(
     NOT_STARTED("Не начато", "Not Started", "Добавлено в коллекцию без конкретных планов", "In the collection, no plans yet");
 
     /** [manga] — мангу читают: «Читаю», а не «Смотрю». */
-    fun label(ru: Boolean, manga: Boolean = false): String = when {
+    fun label(ru: Boolean, manga: Boolean = false, game: Boolean = false): String = when {
+        game && this == WATCHING -> if (ru) "Играю" else "Playing"
+        game && this == COMPLETED -> if (ru) "Пройдено" else "Completed"
+        game && this == REWATCHING -> if (ru) "Прохожу снова" else "Replaying"
         manga && this == WATCHING -> if (ru) "Читаю" else "Reading"
         manga && this == COMPLETED -> if (ru) "Прочитано" else "Completed"
         manga && this == REWATCHING -> if (ru) "Перечитываю" else "Rereading"
         else -> if (ru) this.ru else en
     }
 
-    fun hint(ru: Boolean, manga: Boolean = false): String = when {
+    fun hint(ru: Boolean, manga: Boolean = false, game: Boolean = false): String = when {
+        game && this == PLANNED -> if (ru) "Собираюсь поиграть" else "Going to play"
+        game && this == WATCHING -> if (ru) "В процессе прохождения" else "In progress"
+        game && this == REWATCHING -> if (ru) "Повторное прохождение" else "Playing again"
         manga && this == PLANNED -> if (ru) "Собираюсь прочитать" else "Going to read"
         manga && this == WATCHING -> if (ru) "В процессе чтения" else "In progress"
         manga && this == REWATCHING -> if (ru) "Повторное чтение" else "Reading again"

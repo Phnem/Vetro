@@ -516,6 +516,7 @@ private fun SecretContent(
                         MediaType.MANGA -> strings.typeManga
                         MediaType.MOVIE -> strings.typeMovie
                         MediaType.SERIES -> strings.typeSeries
+                        MediaType.GAME -> if (language == AppLanguage.RU) "Игра" else "Game"
                     }
                     val state = remember(anime, language) {
                         secretCardState(anime, language, genreRepository, typeLabel, viewModel.imagePath(anime.imageFileName))
@@ -561,7 +562,11 @@ private fun secretCardState(
                 .mapNotNull { genreRepository.getLabel(it, language).takeIf { name -> name.isNotBlank() } }
                 .toTypedArray(),
         ),
-        episodesLabel = if (anime.mediaType == MediaType.MANGA) "${anime.episodes} ch." else "${anime.episodes} eps.",
+        episodesLabel = when (anime.mediaType) {
+            MediaType.MANGA -> "${anime.episodes} ch."
+            MediaType.GAME -> anime.releaseYear?.takeIf { it > 0 }?.toString().orEmpty()
+            else -> "${anime.episodes} eps."
+        },
         imagePath = imagePath,
         mediaTypeLabel = mediaTypeLabel,
         mediaType = anime.mediaType,

@@ -442,6 +442,10 @@ class ExternalListSyncCoordinator(
         return count > watchedCountOf(local)
     }
 
+    /** Всё, что может уйти в списки Shikimori / AniList / MAL или прийти из них: игр там нет. */
+    private fun syncableTitles(): List<Anime> =
+        animeLocalDataSource.getAllAnimeList().filter { it.mediaType != com.example.myapplication.data.models.MediaType.GAME }
+
     private suspend fun watchedCountOf(local: Anime): Int =
         episodePlaybackStore.snapshotAll(listOf(local.id))[local.id].orEmpty().values.count { it.watched }
 
@@ -459,7 +463,7 @@ class ExternalListSyncCoordinator(
     private suspend fun runPullShikimori(): SyncResultSummary {
         val snapshot = fetchShikimoriSnapshot()
         val rates = snapshot.rates
-        var localList = animeLocalDataSource.getAllAnimeList()
+        var localList = syncableTitles()
         val usedLocalIds = mutableSetOf<String>()
         val total = rates.size.coerceAtLeast(1)
         var added = 0
@@ -475,7 +479,7 @@ class ExternalListSyncCoordinator(
                 val imported = importMissingFromRemote(remote)
                 if (imported) {
                     added++
-                    localList = animeLocalDataSource.getAllAnimeList()
+                    localList = syncableTitles()
                 } else errors++
             } else {
                 if (remoteProgressAhead(local, remote.episodes)) {
@@ -496,7 +500,7 @@ class ExternalListSyncCoordinator(
 
     private suspend fun runPushShikimori(): SyncResultSummary {
         val snapshot = fetchShikimoriSnapshot()
-        val localList = animeLocalDataSource.getAllAnimeList().withWatchedCounts()
+        val localList = syncableTitles().withWatchedCounts()
         val usedRemoteRateIds = mutableSetOf<Int>()
         val total = localList.size.coerceAtLeast(1)
         var pushed = 0
@@ -551,7 +555,7 @@ class ExternalListSyncCoordinator(
     private suspend fun runSyncShikimori(): SyncResultSummary {
         val snapshot = fetchShikimoriSnapshot()
         val remoteRates = snapshot.rates
-        var localWorking = animeLocalDataSource.getAllAnimeList()
+        var localWorking = syncableTitles()
         val usedLocalIds = mutableSetOf<String>()
         val total = (remoteRates.size + localWorking.size).coerceAtLeast(1)
         var processed = 0
@@ -570,7 +574,7 @@ class ExternalListSyncCoordinator(
                 val ok = importMissingFromRemote(remote)
                 if (ok) {
                     added++
-                    localWorking = animeLocalDataSource.getAllAnimeList()
+                    localWorking = syncableTitles()
                 } else errors++
             } else {
                 usedLocalIds.add(local.id)
@@ -589,7 +593,7 @@ class ExternalListSyncCoordinator(
         }
 
         // 2) local -> remote (missing + max progress)
-        val localAfterPull = animeLocalDataSource.getAllAnimeList().withWatchedCounts()
+        val localAfterPull = syncableTitles().withWatchedCounts()
         val remoteAfterPull = fetchShikimoriSnapshot().rates
         val usedRemoteRateIds = mutableSetOf<Int>()
         localAfterPull.forEach { local ->
@@ -701,7 +705,7 @@ class ExternalListSyncCoordinator(
                     apiResult.title.takeIf { it.isNotBlank() },
                     apiResult.altTitle?.takeIf { it.isNotBlank() }
                 )
-                val inserted = animeLocalDataSource.getAllAnimeList()
+                val inserted = syncableTitles()
                     .firstOrNull { local -> TitleMatcher.isMatch(local.title, candidates) }
                 if (inserted != null && remoteProgressAhead(inserted, progress)) {
                     runSuspendCatching { applyRemoteProgress(inserted, progress) }
@@ -779,7 +783,7 @@ class ExternalListSyncCoordinator(
     private suspend fun runPullAnilist(): SyncResultSummary {
         val token = anilistAccessToken() ?: error("AniList token missing")
         val remotes = fetchAnilistFlatList(token)
-        var localList = animeLocalDataSource.getAllAnimeList()
+        var localList = syncableTitles()
         val usedLocalIds = mutableSetOf<String>()
         val total = remotes.size.coerceAtLeast(1)
         var added = 0
@@ -794,7 +798,7 @@ class ExternalListSyncCoordinator(
             if (local == null) {
                 if (importMissingFromAnilist(remote.mediaId, remote.progress)) {
                     added++
-                    localList = animeLocalDataSource.getAllAnimeList()
+                    localList = syncableTitles()
                 } else errors++
             } else {
                 if (remoteProgressAhead(local, remote.progress)) {
@@ -816,7 +820,7 @@ class ExternalListSyncCoordinator(
     private suspend fun runPushAnilist(): SyncResultSummary {
         val token = anilistAccessToken() ?: error("AniList token missing")
         val remotes = fetchAnilistFlatList(token)
-        val localList = animeLocalDataSource.getAllAnimeList().withWatchedCounts()
+        val localList = syncableTitles().withWatchedCounts()
         val usedMediaIds = mutableSetOf<Int>()
         val total = localList.size.coerceAtLeast(1)
         var pushed = 0
@@ -845,7 +849,7 @@ class ExternalListSyncCoordinator(
     private suspend fun runSyncAnilist(): SyncResultSummary {
         val token = anilistAccessToken() ?: error("AniList token missing")
         val remoteRows = fetchAnilistFlatList(token)
-        var localWorking = animeLocalDataSource.getAllAnimeList()
+        var localWorking = syncableTitles()
         val usedLocalIds = mutableSetOf<String>()
         val total = (remoteRows.size + localWorking.size).coerceAtLeast(1)
         var processed = 0
@@ -862,7 +866,7 @@ class ExternalListSyncCoordinator(
             if (local == null) {
                 if (importMissingFromAnilist(remote.mediaId, remote.progress)) {
                     added++
-                    localWorking = animeLocalDataSource.getAllAnimeList()
+                    localWorking = syncableTitles()
                 } else errors++
             } else {
                 usedLocalIds.add(local.id)
@@ -880,7 +884,7 @@ class ExternalListSyncCoordinator(
             }
         }
 
-        val localAfterPull = animeLocalDataSource.getAllAnimeList().withWatchedCounts()
+        val localAfterPull = syncableTitles().withWatchedCounts()
         val remoteAfterPull = fetchAnilistFlatList(token)
         val usedMediaIds = mutableSetOf<Int>()
         localAfterPull.forEach { local ->
@@ -1014,7 +1018,7 @@ class ExternalListSyncCoordinator(
         return addFromApiUseCase(result).fold(
             onSuccess = {
                 // После добавления подтягиваем прогресс просмотра.
-                val inserted = animeLocalDataSource.getAllAnimeList().firstOrNull { local ->
+                val inserted = syncableTitles().firstOrNull { local ->
                     TitleMatcher.isMatch(local.title, listOfNotNull(remote.titleRu, remote.titleEn))
                 }
                 if (inserted != null && remoteProgressAhead(inserted, remote.episodes)) {

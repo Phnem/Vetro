@@ -37,6 +37,7 @@ class WebLinkEnrichmentWorker(
         if (coordinator.isWebLinkEnrichmentPaused) return Result.success()
         return try {
             val all = localDataSource.getAllAnimeList()
+                .filter { it.mediaType != com.example.myapplication.data.models.MediaType.GAME }
             // Только язык приложения: UI показывает ссылки одного языка, а резолв второго удваивал
             // запросы к сайтам. Сменит пользователь язык — следующий заход догонит его сторону.
             val language = readLanguage()

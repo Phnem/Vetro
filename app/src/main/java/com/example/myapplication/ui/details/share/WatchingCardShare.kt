@@ -143,6 +143,7 @@ class WatchingCardBuilder(
             MediaType.MANGA -> if (ru) "Манга" else "Manga"
             MediaType.MOVIE -> if (ru) "Фильм" else "Movie"
             MediaType.SERIES -> if (ru) "Сериал" else "Series"
+            MediaType.GAME -> if (ru) "Игра" else "Game"
         }
         val tags = anime.tags.filter { it.isNotBlank() }
         val year = anime.releaseYear?.takeIf { it > 0 }?.toString().orEmpty()
@@ -158,7 +159,7 @@ class WatchingCardBuilder(
             nick = options.nick.trim(),
             typeLabel = typeLabel,
             year = year,
-            statusLabel = statusLabel(status, isManga, ru),
+            statusLabel = statusLabel(status, isManga, anime.mediaType == MediaType.GAME, ru),
             title = title,
             progressText = progressBase,
             progressSuffix = progressSuffix,
@@ -201,8 +202,8 @@ class WatchingCardBuilder(
         return cleaned.takeIf { it.isNotEmpty() }?.let { it.takeWholeChars(320) }
     }
 
-    private fun statusLabel(status: WatchStatus?, manga: Boolean, ru: Boolean): String =
-        status?.label(ru, manga) ?: if (ru) "В коллекции" else "In collection"
+    private fun statusLabel(status: WatchStatus?, manga: Boolean, game: Boolean, ru: Boolean): String =
+        status?.label(ru, manga, game) ?: if (ru) "В коллекции" else "In collection"
 
     private fun addedSince(dateAdded: Long, ru: Boolean): String {
         if (dateAdded <= 0L) return ""

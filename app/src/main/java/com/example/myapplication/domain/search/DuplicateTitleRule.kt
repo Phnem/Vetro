@@ -46,6 +46,13 @@ internal fun duplicateCandidateKeys(value: Anime): List<String> =
 fun isDuplicate(a: Anime, b: Anime): Boolean {
     if (a.mediaType != b.mediaType) return false
 
+    // У игр нет внешних id, а одноимённые переиздания (DOOM 1993 и 2016) — разные записи: их различает год.
+    if (a.mediaType == com.example.myapplication.data.models.MediaType.GAME) {
+        val yearA = a.releaseYear?.takeIf { it > 0 }
+        val yearB = b.releaseYear?.takeIf { it > 0 }
+        if (yearA != null && yearB != null && yearA != yearB) return false
+    }
+
     if (a.mediaType == com.example.myapplication.data.models.MediaType.MOVIE ||
         a.mediaType == com.example.myapplication.data.models.MediaType.SERIES
     ) {

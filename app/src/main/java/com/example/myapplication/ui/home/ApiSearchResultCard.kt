@@ -97,7 +97,10 @@ fun ApiSearchResultCard(
             rating = r10.takeIf { it > 0f },
             genres = displayGenres ?: persistentListOf(*(result.genres.take(3).toTypedArray())),
             // У книги вместо серий и источника — автор, чтец и длительность (собраны в altTitle).
-            episodesText = if (result.categoryType == "BOOK") result.altTitle.orEmpty() else buildString {
+            // У игры вместо серий — год и платформы.
+            episodesText = if (result.categoryType == "BOOK") result.altTitle.orEmpty() else if (result.categoryType == "GAME") {
+                listOfNotNull(result.seasonYear?.takeIf { it > 0 }?.toString(), result.type.takeIf { it.isNotBlank() }).joinToString(" · ")
+            } else buildString {
                 append(
                     if (isNotYetReleased(result.statusRaw)) {
                         // «N/A» не говорило, что это анонс: второй сезон выглядел копией первого.

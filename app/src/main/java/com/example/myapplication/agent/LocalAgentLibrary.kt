@@ -201,6 +201,7 @@ internal class LocalAgentLibrary(
             MediaType.MOVIE -> "movie"
             MediaType.SERIES -> "tv"
             MediaType.MANGA -> "manga"
+            MediaType.GAME -> "game"
         },
         status = when (val status = effectiveWatchStatus(auto)) {
             WatchStatus.REWATCHING -> "watching"

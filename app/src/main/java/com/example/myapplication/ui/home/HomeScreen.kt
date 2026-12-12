@@ -205,6 +205,7 @@ fun HomeScreen(
     val strings = getStrings(currentLanguage)
     val syncReport by viewModel.syncReport.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val gamesEnabled by koinInject<com.example.myapplication.data.local.GamesCategory>().enabled.collectAsStateWithLifecycle()
     val list by viewModel.animeListFlow.collectAsStateWithLifecycle()
     val collectionEmpty by viewModel.collectionEmpty.collectAsStateWithLifecycle()
     val experimentalGrid by viewModel.experimentalGrid.collectAsStateWithLifecycle()
@@ -264,6 +265,8 @@ fun HomeScreen(
                 // (фильм, односезонник без данных) — прежний.
                 episodesLabel = when (anime.mediaType) {
                     com.example.myapplication.data.models.MediaType.MANGA -> "${anime.episodes} ch."
+                    // У игры нет счётчика: на его месте год выхода.
+                    com.example.myapplication.data.models.MediaType.GAME -> anime.releaseYear?.takeIf { it > 0 }?.toString().orEmpty()
                     else -> latestSeasonEpisode(seasonLayout, airingEntry)?.label()
                         ?: "${anime.episodes} eps."
                 },
@@ -277,6 +280,7 @@ fun HomeScreen(
                     com.example.myapplication.data.models.MediaType.MANGA -> strings.typeManga
                     com.example.myapplication.data.models.MediaType.MOVIE -> strings.typeMovie
                     com.example.myapplication.data.models.MediaType.SERIES -> strings.typeSeries
+                    com.example.myapplication.data.models.MediaType.GAME -> if (currentLanguage == AppLanguage.RU) "Игра" else "Game"
                 },
                 airing = cardProgress,
                 isFavorite = anime.isFavorite,
@@ -786,6 +790,7 @@ fun HomeScreen(
                         visibleState = mediaTypeFilterVisibleState,
                         strings = getStrings(currentLanguage),
                         selected = uiState.libraryMediaTypeFilter,
+                        gamesEnabled = gamesEnabled,
                         onSelect = { viewModel.setLibraryMediaTypeFilter(it) },
                         onDismiss = { showMediaTypeFilterOverlay = false },
                     )
@@ -1233,8 +1238,20 @@ fun HomeScreen(
                                 onClick = { performHaptic(view, Haptic.Light); viewModel.setSearchBooks() },
                             ),
                         )
-                        // VETRO-TAIL[search-games]: раздел заведён заранее, источника пока нет.
-                        add(SearchTypeChip(key = "games", icon = R.drawable.ph_game_controller, label = if (ru) "Игры" else "Games", selected = false, soon = true, onClick = {}))
+                        // Игры включаются в настройках: пока выключены, плашка остаётся приглушённой.
+                        add(
+                            SearchTypeChip(
+                                key = "games", icon = R.drawable.ph_game_controller, label = if (ru) "Игры" else "Games",
+                                selected = !uiState.searchBooks && uiState.searchMediaTypeFilter == com.example.myapplication.data.models.MediaType.GAME,
+                                soon = !gamesEnabled,
+                                onClick = {
+                                    if (gamesEnabled) {
+                                        performHaptic(view, Haptic.Light)
+                                        viewModel.setSearchMediaTypeFilter(com.example.myapplication.data.models.MediaType.GAME)
+                                    }
+                                },
+                            ),
+                        )
                     }
                     SearchTypeChips(
                         chips = searchChips,
@@ -1844,7 +1861,7 @@ private fun LazyListScope.apiSearchResultsSection(
             },
             modifier = Modifier.padding(horizontal = 16.dp),
             displayGenres = apiGenres,
-            onClick = if (onOpenPreview != null && result.categoryType != BOOK_CATEGORY) {
+            onClick = if (onOpenPreview != null && result.categoryType != BOOK_CATEGORY && result.categoryType != com.example.myapplication.mediacatalog.GAME_CATEGORY) {
                 {
                     performHaptic(view, Haptic.Light)
                     onOpenPreview(result)
@@ -1863,6 +1880,7 @@ private fun LazyListScope.apiSearchResultsSection(
                 com.example.myapplication.data.models.MediaType.MANGA -> strings.typeManga
                 com.example.myapplication.data.models.MediaType.MOVIE -> strings.typeMovie
                 com.example.myapplication.data.models.MediaType.SERIES -> strings.typeSeries
+                com.example.myapplication.data.models.MediaType.GAME -> if (currentLanguage == AppLanguage.RU) "Игра" else "Game"
             }
         )
     }

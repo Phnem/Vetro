@@ -36,11 +36,7 @@ import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.kyant.backdrop.Backdrop
 
-/**
- * Одна плашка выбора раздела поиска. [soon] — раздел заведён, но источника ещё нет: плашка видна, приглушена и не нажимается.
- * VETRO-TAIL[search-games]: у «Игр» [soon] = true; когда появится API, включить плашку и подключить поиск раздела
- * в HomeViewModel (рядом с setSearchMediaTypeFilter / setSearchBooks).
- */
+/** Одна плашка выбора раздела поиска. [soon] — раздел есть, но выключен: плашка видна, приглушена и не нажимается. */
 internal data class SearchTypeChip(
     val key: String,
     val icon: Int,

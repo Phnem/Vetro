@@ -565,6 +565,8 @@ private fun DayCards(
                             MediaType.MANGA -> ui.typeManga
                             MediaType.MOVIE -> ui.typeMovie
                             MediaType.SERIES -> ui.typeSeries
+                            // Игр в календаре выхода нет.
+                            MediaType.GAME -> ""
                         },
                         mediaType = anime?.mediaType ?: MediaType.ANIME,
                         isFavorite = anime?.isFavorite == true,

@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Image
@@ -201,6 +202,7 @@ private val SETTINGS_ITEM_ORDER = listOf(
     "group_reminders",
     "group_account",
     "group_availability",
+    "group_games",
     "group_smart_models",
     "group_about",
     "group_developer",
@@ -719,6 +721,31 @@ fun SettingsScreen(
                                             onCheckedChange = {
                                                 performHaptic(view, Haptic.Light)
                                                 viewModel.setAvailabilityThreshold(it)
+                                            },
+                                        )
+                                    },
+                                )
+                            }),
+                        )
+                    }
+
+                    // ГРУППА: Категория «Игры» — вкладка в поиске, тип контента и игровые жанры в сортировке.
+                    item(key = "group_games") {
+                        IosListGroup(
+                            isDark = isDark,
+                            rows = listOf({
+                                IosRow(
+                                    title = if (ruUi) "Игры" else "Games",
+                                    subtitle = if (ruUi) "Поиск, тип контента и жанры игр" else "Game search, content type and genres",
+                                    isDark = isDark,
+                                    icon = Icons.Filled.SportsEsports,
+                                    iconWell = false,
+                                    trailing = {
+                                        IosSwitch(
+                                            checked = uiState.gamesCategory,
+                                            onCheckedChange = {
+                                                performHaptic(view, Haptic.Light)
+                                                viewModel.setGamesCategory(it)
                                             },
                                         )
                                     },

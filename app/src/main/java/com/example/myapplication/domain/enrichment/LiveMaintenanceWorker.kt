@@ -137,6 +137,7 @@ class LiveMaintenanceWorker(
     private suspend fun collectReleaseYears(batch: List<Anime>, language: AppLanguage, found: MutableMap<String, Int>) {
         for (anime in batch) {
             if (isStopped) return
+            if (anime.mediaType == com.example.myapplication.data.models.MediaType.GAME) continue
             // EN-запрос без id и английского названия невозможен; русский идёт по любому названию.
             val lookupLanguage = if (anime.canLookupDetails(language)) language else AppLanguage.RU
             val result = animeRepository.fetchDetails(anime.toDetailsLookupRequest(lookupLanguage))

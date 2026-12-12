@@ -119,6 +119,7 @@ internal fun DetailsPickerContent(
     onPickDateMode: (Boolean) -> Unit,
     onSaveWatchDates: (java.time.LocalDate, java.time.LocalDate?) -> Unit,
     manga: Boolean = false,
+    game: Boolean = false,
 ) {
     if (state == DetailsPickerState.None) return
     Column(
@@ -149,7 +150,7 @@ internal fun DetailsPickerContent(
                 when (current) {
                     is DetailsPickerState.Covers -> CoversContent(current, ru, onPickCover)
                     is DetailsPickerState.Sources -> SourcesContent(current, ru, onPickSource, onNoneOfThese, onSearch)
-                    is DetailsPickerState.Status -> StatusContent(current, ru, manga, isDark, onPickStatus)
+                    is DetailsPickerState.Status -> StatusContent(current, ru, manga, game, isDark, onPickStatus)
                     is DetailsPickerState.RatingMode -> TrackingModeContent(true, current.manual, ru, isDark, onPickRatingMode)
                     is DetailsPickerState.DateMode -> TrackingModeContent(false, current.preferences.manualDates, ru, isDark, onPickDateMode)
                     is DetailsPickerState.WatchDates -> WatchDatesContent(current, ru, isDark, onSaveWatchDates)
@@ -283,6 +284,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StatusContent(
     state: DetailsPickerState.Status,
     ru: Boolean,
     manga: Boolean,
+    game: Boolean,
     isDark: Boolean,
     onPick: (WatchStatus?) -> Unit,
 ) {
@@ -310,6 +312,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StatusContent(
                 status = status,
                 ru = ru,
                 manga = manga,
+                game = game,
                 isDark = isDark,
                 selected = state.effective == status,
                 accent = status.accent(neutral),
@@ -340,6 +343,7 @@ private fun StatusRow(
     status: WatchStatus,
     ru: Boolean,
     manga: Boolean,
+    game: Boolean,
     isDark: Boolean,
     selected: Boolean,
     accent: Color,
@@ -373,14 +377,14 @@ private fun StatusRow(
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = status.label(ru, manga),
+                text = status.label(ru, manga, game),
                 fontFamily = SnProFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
                 color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = status.hint(ru, manga),
+                text = status.hint(ru, manga, game),
                 fontFamily = SnProFamily,
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),

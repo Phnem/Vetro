@@ -618,6 +618,7 @@ private fun MediaType.pillIcon(): Int = when (this) {
     MediaType.MANGA -> R.drawable.ph_book_open_text_fill
     MediaType.MOVIE -> R.drawable.ph_film_slate_fill
     MediaType.SERIES -> R.drawable.ph_television_simple_fill
+    MediaType.GAME -> R.drawable.ph_game_controller
 }
 
 /**

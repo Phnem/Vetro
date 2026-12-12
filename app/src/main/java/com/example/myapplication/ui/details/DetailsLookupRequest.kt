@@ -26,6 +26,8 @@ internal fun Anime.toDetailsLookupRequest(language: AppLanguage): DetailsLookupR
             MediaType.MANGA -> AppContentType.MANGA
             MediaType.MOVIE -> AppContentType.MOVIE
             MediaType.SERIES -> AppContentType.SERIES
+            // Игры ищутся только в каталоге Vetro, этот запрос для них не отправляется.
+            MediaType.GAME -> AppContentType.ANIME
         },
     )
 

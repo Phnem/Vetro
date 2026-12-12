@@ -74,6 +74,7 @@ class DetailsViewModel(
     private val contribution: com.example.myapplication.microml.contribution.ContributionService? = null,
     /** Публичные отзывы под тайтлом (сервер api.vetrostudio.bid). null — функции нет (тесты). */
     private val reviews: com.example.myapplication.reviews.ReviewsService? = null,
+    private val gameCatalog: com.example.myapplication.mediacatalog.GameCatalog? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<DetailsUiState>(DetailsUiState.Idle)
@@ -712,6 +713,13 @@ class DetailsViewModel(
     private fun loadDetails(anime: Anime, language: AppLanguage) {
         detailsJob?.cancel()
         detailsJob = viewModelScope.launch {
+            if (anime.mediaType == MediaType.GAME) {
+                _uiState.value = DetailsUiState.Loading
+                val details = gameCatalog?.details(anime, language)
+                if (details != null) rememberReleaseYear(details.seasonYear)
+                _uiState.value = if (details != null) DetailsUiState.Success(details) else DetailsUiState.Error
+                return@launch
+            }
             if (!anime.canLookupDetails(language)) {
                 _uiState.value = DetailsUiState.MissingEnglishTitle
                 return@launch
