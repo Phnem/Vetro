@@ -29,11 +29,11 @@ internal object OverlayThemeTokens {
     val RimDark = Color.White.copy(alpha = 0.09f)
     val LabelMutedDark = BrandLightGray
     /** Главный акцент оверлеев — яркий брендовый оранжевый (#F16001). Имя легаси. */
-    val IconSyncBlue = BrandOrangeBright
+    val IconSyncBlue: Color get() = BrandOrangeBright
     /** Алиас акцента синх-панели (не путать с мягкими токенами кнопки сортировки). */
     val AccentSyncBlue: Color get() = IconSyncBlue
     /** Статус/статистика — тёплый песочный из брендового градиента. Имя легаси. */
-    val IconSignalGreen = BrandOrange
+    val IconSignalGreen: Color get() = BrandOrange
     /** Аккаунт — светлый персиковый оттенок бренд-оранжевого. Имя легаси. */
     val IconAccountYellow = Color(0xFFFFB067)
     val OnSyncBlueButton = Color.White
@@ -107,13 +107,13 @@ internal object OverlayThemeTokens {
     /** Персиковый (рейтинги, аккаунт). */
     val AccentNeonYellow: Color = IconAccountYellow
     /** Фирменный оранжевый (контент, акценты) — #E85002. */
-    val AccentNeonOrange = BrandOrange
+    val AccentNeonOrange: Color get() = BrandOrange
     /** Нейтральный светло-серый (метрики/декор) — #A7A7A7. */
     val AccentNeonPurple = BrandLightGray
     /** Тёплый коралловый тинт бренд-оранжевого (favorites, ошибки в инфо-плитках). */
     val AccentNeonPink = Color(0xFFEF7B54)
     /** Кнопка подтверждения «В избранное» в шите списка — брендовый песочный. */
-    val FavoriteConfirmGold = BrandOrange
+    val FavoriteConfirmGold: Color get() = BrandOrange
     val OnFavoriteConfirmGold = Color(0xFF2B2014)
 
     /**
@@ -159,7 +159,7 @@ internal object OverlayThemeTokens {
      * ([FavoriteGold] = #FFD600). Роли разные, но в одном экране они соседствуют — если это
      * начнёт путать, разводить надо один из двух, а не оба.
      */
-    val AccentOrange = BrandOrange
+    val AccentOrange: Color get() = BrandOrange
     val AccentBlue = Color(0xFF0A84FF)
     val AccentYellow = Color(0xFFFFD60A)
     val AccentPurple = Color(0xFFBF5AF2)

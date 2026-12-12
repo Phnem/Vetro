@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +53,17 @@ import androidx.compose.ui.unit.sp
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import kotlin.math.roundToInt
+import com.example.myapplication.ui.shared.theme.CoralAccent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 
 // ==========================================
 // Общие детали карточек статистики: коралловая карточка, белые столбцы и плитки, чёрное
@@ -63,7 +72,7 @@ import kotlin.math.roundToInt
 // ==========================================
 
 internal object StatsColors {
-    val Card = Color(0xFFFF4E3C)
+    val Card = CoralAccent
     /** Выбранный элемент и пилюля под его подписью. */
     val Ink = Color(0xFF141211)
     /** Текст на светлых плитках. */
@@ -196,6 +205,15 @@ internal fun StatsCardHeader(title: String, trailing: @Composable () -> Unit = {
 @Composable
 internal fun <T> StatsPeriodPill(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    // Окно меню живёт, пока доигрывает закрытие.
+    val appear = remember { Animatable(0f) }
+    val visible by remember { derivedStateOf { appear.value > 0.01f } }
+    LaunchedEffect(open) {
+        appear.animateTo(
+            targetValue = if (open) 1f else 0f,
+            animationSpec = if (open) MotionTokens.springSnappy() else MotionTokens.springExit(),
+        )
+    }
     Box {
         Row(
             modifier = Modifier
@@ -205,22 +223,81 @@ internal fun <T> StatsPeriodPill(options: List<T>, selected: T, label: (T) -> St
                 .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label(selected), style = statsText(11.sp, FontWeight.SemiBold, StatsColors.InkOnLight), maxLines = 1)
+            Text(label(selected), style = statsText(11.sp, FontWeight.SemiBold), maxLines = 1)
             Icon(
                 imageVector = Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
-                tint = StatsColors.InkOnLight,
+                tint = StatsColors.OnCard,
                 modifier = Modifier.size(16.dp),
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        if (open || visible) {
+            StatsPeriodMenu(
+                options = options,
+                selected = selected,
+                label = label,
+                appear = { appear.value },
+                onDismiss = { open = false },
+                onSelect = {
+                    open = false
+                    onSelect(it)
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Меню периода в языке карточек: белая панель, как пузырёк с пояснением, выбранное — чёрная пилюля.
+ * Растёт из своей пилюли и схлопывается в неё же.
+ */
+@Composable
+private fun <T> StatsPeriodMenu(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    appear: () -> Float,
+    onDismiss: () -> Unit,
+    onSelect: (T) -> Unit,
+) {
+    // Прозрачные поля вокруг панели: без них окно обрезало бы тень.
+    val margin = 14.dp
+    val offset = with(LocalDensity.current) { IntOffset(margin.roundToPx(), (34.dp - margin).roundToPx()) }
+    val shape = RoundedCornerShape(22.dp)
+    Popup(
+        alignment = Alignment.TopEnd,
+        offset = offset,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .graphicsLayer {
+                    val progress = appear()
+                    alpha = progress.coerceIn(0f, 1f)
+                    val scale = 0.92f + 0.08f * progress
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(1f, 0f)
+                }
+                .padding(margin)
+                .shadow(10.dp, shape)
+                .background(Color.White, shape)
+                .padding(5.dp)
+                .width(IntrinsicSize.Max),
+        ) {
             options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(label(option), fontFamily = SnProFamily) },
-                    onClick = {
-                        open = false
-                        onSelect(option)
-                    },
+                val on = option == selected
+                Text(
+                    text = label(option),
+                    style = statsText(13.sp, FontWeight.SemiBold, if (on) StatsColors.OnCard else StatsColors.InkOnLight),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(if (on) StatsColors.Ink else Color.Transparent)
+                        .statsTap { onSelect(option) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                 )
             }
         }

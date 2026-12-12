@@ -122,7 +122,7 @@ private class SecretPalette(
     val muted: Color,
     val onAccent: Color,
 ) {
-    val accent: Color = BrandOrange
+    val accent: Color get() = BrandOrange
 
     companion object {
         fun of(dark: Boolean) = if (dark) {

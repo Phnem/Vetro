@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import coil3.compose.AsyncImage
 import org.koin.compose.koinInject
+import com.example.myapplication.ui.shared.theme.BrandOrange
 
 /**
  * Рисует поверхность, пришедшую от сервера. Это свой рендерер за простым деревом [SurfaceNode]: официальный A2UI для Android
@@ -99,7 +100,7 @@ private fun Node(node: SurfaceNode, palette: SurfacePalette, modifier: Modifier 
         is SurfaceNode.Button -> Box(
             modifier
                 .clip(CircleShape)
-                .background(if (node.primary) Color(0xFFE85002).copy(alpha = if (palette.enabled) 1f else 0.35f) else palette.placeholder)
+                .background(if (node.primary) BrandOrange.copy(alpha = if (palette.enabled) 1f else 0.35f) else palette.placeholder)
                 .clickable(enabled = palette.enabled) { palette.onAction(node.action) }
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {

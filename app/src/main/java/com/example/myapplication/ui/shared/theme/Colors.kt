@@ -2,6 +2,10 @@ package com.example.myapplication.ui.shared.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 // ============================================================
 // Брендовая палитра Vetro: чёрный/белый + оттенки серого + фирменные оранжевый и зелёный.
@@ -13,10 +17,36 @@ import androidx.compose.ui.graphics.lerp
 // Все смысловые роли (акценты, метрики, рейтинги) выражаются через эти тона.
 // ============================================================
 
+/** Коралловый из статистики (#FF4E3C). */
+val CoralAccent = Color(0xFFFF4E3C)
+
+/**
+ * Экспериментальный переключатель «Коралловый акцент»: вместо брендового оранжевого по всему
+ * приложению — коралловый. Всё, что берёт цвет отсюда, перерисовывается само, поэтому
+ * производные цвета объявляются только через get(): обычное val запомнило бы старый.
+ */
+object BrandAccent {
+    private const val PREFS = "brand_accent"
+    private const val KEY_CORAL = "coral"
+
+    var coral by mutableStateOf(false)
+        private set
+
+    /** Читается синхронно из Application.onCreate, чтобы первый кадр был уже нужного цвета. */
+    fun load(context: Context) {
+        coral = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CORAL, false)
+    }
+
+    fun set(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_CORAL, enabled).apply()
+        coral = enabled
+    }
+}
+
 /** Фирменный оранжевый — главный акцент приложения (#E85002). */
-val BrandOrange = Color(0xFFE85002)
+val BrandOrange: Color get() = if (BrandAccent.coral) CoralAccent else Color(0xFFE85002)
 /** Яркий оранжевый из брендового градиента (#F16001) — второй, «светящийся» акцент. */
-val BrandOrangeBright = Color(0xFFF16001)
+val BrandOrangeBright: Color get() = if (BrandAccent.coral) CoralAccent else Color(0xFFF16001)
 /** Глубокий красный из брендового градиента (#C10801) — destructive / ошибки / низкие оценки. */
 val BrandDeepRed = Color(0xFFC10801)
 /** Фирменный зелёный (#34C759) — второй брендовый цвет, рядом с оранжевым. */
@@ -35,24 +65,24 @@ val BrandDarkGray = Color(0xFF333333)
  */
 val StatusSuccess = BrandGreen
 /** Тёплый песочный из хвоста градиента (#D9C3AB) — мягкий тёплый акцент. */
-val BrandTan = BrandOrange
+val BrandTan: Color get() = BrandOrange
 
 
 /** Акценты плиток настроек — оттенки одной тёплой монохромной гаммы. */
 /** Язык — фирменный оранжевый для слайдера */
-val SettingsAccentLangDarkBlue = BrandOrange
+val SettingsAccentLangDarkBlue: Color get() = BrandOrange
 /** Тема — яркий оранжевый акцент слайдера */
-val SettingsAccentThemeDarkGreen = BrandOrangeBright
-val SettingsAccentCloudLightBlue = BrandTan
+val SettingsAccentThemeDarkGreen: Color get() = BrandOrangeBright
+val SettingsAccentCloudLightBlue: Color get() = BrandTan
 /** Контент — приглушённая обожжённая глина */
-val SettingsAccentContentOrange = BrandOrange
+val SettingsAccentContentOrange: Color get() = BrandOrange
 val SettingsAccentContactLightGreen = BrandLightGray
 /** Акцент плитки доната (кофейный / тёплый) */
-val SettingsAccentDonationCoffee = BrandOrange
+val SettingsAccentDonationCoffee: Color get() = BrandOrange
 
 // M3 Accent — тёплый тонально-оранжевый контейнер (заменил mauve),
 // как у FilledTonalButton / secondaryContainer
-val AccentMauveDark = BrandOrange
+val AccentMauveDark: Color get() = BrandOrange
 val AccentOnMauveDark = Color(0xFFFFD9C4)
 val AccentMauveLight = Color(0xFFFFDCC7)
 val AccentOnMauveLight = Color(0xFF3A1800)
@@ -61,15 +91,15 @@ val AccentOnMauveLight = Color(0xFF3A1800)
 // и песочному — луминансная лестница вдоль брендового градиента.
 val RateColor1 = BrandGray // Gray — слабо
 val RateColor2 = BrandDeepRed // Deep red
-val RateColor3 = BrandOrange // Branding orange
-val RateColor4 = Color(0xFFFF8A3D) // Light orange
-val RateColor5 = BrandOrange // Tan — вершина градиента
+val RateColor3: Color get() = BrandOrange // Branding orange
+val RateColor4: Color get() = if (BrandAccent.coral) Color(0xFFFF7A6B) else Color(0xFFFF8A3D) // Light orange
+val RateColor5: Color get() = BrandOrange // Tan — вершина градиента
 
 val RateColorEmpty = Color(0xFFE0E0E0)
-val EpisodesColor = BrandOrangeBright
+val EpisodesColor: Color get() = BrandOrangeBright
 val TimeColor = BrandLightGray
-val RatingColor = BrandOrange
-val RankColor = BrandTan
+val RatingColor: Color get() = BrandOrange
+val RankColor: Color get() = BrandTan
 
 /** Тёмная тема: тёплый почти-чёрный базовый фон #141211 + нейтральные серые ступени. */
 val DarkBackground = Color(0xFF141211)

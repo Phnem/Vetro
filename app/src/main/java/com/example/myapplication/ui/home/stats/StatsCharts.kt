@@ -229,7 +229,7 @@ internal fun StatsRows(rows: List<StatsRow>, selected: Int?, onTap: (Int) -> Uni
         val tip = selected?.let { i ->
             rows.getOrNull(i)?.let {
                 with(density) {
-                    StatsTip(it.hint, Offset(maxWidth.toPx() / 2f, ((RowHeight + RowGap) * i + 8.dp).toPx()))
+                    StatsTip(it.hint, Offset(maxWidth.toPx() / 2f, ((RowHeight + RowGap) * i - 2.dp).toPx()))
                 }
             }
         }

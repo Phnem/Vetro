@@ -22,6 +22,7 @@ object SettingHelpIds {
     const val DEV_MIRROR_DB = "dev_mirror_db"
     const val DEV_HIDE_SHARE = "dev_hide_share"
     const val DEV_FULL_COVER = "dev_full_cover"
+    const val DEV_CORAL_ACCENT = "dev_coral_accent"
     const val DEV_EXPERIMENTAL_GRID = "dev_experimental_grid"
     const val DEV_LEGACY_SPLASH = "dev_legacy_splash"
     const val DEV_ALPHA_UPDATES = "dev_alpha_updates"
@@ -386,6 +387,26 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
             lead = "Removes the share action from the corner of the settings screen.",
             points = listOf(
                 HelpPoint("When to use", "When the button gets in the way of screenshots or screen recordings."),
+            ),
+        )
+    }
+
+    SettingHelpIds.DEV_CORAL_ACCENT -> if (ru) {
+        SettingHelpText(
+            title = "Коралловый акцент",
+            lead = "Фирменный оранжевый во всём приложении меняется на коралловый, как в статистике.",
+            points = listOf(
+                HelpPoint("Что не меняется", "Значок приложения на рабочем столе остаётся оранжевым."),
+                HelpPoint("Если где-то остался старый цвет", "Перезапустите приложение."),
+            ),
+        )
+    } else {
+        SettingHelpText(
+            title = "Coral accent",
+            lead = "The brand orange across the app becomes the coral used in statistics.",
+            points = listOf(
+                HelpPoint("What stays", "The app icon on the home screen stays orange."),
+                HelpPoint("If something kept the old colour", "Restart the app."),
             ),
         )
     }

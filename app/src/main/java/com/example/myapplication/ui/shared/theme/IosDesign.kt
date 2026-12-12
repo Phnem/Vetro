@@ -59,18 +59,18 @@ object IosDesign {
     // Монохромно-оранжевая брендовая гамма: категории различаются оттенком/светлотой
     // внутри одной тёплой палитры (#E85002 + серые), белая пиктограмма остаётся читаемой.
     object Category {
-        val Account = BrandOrange      // фирменный оранжевый
+        val Account: Color get() = BrandOrange      // фирменный оранжевый
         val Cloud = BrandGray        // серый (синхронизация/облако)
-        val Language = BrandOrange     // обожжённая глина
-        val Appearance = BrandOrangeBright   // яркий оранжевый (внешний вид)
+        val Language: Color get() = BrandOrange     // обожжённая глина
+        val Appearance: Color get() = BrandOrangeBright   // яркий оранжевый (внешний вид)
         val Media = BrandDarkGray        // тёмно-серый (тип контента/медиа)
         val Notifications = BrandDeepRed // глубокий красный
         val Security = BrandDeepRed     // глубокий красный
-        val Network = BrandOrange      // тёмный песочный
+        val Network: Color get() = BrandOrange      // тёмный песочный
         val Ai = Color(0xFF8A8A8E)           // средне-серый
         val Storage = Color(0xFF77716C)      // тёплый серый
-        val Update = BrandOrange       // янтарный
-        val Support = BrandOrange      // светлая глина (связь/поддержка)
+        val Update: Color get() = BrandOrange       // янтарный
+        val Support: Color get() = BrandOrange      // светлая глина (связь/поддержка)
         val Donate = Color(0xFFD93A2B)       // алый (осветлённый #C10801)
     }
 

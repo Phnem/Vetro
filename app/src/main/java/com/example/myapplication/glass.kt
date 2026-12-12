@@ -747,7 +747,7 @@ val HeroiconsRectangleStack: ImageVector
 // ==========================================
 // ЦВЕТА И РАСШИРЕНИЯ ДЛЯ СТАРОГО ДИЗАЙНА
 // ==========================================
-private val IconFilterColor = BrandOrange
+private val IconFilterColor: Color get() = BrandOrange
 
 fun SortOption.getIcon(): ImageVector = when (this) {
     SortOption.RATING -> Icons.Rounded.Star

@@ -185,7 +185,7 @@ private fun FilterChips(selected: ActivityFilter, strings: StatsInsightsStrings,
                     style = statsText(
                         12.sp,
                         FontWeight.SemiBold,
-                        if (active) StatsColors.OnCard else StatsColors.InkOnLight,
+                        StatsColors.OnCard,
                     ),
                     maxLines = 1,
                 )
@@ -353,7 +353,7 @@ private fun ReturnsCard(returns: ReturnsSummary, strings: StatsInsightsStrings) 
             }
             val tip = selected?.let { i ->
                 with(density) {
-                    StatsTip(tiles[i].hint, Offset(((width + gap) * i + width / 2).toPx(), 6.dp.toPx()))
+                    StatsTip(tiles[i].hint, Offset(((width + gap) * i + width / 2).toPx(), (-2).dp.toPx()))
                 }
             }
             StatsTooltipLayer(tip)

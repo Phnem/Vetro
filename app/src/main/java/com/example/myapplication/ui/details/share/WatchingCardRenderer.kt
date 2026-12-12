@@ -24,6 +24,10 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import com.example.myapplication.ui.shared.theme.BrandOrange
+import com.example.myapplication.ui.shared.theme.BrandAccent
+import com.example.myapplication.ui.shared.theme.CoralAccent
+import androidx.compose.ui.graphics.toArgb
 
 /** Всё, что попадает на карточку «Что я сейчас смотрю». Без Android-ссылок, кроме постера. */
 internal data class ShareCardData(
@@ -93,8 +97,8 @@ internal object WatchingCardRenderer {
     private const val BUBBLE_GAP = 12f
     private const val BUBBLE_INSET = 6f
 
-    private const val ORANGE = 0xFFE85002.toInt()
-    private const val LOGO_ORANGE = 0xFFE84500.toInt()
+    private val ORANGE: Int get() = BrandOrange.toArgb()
+    private val LOGO_ORANGE: Int get() = if (BrandAccent.coral) ORANGE else 0xFFE84500.toInt()
     private const val SAND = 0xFFD6B89E.toInt()
     private const val LOGO_BODY = 0xFF121212.toInt()
 
@@ -108,7 +112,7 @@ internal object WatchingCardRenderer {
         val progressPillBg: Int,
         val progressPillText: Int,
         val segmentEmpty: Int,
-        val accent: Int,
+        private val ownAccent: Int,
         val note: Int,
         val footerBorder: Int,
         val footerText: Int,
@@ -119,7 +123,9 @@ internal object WatchingCardRenderer {
         val shadow: Int,
         val shadowDy: Float,
         val shadowBlur: Float,
-    )
+    ) {
+        val accent: Int get() = if (BrandAccent.coral) CoralAccent.toArgb() else ownAccent
+    }
 
     private fun rgba(hex: Int, alpha: Float): Int = ColorUtils.setAlphaComponent(hex, (alpha * 255f).roundToInt())
 
@@ -133,7 +139,7 @@ internal object WatchingCardRenderer {
         progressPillBg = rgba(Color.WHITE, 0.90f),
         progressPillText = 0xFF141414.toInt(),
         segmentEmpty = rgba(Color.BLACK, 0.11f),
-        accent = ORANGE,
+        ownAccent = 0xFFE85002.toInt(),
         note = 0xFF4A4A50.toInt(),
         footerBorder = rgba(Color.BLACK, 0.08f),
         footerText = 0xFF76767B.toInt(),
@@ -156,7 +162,7 @@ internal object WatchingCardRenderer {
         progressPillBg = Color.argb(214, 24, 24, 28),
         progressPillText = 0xFFF9F9F9.toInt(),
         segmentEmpty = rgba(Color.WHITE, 0.14f),
-        accent = 0xFFFF6B35.toInt(),
+        ownAccent = 0xFFFF6B35.toInt(),
         note = rgba(0xFFF9F9F9.toInt(), 0.78f),
         footerBorder = rgba(Color.WHITE, 0.09f),
         footerText = 0xFF8E8E95.toInt(),

@@ -198,7 +198,7 @@ fun VetroSplashScreen(
                 // Те же цвета, что у значка приложения (values / values-night).
                 LogoSplashColors(
                     word = if (dark) Color(0xFFD9C3AB) else Color.Black,
-                    sun = if (dark) Color(0xFFE85002) else Color(0xFFC10801),
+                    sun = if (dark) BrandOrange else Color(0xFFC10801),
                     dark = dark,
                 )
             }
