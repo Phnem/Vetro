@@ -320,7 +320,7 @@ val UiStrings.typeManga: String
     get() = if (this.languageName == "RU") "Манга" else "Manga"
 
 val UiStrings.typeSeries: String
-    get() = if (this.languageName == "RU") "ТВ-Сериал" else "TV Series"
+    get() = if (this.languageName == "RU") "ТВ/сериалы" else "TV Series"
 
 /** MediaType.MOVIE — раньше схлопывался с сериалами в один TV_SERIES-тип. */
 val UiStrings.typeMovie: String
