@@ -23,7 +23,7 @@ App version: `v3.8.7-Alpha`. Android version code: `387`.
 
 ### Known limits
 
-- The new download controls and the protection against the restart loop were checked by unit tests only, not on a phone. The cause of the reported crash is not confirmed by a crash log.
+- On a phone the release build was checked with one episode download: pause, resume, cancel, and reopening after the app was killed. The notification buttons, season queues, films and torrents were not checked. The cause of the reported crash is not confirmed by a crash log.
 - If a source link expires during a long pause, the download ends with an error and has to be started again.
 - Games added to the collection stay on the device and are not synced to the cloud yet.
 - Game search does not find some titles by their Russian spelling.
