@@ -2,6 +2,7 @@ package com.example.myapplication.ui.details
 
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import com.example.myapplication.media.download.MediaJobBus
 import com.example.myapplication.media.download.overallDownloadPercent
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
@@ -53,6 +54,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
@@ -331,6 +335,11 @@ fun ModernDetailsEpisodesPage(
                         isDark = isDark,
                         onToggle = { viewModel.toggleSeason(season.seasonNumber) },
                         onSeasonAction = { viewModel.seasonAction(season) },
+                        downloads = DownloadCallbacks(
+                            pause = { viewModel.pauseDownloads(season, null) },
+                            resume = { viewModel.resumeDownloads(season, null) },
+                            cancel = { viewModel.cancelDownloads(season, null) },
+                        ),
                         onLongPress = if (selectedEpisodes.isNotEmpty()) null else { bounds ->
                             performHaptic(view, Haptic.Light)
                             val rated = state.ratings.filterKeys { it.season == season.seasonNumber }.values
@@ -400,6 +409,11 @@ fun ModernDetailsEpisodesPage(
                                     else viewModel.play(season, episode)
                                 },
                                 onAction = { viewModel.episodeAction(season, episode) },
+                                downloads = DownloadCallbacks(
+                                    pause = { viewModel.pauseDownloads(season, episode) },
+                                    resume = { viewModel.resumeDownloads(season, episode) },
+                                    cancel = { viewModel.cancelDownloads(season, episode) },
+                                ),
                                 selection = if (selectedEpisodes.isEmpty()) null else key in selectedEpisodes,
                                 onLongPress = if (selectedEpisodes.isNotEmpty()) null else { bounds ->
                                     performHaptic(view, Haptic.Light)
@@ -664,6 +678,7 @@ private fun SeasonHeaderCard(
     isDark: Boolean,
     onToggle: () -> Unit,
     onSeasonAction: () -> Unit,
+    downloads: DownloadCallbacks = DownloadCallbacks.None,
     /** Удержание на карточке; null — копия в оверлее меню, там жестов нет. */
     onLongPress: ((Rect) -> Unit)?,
     modifier: Modifier = Modifier,
@@ -762,6 +777,8 @@ private fun SeasonHeaderCard(
                 state = action,
                 contentDescription = if (ru) "Скачать сезон" else "Download season",
                 onClick = onSeasonAction,
+                ru = ru,
+                downloads = downloads,
             )
         }
 
@@ -818,6 +835,7 @@ private fun EpisodeRow(
     isDark: Boolean,
     onClick: () -> Unit,
     onAction: () -> Unit,
+    downloads: DownloadCallbacks = DownloadCallbacks.None,
     /** Удержание на серии; null — копия в оверлее меню, там жестов нет. */
     onLongPress: ((Rect) -> Unit)?,
     selection: Boolean? = null,
@@ -993,6 +1011,8 @@ private fun EpisodeRow(
                 else -> if (ru) "Скачать серию" else "Download episode"
             },
             onClick = onAction,
+            ru = ru,
+            downloads = downloads,
         )
     }
 }
@@ -1069,13 +1089,34 @@ private fun Artwork(
     }
 }
 
+/** Действия над идущей загрузкой серии или сезона. */
+private class DownloadCallbacks(
+    val pause: () -> Unit,
+    val resume: () -> Unit,
+    val cancel: () -> Unit,
+) {
+    companion object {
+        val None = DownloadCallbacks({}, {}, {})
+    }
+}
+
 @Composable
 private fun DownloadAction(
     state: EpisodeActionState,
     contentDescription: String,
     onClick: () -> Unit,
+    ru: Boolean,
+    downloads: DownloadCallbacks,
 ) {
-    val active = state !is EpisodeActionState.Resolving && state !is EpisodeActionState.Downloading
+    when (state) {
+        EpisodeActionState.Resolving,
+        is EpisodeActionState.Downloading,
+        is EpisodeActionState.Paused -> {
+            ActiveDownload(state, ru, downloads)
+            return
+        }
+        else -> Unit
+    }
     val tint = when (state) {
         is EpisodeActionState.Completed -> StatusSuccess
         is EpisodeActionState.Downloaded -> MaterialTheme.colorScheme.error
@@ -1090,19 +1131,14 @@ private fun DownloadAction(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                enabled = active,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
     ) {
         when (state) {
-            EpisodeActionState.Resolving -> CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                color = MaterialTheme.colorScheme.primary,
-                strokeWidth = 2.2.dp,
-            )
-
-            is EpisodeActionState.Downloading -> DownloadPercentRing(state)
+            EpisodeActionState.Resolving,
+            is EpisodeActionState.Downloading,
+            is EpisodeActionState.Paused -> Unit
 
             is EpisodeActionState.Completed -> Icon(
                 Icons.Rounded.Check,
@@ -1128,38 +1164,112 @@ private fun DownloadAction(
     }
 }
 
-/** Кольцо с процентом. Подписано на шину само: перерисовывается только оно. */
+/** Отмена и пауза (или продолжение) с кольцом прогресса; поиск источника можно только отменить. */
 @Composable
-private fun DownloadPercentRing(state: EpisodeActionState.Downloading) {
+private fun ActiveDownload(
+    state: EpisodeActionState,
+    ru: Boolean,
+    downloads: DownloadCallbacks,
+) {
+    val percent = downloadPercent(state)
+    val paused = state is EpisodeActionState.Paused
+    val primary = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(verticalAlignment = Alignment.Top) {
+        Box(
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(muted.copy(alpha = 0.12f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = downloads.cancel,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Close,
+                contentDescription = if (ru) "Отменить загрузку" else "Cancel download",
+                tint = muted,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(primary.copy(alpha = 0.11f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = state !is EpisodeActionState.Resolving,
+                        onClick = if (paused) downloads.resume else downloads.pause,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                val ring = Modifier.size(36.dp)
+                when {
+                    // Идёт поиск источника или размер ещё неизвестен — бегущее кольцо.
+                    !paused && percent <= 0 ->
+                        CircularProgressIndicator(modifier = ring, color = primary, strokeWidth = 2.4.dp)
+
+                    else -> CircularProgressIndicator(
+                        progress = { percent / 100f },
+                        modifier = ring,
+                        color = if (paused) muted else primary,
+                        trackColor = primary.copy(alpha = 0.18f),
+                        strokeWidth = 2.4.dp,
+                    )
+                }
+                if (state !is EpisodeActionState.Resolving) {
+                    Icon(
+                        if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                        contentDescription = when {
+                            paused -> if (ru) "Продолжить загрузку" else "Resume download"
+                            else -> if (ru) "Пауза" else "Pause download"
+                        },
+                        tint = primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            if (percent > 0) {
+                Text(
+                    text = "$percent%",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = SnProFamily, fontSize = 10.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = if (paused) muted else primary,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+/** Подписан на шину сам: процент перерисовывает только кнопки этой загрузки. */
+@Composable
+private fun downloadPercent(state: EpisodeActionState): Int {
     val flow = remember(state) {
-        combine(state.jobIds.map(MediaJobBus::flow)) { jobs ->
-            overallDownloadPercent(jobs.map { it.progressPct }, state.finished, state.queued)
+        val (ids, finished, queued) = when (state) {
+            is EpisodeActionState.Downloading -> Triple(state.jobIds, state.finished, state.queued)
+            is EpisodeActionState.Paused -> Triple(state.jobIds, state.finished, state.queued)
+            else -> Triple(emptyList(), 0, 0)
+        }
+        if (ids.isEmpty()) {
+            flowOf(0)
+        } else {
+            combine(ids.map(MediaJobBus::flow)) { jobs ->
+                overallDownloadPercent(jobs.map { it.progressPct }, finished, queued)
+            }
         }
     }
     val percent by flow.collectAsState(initial = 0)
-    val color = MaterialTheme.colorScheme.primary
-    if (percent <= 0) {
-        // Размер ещё неизвестен (или источник не называет его вовсе).
-        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = color, strokeWidth = 2.2.dp)
-        return
-    }
-    Box(contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            progress = { percent / 100f },
-            modifier = Modifier.size(36.dp),
-            color = color,
-            trackColor = color.copy(alpha = 0.18f),
-            strokeWidth = 2.4.dp,
-        )
-        Text(
-            text = "$percent%",
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = SnProFamily, fontSize = 10.sp),
-            fontWeight = FontWeight.Bold,
-            color = color,
-            maxLines = 1,
-            softWrap = false,
-        )
-    }
+    return percent
 }
 
 private fun aggregateSeasonAction(
@@ -1171,14 +1281,17 @@ private fun aggregateSeasonAction(
     }
     val queued = values.count { it is EpisodeActionState.Resolving }
     val downloading = values.filterIsInstance<EpisodeActionState.Downloading>()
-    if (downloading.isNotEmpty()) {
-        return EpisodeActionState.Downloading(
-            jobIds = downloading.flatMap { it.jobIds },
-            finished = values.count {
-                it is EpisodeActionState.Completed || it is EpisodeActionState.Downloaded
-            },
-            queued = queued,
-        )
+    val paused = values.filterIsInstance<EpisodeActionState.Paused>()
+    if (downloading.isNotEmpty() || paused.isNotEmpty()) {
+        val ids = downloading.flatMap { it.jobIds } + paused.flatMap { it.jobIds }
+        val finished = values.count {
+            it is EpisodeActionState.Completed || it is EpisodeActionState.Downloaded
+        }
+        return if (downloading.isNotEmpty()) {
+            EpisodeActionState.Downloading(ids, finished, queued)
+        } else {
+            EpisodeActionState.Paused(ids, finished, queued)
+        }
     }
     if (queued > 0) return EpisodeActionState.Resolving
     if (values.isNotEmpty() && values.all {

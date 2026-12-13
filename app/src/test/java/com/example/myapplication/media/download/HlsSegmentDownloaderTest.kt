@@ -240,4 +240,54 @@ class HlsSegmentDownloaderTest {
             destination.delete()
         }
     }
+
+    @Test
+    fun `resumable download continues from the last whole segment`() {
+        fun segment(index: Int) = ByteArray(188 * 1000).also { bytes ->
+            bytes.indices.step(188).forEach {
+                bytes[it] = 0x47
+                bytes[it + 1] = index.toByte()
+            }
+        }
+        val requested = java.util.Collections.synchronizedList(mutableListOf<String>())
+        var broken = true
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val path = chain.request().url.encodedPath
+                requested += path
+                val failing = broken && path == "/s2.ts"
+                val (contentType, body) = if (path == "/media.m3u8") {
+                    "application/vnd.apple.mpegurl" to
+                        "#EXTM3U\ns0.ts\ns1.ts\ns2.ts\n#EXT-X-ENDLIST\n".toByteArray()
+                } else {
+                    "video/mp2t" to segment(path.removePrefix("/s").removeSuffix(".ts").toInt())
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(if (failing) 403 else 200)
+                    .message("OK")
+                    .body(body.toResponseBody(contentType.toMediaType()))
+                    .build()
+            }
+            .build()
+        val dir = java.nio.file.Files.createTempDirectory("resume-hls").toFile()
+        val destination = File(dir, "movie.transport.ts")
+        val video = VetroVideo(url = "https://media.test/media.m3u8", label = "720p")
+
+        try {
+            runCatching {
+                HlsSegmentDownloader(client).download(video, destination, parallelism = 1, resumable = true)
+            }
+            broken = false
+            requested.clear()
+            HlsSegmentDownloader(client).download(video, destination, parallelism = 1, resumable = true)
+
+            assertEquals(listOf("/media.m3u8", "/s2.ts"), requested)
+            val written = destination.readBytes()
+            assertEquals(listOf(0, 1, 2), written.indices.step(188 * 1000).map { written[it + 1].toInt() })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

@@ -1,7 +1,11 @@
 package com.example.myapplication.ui.details
 
 import com.example.myapplication.utils.runSuspendCatching
+import com.example.myapplication.media.download.DownloadControl
+import com.example.myapplication.media.download.DownloadJobState
+import com.example.myapplication.media.download.DownloadJobStore
 import com.example.myapplication.media.download.DownloadQuality
+import com.example.myapplication.media.download.MediaJobProgress
 import android.app.Application
 import android.os.Environment
 import android.util.Log
@@ -43,7 +47,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -66,6 +69,12 @@ sealed interface EpisodeActionState {
      * каждый процент перерисовывал бы весь список серий. [finished] и [queued] — для кнопки сезона.
      */
     data class Downloading(
+        val jobIds: List<String>,
+        val finished: Int = 0,
+        val queued: Int = 0,
+    ) : EpisodeActionState
+    /** Стоит на паузе: скачанное лежит на диске, продолжить можно и после перезапуска. */
+    data class Paused(
         val jobIds: List<String>,
         val finished: Int = 0,
         val queued: Int = 0,
@@ -201,6 +210,11 @@ class EpisodeMenuViewModel(
     private val episodeJobs = mutableMapOf<EpisodeKey, Job>()
     private var scanJob: Job? = null
     private val downloadSlots = Semaphore(2)
+    /** Сезоны на паузе: их очередь не берёт слот, пока не нажали «Продолжить». */
+    private val heldSeasons = MutableStateFlow<Set<Int>>(emptySet())
+    /** Поиск источника до постановки в очередь — чтобы и его можно было отменить. */
+    private val resolveJobs = mutableMapOf<EpisodeKey, Job>()
+    private val jobObservers = mutableMapOf<EpisodeKey, Job>()
     private var seasonDiscoveryRequested = false
 
     init {
@@ -480,8 +494,55 @@ class EpisodeMenuViewModel(
                 season = season,
                 episodeNumber = episodeNumber,
             )
-            EpisodeActionState.Resolving, is EpisodeActionState.Downloading -> Unit
+            // У идущей и стоящей на паузе загрузки свои кнопки.
+            EpisodeActionState.Resolving, is EpisodeActionState.Downloading,
+            is EpisodeActionState.Paused -> Unit
         }
+    }
+
+    /** [episodeNumber] = null — все загрузки сезона. */
+    fun pauseDownloads(season: SeasonInfo, episodeNumber: Int?) {
+        if (episodeNumber == null) heldSeasons.update { it + season.seasonNumber }
+        val ids = seasonKeys(season, episodeNumber).flatMap { key ->
+            (currentAction(key) as? EpisodeActionState.Downloading)?.jobIds.orEmpty()
+        }
+        onDownloadsIo { context -> ids.forEach { DownloadControl.pause(context, it) } }
+    }
+
+    fun resumeDownloads(season: SeasonInfo, episodeNumber: Int?) {
+        heldSeasons.update { it - season.seasonNumber }
+        val ids = seasonKeys(season, episodeNumber).flatMap { key ->
+            (currentAction(key) as? EpisodeActionState.Paused)?.jobIds.orEmpty()
+        }
+        onDownloadsIo { context -> ids.forEach { DownloadControl.resume(context, it) } }
+    }
+
+    fun cancelDownloads(season: SeasonInfo, episodeNumber: Int?) {
+        heldSeasons.update { it - season.seasonNumber }
+        val ids = mutableListOf<String>()
+        seasonKeys(season, episodeNumber).forEach { key ->
+            val action = currentAction(key)
+            val active = when (action) {
+                is EpisodeActionState.Downloading -> action.jobIds.also { ids += it }
+                is EpisodeActionState.Paused -> action.jobIds.also { ids += it }
+                EpisodeActionState.Resolving -> emptyList()
+                else -> return@forEach
+            }
+            Log.i(TAG, "Cancel download S${key.season}E${key.episode} jobs=${active.size}")
+            resolveJobs.remove(key)?.cancel()
+            episodeJobs.remove(key)?.cancel()
+            jobObservers.remove(key)?.cancel()
+            setAction(key, EpisodeActionState.Available)
+        }
+        onDownloadsIo { context -> ids.forEach { DownloadControl.cancel(context, it) } }
+    }
+
+    private fun seasonKeys(season: SeasonInfo, episodeNumber: Int?): List<EpisodeKey> =
+        (episodeNumber?.let { listOf(it) } ?: (1..season.episodes.coerceAtLeast(0)).toList())
+            .map { EpisodeKey(season.seasonNumber, it) }
+
+    private fun onDownloadsIo(block: (Application) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) { block(getApplication()) }
     }
 
     fun seasonAction(season: SeasonInfo) {
@@ -537,7 +598,7 @@ class EpisodeMenuViewModel(
             is EpisodeQualityIntent.DownloadSeason -> setAction(key, EpisodeActionState.Resolving)
         }
 
-        viewModelScope.launch {
+        val resolving = viewModelScope.launch {
             runSuspendCatching {
                 val seasonAnime = anime.forSeason(season)
                 val resolution = mediaGateway.resolvePlayback(seasonAnime, episodeNumber, season)
@@ -602,6 +663,9 @@ class EpisodeMenuViewModel(
                 _events.emit(EpisodeMenuEvent.Message(error.message ?: "No stream found"))
                 _state.update { it.copy(streaming = null, resolvingQuality = false) }
             }
+        }
+        if (intent is EpisodeQualityIntent.DownloadEpisode || intent is EpisodeQualityIntent.DownloadSeason) {
+            resolveJobs[key] = resolving
         }
     }
 
@@ -700,7 +764,7 @@ class EpisodeMenuViewModel(
         if (episodeJobs[key]?.isActive == true) return
         setAction(key, EpisodeActionState.Resolving)
         episodeJobs[key] = viewModelScope.launch {
-            downloadSlots.withPermit {
+            withDownloadSlot(season.seasonNumber) {
                 runSuspendCatching {
                     val videos = alreadyResolved ?: run {
                         val resolution = mediaGateway.resolvePlayback(
@@ -733,35 +797,9 @@ class EpisodeMenuViewModel(
                         animeId = anime.id,
                         episodeNumber = episodeNumber,
                     )
-                    MediaJobBus.flow(jobId.value)
-                        .onEach { progress ->
-                            when (progress.status) {
-                                "queued" -> setAction(key, EpisodeActionState.Resolving)
-                                // Стейт ставится один раз: процент кнопка берёт из шины сама.
-                                "downloading" -> if (currentAction(key) !is EpisodeActionState.Downloading) {
-                                    setAction(key, EpisodeActionState.Downloading(listOf(jobId.value)))
-                                }
-                            }
-                        }
-                        .first { it.status in TERMINAL_DOWNLOAD_STATES }
-                }.onSuccess { result ->
-                    if (result.status == "success") {
-                        val path = result.filePath ?: episodeFile(key).absolutePath
-                        setAction(key, EpisodeActionState.Completed(path))
-                        delay(5_000)
-                        if (currentAction(key) is EpisodeActionState.Completed) {
-                            setAction(
-                                key,
-                                if (File(path).isFile) EpisodeActionState.Downloaded(path)
-                                else EpisodeActionState.Available,
-                            )
-                        }
-                    } else {
-                        setAction(
-                            key,
-                            EpisodeActionState.Failed(result.error ?: "Download failed"),
-                        )
-                    }
+                    observeJob(key, jobId.value)
+                    // Слот занят, пока загрузка идёт; пауза и отмена освобождают его следующей серии.
+                    MediaJobBus.flow(jobId.value).first { it.status in SLOT_FREE_STATES }
                 }.onFailure {
                     val message = it.message ?: "Download failed"
                     setAction(key, EpisodeActionState.Failed(message))
@@ -770,6 +808,72 @@ class EpisodeMenuViewModel(
                 }
             }
             episodeJobs.remove(key)
+        }
+    }
+
+    private suspend fun <T> withDownloadSlot(seasonNumber: Int, block: suspend () -> T): T {
+        while (true) {
+            heldSeasons.first { seasonNumber !in it }
+            downloadSlots.acquire()
+            if (seasonNumber !in heldSeasons.value) break
+            downloadSlots.release()
+        }
+        try {
+            return block()
+        } finally {
+            downloadSlots.release()
+        }
+    }
+
+    /** Переносит состояние загрузки из шины на кнопку серии — и после паузы из уведомления тоже. */
+    private fun observeJob(key: EpisodeKey, jobId: String) {
+        jobObservers.remove(key)?.cancel()
+        jobObservers[key] = viewModelScope.launch {
+            val result = MediaJobBus.flow(jobId)
+                .onEach { progress ->
+                    // Стейт меняется только со статусом: процент кнопка берёт из шины сама.
+                    when (progress.status) {
+                        "queued", "downloading" ->
+                            setAction(key, EpisodeActionState.Downloading(listOf(jobId)))
+                        "paused" -> setAction(key, EpisodeActionState.Paused(listOf(jobId)))
+                    }
+                }
+                .first { it.status in TERMINAL_DOWNLOAD_STATES }
+            when (result.status) {
+                "success" -> {
+                    val path = result.filePath ?: episodeFile(key).absolutePath
+                    setAction(key, EpisodeActionState.Completed(path))
+                    delay(5_000)
+                    if (currentAction(key) is EpisodeActionState.Completed) {
+                        setAction(
+                            key,
+                            if (File(path).isFile) EpisodeActionState.Downloaded(path)
+                            else EpisodeActionState.Available,
+                        )
+                    }
+                }
+                "cancelled" -> setAction(key, EpisodeActionState.Available)
+                else -> {
+                    val message = result.error ?: "Download failed"
+                    setAction(key, EpisodeActionState.Failed(message))
+                    _events.emit(EpisodeMenuEvent.Message(message))
+                }
+            }
+        }
+    }
+
+    /** Загрузки, начатые до этого входа на экран (в том числе до перезапуска приложения). */
+    private suspend fun restoreDownloads(snapshot: List<SeasonInfo>) {
+        val records = withContext(Dispatchers.IO) {
+            DownloadJobStore.from(getApplication()).all().filter { it.animeId == anime.id }
+        }
+        records.forEach { record ->
+            val season = snapshot.firstOrNull { seasonDirectory(it.seasonNumber).absolutePath == record.outDir }
+                ?: return@forEach
+            val key = EpisodeKey(season.seasonNumber, record.episode)
+            val status = if (record.state == DownloadJobState.PAUSED) "paused" else "queued"
+            MediaJobBus.seed(MediaJobProgress(record.jobId, status, record.percent))
+            if (jobObservers[key]?.isActive != true) observeJob(key, record.jobId)
         }
     }
 
@@ -824,6 +928,7 @@ class EpisodeMenuViewModel(
                     }
                 }
             }
+            restoreDownloads(snapshot)
             if (found.isEmpty()) return@launch
             _state.update { current ->
                 val merged = current.actions.toMutableMap()
@@ -982,12 +1087,14 @@ class EpisodeMenuViewModel(
 
     override fun onCleared() {
         episodeJobs.values.forEach { it.cancel() }
+        jobObservers.values.forEach { it.cancel() }
         super.onCleared()
     }
 
     private companion object {
         const val TAG = "EpisodeMenu"
         val TERMINAL_DOWNLOAD_STATES = setOf("success", "failed", "cancelled")
+        val SLOT_FREE_STATES = TERMINAL_DOWNLOAD_STATES + "paused"
         /** Раньше компилировался заново на каждый путь серии — то есть на каждую серию скана. */
         val UNSAFE_PATH_CHARS = Regex("[\\\\/:*?\"<>|]")
     }

@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 data class MediaJobProgress(
     val jobId: String,
-    val status: String, // queued | downloading | success | failed | cancelled
+    val status: String, // queued | downloading | paused | success | failed | cancelled
     val progressPct: Int = 0,
     val filePath: String? = null,
     val error: String? = null,
@@ -36,12 +36,23 @@ object MediaJobBus {
         state.value = progress
     }
 
+    /** Начальное состояние загрузки из записи на диске; живое состояние не перетирает. */
+    fun seed(progress: MediaJobProgress) {
+        flows.putIfAbsent(progress.jobId, MutableStateFlow(progress))
+    }
+
+    /** Меняет статус, сохраняя уже набранный процент. */
+    fun setStatus(jobId: String, status: String) {
+        val prev = flows[jobId]?.value ?: MediaJobProgress(jobId, status)
+        update(prev.copy(status = status, error = null))
+    }
+
     fun isCancelRequested(jobId: String): Boolean = cancelSet.contains(jobId)
 
-    fun requestCancel(jobId: String) {
+    /** Просит воркер остановиться (пауза или отмена). */
+    fun requestStop(jobId: String, status: String) {
         cancelSet.add(jobId)
-        val prev = flows[jobId]?.value ?: MediaJobProgress(jobId, "cancelled")
-        update(prev.copy(status = "cancelled"))
+        setStatus(jobId, status)
     }
 
     fun clearCancel(jobId: String) {

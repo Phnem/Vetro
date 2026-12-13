@@ -7,7 +7,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.net.URI
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
@@ -43,6 +45,8 @@ class HlsSegmentDownloader(
         onProgress: (Int) -> Unit = {},
         isCancelled: () -> Boolean = { false },
         parallelism: Int = PARALLEL_SEGMENTS,
+        /** Оставлять уже скачанные сегменты при остановке и продолжать с них. */
+        resumable: Boolean = false,
     ): File {
         val playlist = resolveMediaPlaylist(video.url, video, depth = 0)
         val urls = playlist.segmentUrls
@@ -50,7 +54,16 @@ class HlsSegmentDownloader(
 
         destination.parentFile?.mkdirs()
         val tmp = File(destination.parentFile, destination.nameWithoutExtension + ".part.mp4")
-        runCatching { tmp.delete() }
+        val index0 = File(destination.parentFile, destination.nameWithoutExtension + ".part.idx")
+        val resume = if (resumable) readResumePoint(index0, tmp, urls.size) else null
+        if (resume == null) {
+            runCatching { tmp.delete() }
+            runCatching { index0.delete() }
+        } else {
+            // Хвост после последнего целого сегмента — обрывок записи, он не нужен.
+            RandomAccessFile(tmp, "rw").use { it.setLength(resume.second) }
+        }
+        val start = resume?.first ?: 0
         // A staging file left by a download interrupted before segments moved to memory.
         runCatching { File(destination.parentFile, destination.nameWithoutExtension + ".seg.tmp").delete() }
 
@@ -58,11 +71,12 @@ class HlsSegmentDownloader(
         val degraded = AtomicBoolean(false)
         val executor = Executors.newFixedThreadPool(window)
         try {
-            tmp.outputStream().buffered(WRITE_BUFFER_BYTES).use { output ->
+            FileOutputStream(tmp, start > 0).buffered(WRITE_BUFFER_BYTES).use { output ->
                 val inFlight = ArrayDeque<Future<ByteArray>>()
-                var nextToFetch = 0
+                var nextToFetch = start
+                var written = resume?.second ?: 0L
                 var lastPercent = -1
-                for (index in urls.indices) {
+                for (index in start until urls.size) {
                     if (isCancelled()) throw HlsDownloadCancelledException()
                     val limit = if (degraded.get()) 1 else window
                     while (nextToFetch < urls.size && (inFlight.isEmpty() || inFlight.size < limit)) {
@@ -75,7 +89,13 @@ class HlsSegmentDownloader(
                             ),
                         )
                     }
-                    output.write(inFlight.removeFirst().awaitSegment())
+                    val data = inFlight.removeFirst().awaitSegment()
+                    output.write(data)
+                    if (resumable) {
+                        output.flush()
+                        written += data.size
+                        index0.writeText("${index + 1} $written ${urls.size}")
+                    }
                     val percent = (((index + 1L) * 100L) / urls.size).toInt().coerceIn(0, 99)
                     if (percent != lastPercent) {
                         lastPercent = percent
@@ -93,15 +113,26 @@ class HlsSegmentDownloader(
                 tmp.copyTo(destination, overwrite = true)
                 if (!tmp.delete()) throw IOException("Не удалось завершить HLS-загрузку")
             }
+            runCatching { index0.delete() }
             onProgress(100)
             return destination
         } catch (error: Exception) {
-            runCatching { tmp.delete() }
+            if (!resumable) runCatching { tmp.delete() }
             throw error
         } finally {
             // Interrupts segments still in flight after a failure or cancellation.
             executor.shutdownNow()
         }
+    }
+
+    /** «сегментов байт всего» из прошлого запуска, если плейлист того же размера и файл не короче. */
+    private fun readResumePoint(index: File, tmp: File, segments: Int): Pair<Int, Long>? {
+        val saved = runCatching { index.readText().trim().split(' ') }.getOrNull() ?: return null
+        val done = saved.getOrNull(0)?.toIntOrNull() ?: return null
+        val bytes = saved.getOrNull(1)?.toLongOrNull() ?: return null
+        val total = saved.getOrNull(2)?.toIntOrNull()
+        if (total != segments || done !in 1..segments || tmp.length() < bytes) return null
+        return done to bytes
     }
 
     private fun Future<ByteArray>.awaitSegment(): ByteArray = try {

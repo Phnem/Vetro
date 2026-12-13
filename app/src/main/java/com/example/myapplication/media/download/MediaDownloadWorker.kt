@@ -1,13 +1,10 @@
 package com.example.myapplication.media.download
 
 import com.example.myapplication.network.AppJson
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.util.Log
-import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
@@ -31,6 +28,7 @@ import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Downloads a ranked list of resolved media candidates.
@@ -65,13 +63,19 @@ class MediaDownloadWorker(
 
     /** Уведомление можно обновлять, только пока воркер поднят в foreground: иначе его некому убрать. */
     private var foreground = false
-    private var notifiedPercent = -1
+    private var reportedPercent = -1
+    private var episodeNumber = 0
+    private val jobStore by lazy { DownloadJobStore.from(applicationContext) }
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
-        ensureNotificationChannel()
         val jobId = inputData.getString(KEY_JOB_ID).orEmpty()
-        val notification = progressNotification(0)
-        val notificationId = stableNotificationId(jobId)
+        val notification = DownloadNotifications.progress(
+            applicationContext,
+            jobId,
+            inputData.getInt(KEY_EPISODE, 0),
+            reportedPercent.coerceAtLeast(0),
+        )
+        val notificationId = DownloadNotifications.idFor(jobId)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
                 notificationId,
@@ -83,28 +87,52 @@ class MediaDownloadWorker(
         }
     }
 
-    /** Пока процент неизвестен (источник не назвал размер) — бегущая полоса, дальше 1…100%. */
-    private fun progressNotification(percent: Int) =
-        NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setContentTitle("Vetro")
-            .setContentText(if (percent > 0) "Загрузка видео · $percent%" else "Загрузка видео…")
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .setProgress(100, percent, percent <= 0)
-            .build()
-
-    /** Процент идёт на экран серий (через шину) и в системное уведомление этой загрузки. */
+    /** Процент идёт на экран серий (через шину), в запись загрузки и в системное уведомление. */
     private fun reportProgress(jobId: String, percent: Int) {
+        // После паузы или отмены опоздавший процент вернул бы «качается» и вечное уведомление.
+        if (isStopped || MediaJobBus.isCancelRequested(jobId)) return
         MediaJobBus.update(MediaJobProgress(jobId, "downloading", percent))
-        if (!foreground || percent == notifiedPercent) return
-        notifiedPercent = percent
-        runCatching {
-            applicationContext.getSystemService(NotificationManager::class.java)
-                .notify(stableNotificationId(jobId), progressNotification(percent))
+        if (percent == reportedPercent) return
+        reportedPercent = percent
+        jobStore.update(jobId) { it.copy(percent = percent) }
+        if (foreground) {
+            DownloadNotifications.notifyProgress(applicationContext, jobId, episodeNumber, percent)
         }
+    }
+
+    /** Запись о загрузке из старой версии или из очереди, где её ещё нет. */
+    private fun recordFromInput(jobId: String) = DownloadJobRecord(
+        jobId = jobId,
+        animeId = inputData.getString(KEY_ANIME_ID).orEmpty(),
+        outDir = inputData.getString(KEY_OUT_DIR).orEmpty(),
+        episode = inputData.getInt(KEY_EPISODE, 0),
+        url = inputData.getString(KEY_URL).orEmpty(),
+        label = inputData.getString(KEY_LABEL) ?: "Auto",
+        quality = inputData.getString(KEY_QUALITY).orEmpty(),
+        durationSec = inputData.getInt(KEY_DURATION_SEC, -1),
+        headersJson = inputData.getString(KEY_HEADERS_JSON).orEmpty(),
+        candidatesJson = inputData.getString(KEY_CANDIDATES_JSON).orEmpty(),
+    )
+
+    /**
+     * Воркер остановлен. Отменённое стирается, поставленное на паузу и остановленное системой
+     * остаётся на диске: второе WorkManager запустит сам.
+     */
+    private fun onStopRequested(jobId: String, outFile: File) {
+        DownloadNotifications.dismissProgress(applicationContext, jobId)
+        val record = jobStore.read(jobId)
+        when {
+            record == null -> {
+                DownloadControl.deletePartials(applicationContext, recordFromInput(jobId))
+                MediaJobBus.setStatus(jobId, "cancelled")
+            }
+            record.state == DownloadJobState.PAUSED -> MediaJobBus.setStatus(jobId, "paused")
+            record.state == DownloadJobState.RUNNING -> {
+                jobStore.update(jobId) { it.copy(state = DownloadJobState.QUEUED) }
+                MediaJobBus.setStatus(jobId, "queued")
+            }
+        }
+        Log.i(TAG, "Download stopped: ${outFile.name} state=${record?.state}")
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -114,6 +142,26 @@ class MediaDownloadWorker(
         val outDir = inputData.getString(KEY_OUT_DIR) ?: return@withContext Result.failure()
         val episode = inputData.getInt(KEY_EPISODE, 0).takeIf { it > 0 }
             ?: return@withContext Result.failure()
+        episodeNumber = episode
+
+        val record = jobStore.read(jobId)
+        when (decideDownloadStart(record?.state, runAttemptCount)) {
+            DownloadStart.STAY_PAUSED -> {
+                MediaJobBus.seed(MediaJobProgress(jobId, "paused", record?.percent ?: 0))
+                return@withContext Result.failure()
+            }
+            DownloadStart.PAUSE_AFTER_CRASH -> {
+                val paused = (record ?: recordFromInput(jobId)).copy(state = DownloadJobState.PAUSED)
+                jobStore.save(paused)
+                MediaJobBus.update(MediaJobProgress(jobId, "paused", paused.percent))
+                DownloadNotifications.showPaused(applicationContext, paused, interrupted = true)
+                return@withContext Result.failure()
+            }
+            DownloadStart.RUN -> Unit
+        }
+        if (MediaJobBus.isCancelRequested(jobId)) return@withContext Result.failure()
+        jobStore.save((record ?: recordFromInput(jobId)).copy(state = DownloadJobState.RUNNING))
+        reportedPercent = record?.percent ?: -1
         val legacyVideo = VetroVideo(
             url = url,
             label = label,
@@ -134,27 +182,28 @@ class MediaDownloadWorker(
         try {
             setForeground(getForegroundInfo())
             foreground = true
-        } catch (cancelled: kotlin.coroutines.cancellation.CancellationException) {
+        } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             Log.w(TAG, "Foreground promotion rejected, continuing safely", error)
         }
 
-        val outFile = File(outputDirectory, "E${episode.toString().padStart(3, '0')}.mp4")
+        val outFile = DownloadPartials.episodeFile(outputDirectory, episode)
         if (outFile.exists() && !MediaFileValidator.isPlayableMp4(outFile)) {
             runCatching { outFile.delete() }
             DownloadedSkipStore.delete(outFile)
         }
-        MediaJobBus.update(MediaJobProgress(jobId, "downloading", 0))
+        MediaJobBus.update(MediaJobProgress(jobId, "downloading", record?.percent ?: 0))
 
         try {
             val failures = mutableListOf<String>()
             var downloaded = false
-            candidates.forEachIndexed { index, video ->
+            DownloadPartials.resumedFirst(outFile, candidates) { it.url }.forEachIndexed { index, video ->
                 if (downloaded) return@forEachIndexed
                 checkCancelled(jobId)
-                val candidateFile = candidateFile(outFile)
-                cleanupCandidate(candidateFile)
+                val candidateFile = DownloadPartials.candidate(outFile)
+                // Куски того же источника остаются для докачки, чужие выбрасываются.
+                DownloadPartials.claim(outFile, video.url)
                 try {
                     Log.i(
                         TAG,
@@ -174,6 +223,10 @@ class MediaDownloadWorker(
                             destination = candidateFile,
                             checkCancelled = { checkCancelled(jobId) },
                             onProgress = { percent -> reportProgress(jobId, percent) },
+                            // Ошибка раздачи стирает скачанное, пауза и остановка системой — нет.
+                            keepPartial = {
+                                (isStopped || MediaJobBus.isCancelRequested(jobId)) && jobStore.read(jobId) != null
+                            },
                         )
                     } else if (video.isHlsOrDash) {
                         if (!video.url.contains(".m3u8", ignoreCase = true)) {
@@ -197,10 +250,13 @@ class MediaDownloadWorker(
                     persistSkipTimings(outFile, video, candidates)
                     Log.i(TAG, "Download completed with host=${safeHost(video.url)}")
                 } catch (cancelled: DownloadCancelledException) {
-                    cleanupCandidate(candidateFile)
+                    throw cancelled
+                } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    cleanupCandidate(candidateFile)
+                    // Ошибка из-за остановки — не повод стирать скачанное и брать другой источник.
+                    checkCancelled(jobId)
+                    DownloadPartials.delete(outFile)
                     val reason = error.message ?: error.javaClass.simpleName
                     failures += "${safeHost(video.url)}: $reason"
                     Log.w(TAG, "Candidate failed: host=${safeHost(video.url)} reason=$reason")
@@ -216,17 +272,20 @@ class MediaDownloadWorker(
                     )
                 )
             }
+            DownloadPartials.delete(outFile)
+            jobStore.remove(jobId)
             MediaJobBus.clearCancel(jobId)
             MediaJobBus.update(MediaJobProgress(jobId, "success", 100, outFile.absolutePath))
             Result.success(workDataOf(KEY_FILE_PATH to outFile.absolutePath))
         } catch (_: DownloadCancelledException) {
-            cleanupCandidate(candidateFile(outFile))
-            MediaJobBus.clearCancel(jobId)
-            MediaJobBus.update(MediaJobProgress(jobId, "cancelled"))
+            onStopRequested(jobId, outFile)
             Result.failure()
+        } catch (cancelled: CancellationException) {
+            onStopRequested(jobId, outFile)
+            throw cancelled
         } catch (error: Exception) {
             Log.e(TAG, "Download failed for episode $episode", error)
-            cleanupCandidate(candidateFile(outFile))
+            DownloadPartials.delete(outFile)
             if (!MediaFileValidator.isPlayableMp4(outFile)) {
                 runCatching { outFile.delete() }
                 DownloadedSkipStore.delete(outFile)
@@ -250,34 +309,35 @@ class MediaDownloadWorker(
         destination: File,
         onProgress: (Int) -> Unit,
     ) {
+        // Имя совпадает с тем, что стирает DownloadPartials.
         val transport = File(
             destination.parentFile,
             destination.nameWithoutExtension + ".transport.ts",
         )
-        runCatching { transport.delete() }
         val cancelled = {
             val requested =
                 MediaJobBus.isCancelRequested(inputData.getString(KEY_JOB_ID).orEmpty()) || isStopped
             if (requested) throw DownloadCancelledException()
             false
         }
-        try {
+        // Транспортный файл появляется только целиком: остался с прошлого раза — качать заново нечего.
+        if (!transport.isFile) {
             HlsSegmentDownloader(downloadClient.forPlaybackCandidate(video)).download(
                 video = video,
                 destination = transport,
                 onProgress = { onProgress((it * 9) / 10) },
                 isCancelled = cancelled,
+                resumable = true,
             )
-            onProgress(92)
-            NativeMediaRemuxer.remuxToMp4(
-                source = transport,
-                destination = destination,
-                isCancelled = cancelled,
-            )
-            onProgress(100)
-        } finally {
-            runCatching { transport.delete() }
         }
+        onProgress(92)
+        NativeMediaRemuxer.remuxToMp4(
+            source = transport,
+            destination = destination,
+            isCancelled = cancelled,
+        )
+        onProgress(100)
+        runCatching { transport.delete() }
     }
 
     /**
@@ -291,10 +351,9 @@ class MediaDownloadWorker(
         jobId: String,
     ) {
         val tmp = File(destination.parentFile, destination.nameWithoutExtension + ".part.mp4")
-        runCatching { tmp.delete() }
 
         try {
-            var completed = 0L
+            var completed = tmp.length()
             var lastError: IOException? = null
             var succeeded = false
             repeat(PROGRESSIVE_ATTEMPTS) { attempt ->
@@ -326,6 +385,8 @@ class MediaDownloadWorker(
                 tmp.copyTo(destination, overwrite = true)
                 if (!tmp.delete()) Log.w(TAG, "Could not delete ${tmp.name}")
             }
+        } catch (cancelled: DownloadCancelledException) {
+            throw cancelled
         } catch (error: Exception) {
             runCatching { tmp.delete() }
             throw error
@@ -351,6 +412,8 @@ class MediaDownloadWorker(
         }.build()
 
         downloadClient.forPlaybackCandidate(video).newCall(request).execute().use { response ->
+            // Сервер не отдаёт запрошенный хвост — следующая попытка качает сначала.
+            if (response.code == 416) tmp.delete()
             if (!response.isSuccessful) {
                 throw IOException("HTTP ${response.code} при загрузке")
             }
@@ -447,16 +510,6 @@ class MediaDownloadWorker(
         }
     }
 
-    private fun candidateFile(outFile: File): File =
-        File(outFile.parentFile, outFile.nameWithoutExtension + ".candidate.mp4")
-
-    private fun cleanupCandidate(candidate: File) {
-        runCatching { candidate.delete() }
-        runCatching {
-            File(candidate.parentFile, candidate.nameWithoutExtension + ".part.mp4").delete()
-        }
-    }
-
     private fun checkCancelled(jobId: String) {
         if (MediaJobBus.isCancelRequested(jobId) || isStopped) {
             throw DownloadCancelledException()
@@ -464,23 +517,9 @@ class MediaDownloadWorker(
     }
 
     private fun fail(jobId: String, message: String): Result {
+        jobStore.remove(jobId)
         MediaJobBus.update(MediaJobProgress(jobId, "failed", error = message))
         return Result.failure(workDataOf(KEY_ERROR to message))
-    }
-
-    private fun ensureNotificationChannel() {
-        val manager = applicationContext.getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                "Загрузки видео",
-                NotificationManager.IMPORTANCE_LOW,
-            ).apply {
-                description = "Прогресс загрузки эпизодов"
-                setShowBadge(false)
-            }
-        )
     }
 
     private fun parseHeaders(raw: String): Map<String, String> {
@@ -506,9 +545,6 @@ class MediaDownloadWorker(
             ?.getOrNull(1)
             ?.toIntOrNull()
 
-    private fun stableNotificationId(jobId: String): Int =
-        (jobId.hashCode() and Int.MAX_VALUE).coerceAtLeast(1)
-
     private fun safeHost(url: String): String =
         runCatching { URI(url).host.orEmpty() }.getOrDefault("unknown")
 
@@ -517,7 +553,6 @@ class MediaDownloadWorker(
     companion object {
         private const val TAG = "MediaDownloadWorker"
         private const val TORRENT_PROVIDER_KEY = "vft_torrents"
-        private const val CHANNEL_ID = "vetro_media_download"
         private const val MIN_PLAUSIBLE_VIDEO_BYTES = 128 * 1024L
         private const val COPY_BUFFER_BYTES = 64 * 1024
         private const val PROGRESSIVE_ATTEMPTS = 4

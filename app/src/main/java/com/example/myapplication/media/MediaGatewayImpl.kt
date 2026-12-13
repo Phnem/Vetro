@@ -5,14 +5,11 @@ import android.content.Context
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.OutOfQuotaPolicy
-import androidx.work.WorkManager
-import androidx.work.workDataOf
 import com.example.myapplication.data.models.Anime
 import com.example.myapplication.domain.seasons.SeasonInfo
 import com.example.myapplication.media.download.MediaDownloadWorker
+import com.example.myapplication.media.download.DownloadControl
+import com.example.myapplication.media.download.DownloadJobRecord
 import com.example.myapplication.media.download.MediaJobBus
 import com.example.myapplication.media.source.SourceEngine
 import com.example.myapplication.media.source.PlaybackRequest
@@ -77,31 +74,20 @@ class MediaGatewayImpl(
             candidates.map(VetroVideo::withoutPersistedSecrets),
             CANDIDATES_BUDGET_BYTES,
         ) { json.encodeToString(it) }
-        val data = workDataOf(
-            MediaDownloadWorker.KEY_JOB_ID to jobId,
-            MediaDownloadWorker.KEY_URL to video.url,
-            MediaDownloadWorker.KEY_LABEL to video.label,
-            MediaDownloadWorker.KEY_OUT_DIR to outDir.absolutePath,
-            MediaDownloadWorker.KEY_EPISODE to episodeNumber,
-            MediaDownloadWorker.KEY_ANIME_ID to animeId,
-            MediaDownloadWorker.KEY_QUALITY to quality.label,
-            MediaDownloadWorker.KEY_DURATION_SEC to (durationSec ?: -1),
-            MediaDownloadWorker.KEY_HEADERS_JSON to json.encodeToString(
-                video.withoutPersistedSecrets().headers
-            ),
-            MediaDownloadWorker.KEY_CANDIDATES_JSON to json.encodeToString(persistedCandidates),
+        val record = DownloadJobRecord(
+            jobId = jobId,
+            animeId = animeId,
+            outDir = outDir.absolutePath,
+            episode = episodeNumber,
+            url = video.url,
+            label = video.label,
+            quality = quality.label,
+            durationSec = durationSec ?: -1,
+            headersJson = json.encodeToString(video.withoutPersistedSecrets().headers),
+            candidatesJson = json.encodeToString(persistedCandidates),
         )
-        val req = OneTimeWorkRequestBuilder<MediaDownloadWorker>()
-            .setInputData(data)
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .addTag(MediaDownloadWorker.WORK_NAME)
-            .addTag(jobId)
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            "${MediaDownloadWorker.WORK_NAME}_$jobId",
-            ExistingWorkPolicy.REPLACE,
-            req,
-        )
+        DownloadControl.supersede(context, record)
+        DownloadControl.start(context, record)
         return JobId(jobId)
     }
 

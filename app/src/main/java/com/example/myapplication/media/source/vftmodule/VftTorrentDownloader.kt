@@ -23,13 +23,15 @@ class VftTorrentDownloader(private val engine: VftTorrentEngine) {
 
     /**
      * Качает серию/фильм [ref] и кладёт файл в [destination]. [checkCancelled] бросает исключение
-     * отмены, [onProgress] получает проценты 0..99.
+     * отмены, [onProgress] получает проценты 0..99. [keepPartial] — оставить скачанное на диске
+     * при остановке (пауза), чтобы продолжить с того же места.
      */
     suspend fun download(
         ref: VftLocalStreamServer.StreamRef,
         destination: File,
         checkCancelled: () -> Unit,
         onProgress: (Int) -> Unit,
+        keepPartial: () -> Boolean = { false },
     ) {
         val info = engine.fetchMetadataByHash(ref.infoHash)
         val files = engine.listFiles(info)
@@ -62,6 +64,8 @@ class VftTorrentDownloader(private val engine: VftTorrentEngine) {
             var lastPercent = -1
             while (true) {
                 checkCancelled()
+                // Снятую раздачу трогать нельзя: обращение к мёртвому handle роняет процесс.
+                if (!handle.isValid) throw IOException("Раздача остановлена")
                 val done = engine.fileBytesDone(handle, target.index)
                 if (done >= target.sizeBytes) break
                 val percent = ((done * 100L) / total).toInt().coerceIn(0, 99)
@@ -99,7 +103,7 @@ class VftTorrentDownloader(private val engine: VftTorrentEngine) {
                 }
             }
         } catch (error: Throwable) {
-            if (!finished) abandon(hashKey, hash, handle, target.index)
+            if (!finished) abandon(hashKey, hash, handle, target.index, keepPartial())
             throw error
         }
     }
@@ -113,13 +117,20 @@ class VftTorrentDownloader(private val engine: VftTorrentEngine) {
     }
 
     /** Серия не докачана: её файл больше не нужен, а раздача — только если её никто не качает. */
-    private fun abandon(hashKey: String, hash: Sha1Hash, handle: TorrentHandle, fileIndex: Int) {
+    private fun abandon(
+        hashKey: String,
+        hash: Sha1Hash,
+        handle: TorrentHandle,
+        fileIndex: Int,
+        keep: Boolean,
+    ): Unit = synchronized(active) {
+        // Под тем же замком, что и запуск: иначе раздачу сняли бы из-под только что начатой серии.
         val saveDir = runCatching { File(handle.savePath()) }.getOrNull()
         if (releaseSlot(hashKey, fileIndex)) {
-            engine.release(hash, deleteFiles = true)
+            engine.release(hash, deleteFiles = !keep)
             runCatching {
                 engine.awaitReleased(hash)
-                saveDir?.deleteRecursively()
+                if (!keep) saveDir?.deleteRecursively()
             }
         } else {
             engine.stopFile(handle, fileIndex)
