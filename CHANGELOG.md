@@ -1,5 +1,33 @@
 # Vetro changelog
 
+## v3.8.7-Alpha — December 13, 2026
+
+App version: `v3.8.7-Alpha`. Android version code: `387`.
+
+### New
+
+- Video downloads can be paused, resumed and cancelled: on the episode and season buttons and in the download notification. A resumed download continues from where it stopped.
+- A games category, off by default. One switch in Settings adds games to search, to the content type filter and to the genre tiles. Games come from the Vetro catalogue and have a page with a play status.
+
+### Changed
+
+- A download interrupted because the app was closed or killed now stays paused and waits for "Resume" instead of starting again on its own.
+- The series category is written "TV/series" everywhere it has a name.
+- The developer switch for the coral accent is gone.
+
+### Fixed
+
+- A stuck download could not be stopped and was restarted on every launch, which could crash the app again and again.
+- Downloading a film or a series shows the percent, on the screen and in the notification.
+- AI connection: "All providers" opens with an animation, and closing it returns to the key screen instead of closing the whole sheet.
+
+### Known limits
+
+- The new download controls and the protection against the restart loop were checked by unit tests only, not on a phone. The cause of the reported crash is not confirmed by a crash log.
+- If a source link expires during a long pause, the download ends with an error and has to be started again.
+- Games added to the collection stay on the device and are not synced to the cloud yet.
+- Game search does not find some titles by their Russian spelling.
+
 ## v3.8.6-Alpha — December 12, 2026
 
 App version: `v3.8.6-Alpha`. Android version code: `386`.
