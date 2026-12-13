@@ -63,19 +63,14 @@ class MediaDownloadWorker(
             .build()
     }
 
+    /** Уведомление можно обновлять, только пока воркер поднят в foreground: иначе его некому убрать. */
+    private var foreground = false
+    private var notifiedPercent = -1
+
     override suspend fun getForegroundInfo(): ForegroundInfo {
         ensureNotificationChannel()
         val jobId = inputData.getString(KEY_JOB_ID).orEmpty()
-        val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setContentTitle("Vetro")
-            .setContentText("Загрузка эпизода…")
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .setProgress(100, 0, true)
-            .build()
+        val notification = progressNotification(0)
         val notificationId = stableNotificationId(jobId)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
@@ -85,6 +80,30 @@ class MediaDownloadWorker(
             )
         } else {
             ForegroundInfo(notificationId, notification)
+        }
+    }
+
+    /** Пока процент неизвестен (источник не назвал размер) — бегущая полоса, дальше 1…100%. */
+    private fun progressNotification(percent: Int) =
+        NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+            .setContentTitle("Vetro")
+            .setContentText(if (percent > 0) "Загрузка видео · $percent%" else "Загрузка видео…")
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setProgress(100, percent, percent <= 0)
+            .build()
+
+    /** Процент идёт на экран серий (через шину) и в системное уведомление этой загрузки. */
+    private fun reportProgress(jobId: String, percent: Int) {
+        MediaJobBus.update(MediaJobProgress(jobId, "downloading", percent))
+        if (!foreground || percent == notifiedPercent) return
+        notifiedPercent = percent
+        runCatching {
+            applicationContext.getSystemService(NotificationManager::class.java)
+                .notify(stableNotificationId(jobId), progressNotification(percent))
         }
     }
 
@@ -114,6 +133,7 @@ class MediaDownloadWorker(
 
         try {
             setForeground(getForegroundInfo())
+            foreground = true
         } catch (cancelled: kotlin.coroutines.cancellation.CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -153,9 +173,7 @@ class MediaDownloadWorker(
                             ref = torrent,
                             destination = candidateFile,
                             checkCancelled = { checkCancelled(jobId) },
-                            onProgress = { percent ->
-                                MediaJobBus.update(MediaJobProgress(jobId, "downloading", percent))
-                            },
+                            onProgress = { percent -> reportProgress(jobId, percent) },
                         )
                     } else if (video.isHlsOrDash) {
                         if (!video.url.contains(".m3u8", ignoreCase = true)) {
@@ -165,9 +183,7 @@ class MediaDownloadWorker(
                             if (MediaJobBus.isCancelRequested(jobId)) {
                                 throw DownloadCancelledException()
                             } else {
-                                MediaJobBus.update(
-                                    MediaJobProgress(jobId, "downloading", percent)
-                                )
+                                reportProgress(jobId, percent)
                             }
                         }
                     } else {
@@ -379,9 +395,7 @@ class MediaDownloadWorker(
                             // серию, каждое будило подписчиков шины; процент меняется ≤100 раз.
                             if (percent != lastPercent) {
                                 lastPercent = percent
-                                MediaJobBus.update(
-                                    MediaJobProgress(jobId, "downloading", percent)
-                                )
+                                reportProgress(jobId, percent)
                             }
                         }
                     }

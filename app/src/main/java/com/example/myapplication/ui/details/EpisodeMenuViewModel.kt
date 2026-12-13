@@ -61,7 +61,15 @@ data class EpisodeVisual(
 sealed interface EpisodeActionState {
     data object Available : EpisodeActionState
     data object Resolving : EpisodeActionState
-    data class Downloading(val progress: Int) : EpisodeActionState
+    /**
+     * Процента здесь нет намеренно: кнопка читает его из [MediaJobBus] по [jobIds] сама, иначе
+     * каждый процент перерисовывал бы весь список серий. [finished] и [queued] — для кнопки сезона.
+     */
+    data class Downloading(
+        val jobIds: List<String>,
+        val finished: Int = 0,
+        val queued: Int = 0,
+    ) : EpisodeActionState
     data class Completed(val filePath: String) : EpisodeActionState
     data class Downloaded(val filePath: String) : EpisodeActionState
     data class Failed(val message: String) : EpisodeActionState
@@ -729,11 +737,9 @@ class EpisodeMenuViewModel(
                         .onEach { progress ->
                             when (progress.status) {
                                 "queued" -> setAction(key, EpisodeActionState.Resolving)
-                                // Строка серии рисует бесконечный спиннер, процент ей не нужен.
-                                // Раньше каждый процент заново собирал стейт — и весь список
-                                // серий перерисовывался ~100 раз за загрузку.
+                                // Стейт ставится один раз: процент кнопка берёт из шины сама.
                                 "downloading" -> if (currentAction(key) !is EpisodeActionState.Downloading) {
-                                    setAction(key, EpisodeActionState.Downloading(progress.progressPct))
+                                    setAction(key, EpisodeActionState.Downloading(listOf(jobId.value)))
                                 }
                             }
                         }

@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.details
 
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.combine
+import com.example.myapplication.media.download.MediaJobBus
+import com.example.myapplication.media.download.overallDownloadPercent
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.ui.shared.mininotif.WittyLoading
 import com.example.myapplication.ui.shared.components.RollingNumberText
@@ -1092,13 +1096,13 @@ private fun DownloadAction(
         contentAlignment = Alignment.Center,
     ) {
         when (state) {
-            EpisodeActionState.Resolving, is EpisodeActionState.Downloading -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    strokeWidth = 2.2.dp,
-                )
-            }
+            EpisodeActionState.Resolving -> CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 2.2.dp,
+            )
+
+            is EpisodeActionState.Downloading -> DownloadPercentRing(state)
 
             is EpisodeActionState.Completed -> Icon(
                 Icons.Rounded.Check,
@@ -1124,6 +1128,40 @@ private fun DownloadAction(
     }
 }
 
+/** Кольцо с процентом. Подписано на шину само: перерисовывается только оно. */
+@Composable
+private fun DownloadPercentRing(state: EpisodeActionState.Downloading) {
+    val flow = remember(state) {
+        combine(state.jobIds.map(MediaJobBus::flow)) { jobs ->
+            overallDownloadPercent(jobs.map { it.progressPct }, state.finished, state.queued)
+        }
+    }
+    val percent by flow.collectAsState(initial = 0)
+    val color = MaterialTheme.colorScheme.primary
+    if (percent <= 0) {
+        // Размер ещё неизвестен (или источник не называет его вовсе).
+        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = color, strokeWidth = 2.2.dp)
+        return
+    }
+    Box(contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(
+            progress = { percent / 100f },
+            modifier = Modifier.size(36.dp),
+            color = color,
+            trackColor = color.copy(alpha = 0.18f),
+            strokeWidth = 2.4.dp,
+        )
+        Text(
+            text = "$percent%",
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = SnProFamily, fontSize = 10.sp),
+            fontWeight = FontWeight.Bold,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
 private fun aggregateSeasonAction(
     season: SeasonInfo,
     actions: Map<EpisodeKey, EpisodeActionState>,
@@ -1131,8 +1169,18 @@ private fun aggregateSeasonAction(
     val values = (1..season.episodes.coerceAtLeast(0)).map {
         actions[EpisodeKey(season.seasonNumber, it)] ?: EpisodeActionState.Available
     }
-    if (values.any { it is EpisodeActionState.Resolving }) return EpisodeActionState.Resolving
-    values.filterIsInstance<EpisodeActionState.Downloading>().firstOrNull()?.let { return it }
+    val queued = values.count { it is EpisodeActionState.Resolving }
+    val downloading = values.filterIsInstance<EpisodeActionState.Downloading>()
+    if (downloading.isNotEmpty()) {
+        return EpisodeActionState.Downloading(
+            jobIds = downloading.flatMap { it.jobIds },
+            finished = values.count {
+                it is EpisodeActionState.Completed || it is EpisodeActionState.Downloaded
+            },
+            queued = queued,
+        )
+    }
+    if (queued > 0) return EpisodeActionState.Resolving
     if (values.isNotEmpty() && values.all {
             it is EpisodeActionState.Completed || it is EpisodeActionState.Downloaded
         }

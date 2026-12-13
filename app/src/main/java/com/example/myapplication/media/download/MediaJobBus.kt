@@ -13,6 +13,12 @@ data class MediaJobProgress(
     val error: String? = null,
 )
 
+/** Общий процент по нескольким загрузкам: уже скачанные серии идут за 100, ждущие очереди — за 0. */
+fun overallDownloadPercent(active: List<Int>, finished: Int = 0, queued: Int = 0): Int {
+    val count = active.size + finished + queued
+    return if (count == 0) 0 else (active.sum() + finished * 100) / count
+}
+
 /** In-memory job progress bus for MediaDownloadWorker ↔ UI. */
 object MediaJobBus {
     private val flows = ConcurrentHashMap<String, MutableStateFlow<MediaJobProgress>>()
