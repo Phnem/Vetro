@@ -158,3 +158,11 @@ npx wrangler d1 execute vetro-books --remote --yes --file ..\..\media-dictionary
 ```
 
 Не `-Publish`: у media нет телефонного индекса и манифеста. Идентификаторы стабильны (`A`/`M`/`S` + номер), числовой ключ FTS `n` = номер + 0 / 10 000 000 / 20 000 000.
+
+### Игры (games)
+
+Базу собирает `scripts/build_games_server.py` (команда в его описании), таблицы грузятся так же: `*_next`, потом `swap.sql`.
+Обложки залиты в R2 2026-12-13 (349 220 игр, `covers/games/{small|large}/{id}.avif`), список —
+`game-dictionary/cloud/out/server/covers-uploaded.txt`. При пересборке базы **передавайте его в `--uploaded`**, иначе
+отметки `f & 1` пропадут и приложение вернётся к ссылкам на источники. Новые обложки заливаются тем же временным Worker;
+отметить их без пересборки: `UPDATE games SET f = f | 1 WHERE n IN (…)`.
