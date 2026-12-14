@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -118,11 +119,16 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
-        <!-- WorkManager setForegroundAsync → dataSync (MediaDownloadWorker) -->
+        <!-- WorkManager setForegroundAsync (MediaDownloadWorker): specialUse на Android 14+, потому
+             что dataSync там ограничен шестью часами в сутки; dataSync на 10–13, где лимита нет. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
-            tools:node="merge" />
+            android:foregroundServiceType="dataSync|specialUse"
+            tools:node="merge">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Downloads videos the user picked, including BitTorrent downloads that wait for peers and cannot fit into a daily time limit" />
+        </service>
 
         <service
             android:name="com.example.myapplication.audiobooks.playback.AudiobookPlaybackService"

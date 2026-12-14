@@ -77,14 +77,19 @@ class MediaDownloadWorker(
             reportedPercent.coerceAtLeast(0),
         )
         val notificationId = DownloadNotifications.idFor(jobId)
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(
+        // Тип должен быть объявлен у SystemForegroundService в манифесте, иначе запуск падает.
+        return when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> ForegroundInfo(
+                notificationId,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> ForegroundInfo(
                 notificationId,
                 notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
             )
-        } else {
-            ForegroundInfo(notificationId, notification)
+            else -> ForegroundInfo(notificationId, notification)
         }
     }
 
