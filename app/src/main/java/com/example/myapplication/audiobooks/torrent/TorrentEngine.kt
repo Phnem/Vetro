@@ -1,6 +1,7 @@
 package com.example.myapplication.audiobooks.torrent
 
 import android.content.Context
+import android.util.Log
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -70,16 +71,12 @@ class TorrentEngine(private val root: File) {
 
         override fun alert(alert: Alert<*>) {
             runCatching {
-                if (alert is SaveResumeDataAlert) {
-                    val params = alert.params()
-                    val hash = params.infoHashes.v1.toHex()
-                    val waiting = resumeRequests.remove(hash) ?: return
-                    writeResumeData(File(params.savePath), hash, params)
-                    waiting.countDown()
-                } else if (alert is TorrentAlert<*>) {
-                    resumeRequests.remove(alert.handle().infoHash().toHex())?.countDown()
-                }
-            }
+                val torrent = (alert as? TorrentAlert<*>)?.handle() ?: return
+                val hash = torrent.infoHash().toHex()
+                val waiting = resumeRequests.remove(hash) ?: return
+                if (alert is SaveResumeDataAlert) writeResumeData(File(torrent.savePath()), hash, alert.params())
+                waiting.countDown()
+            }.onFailure { Log.w(TAG, "resume data not saved", it) }
         }
     }
 
@@ -218,6 +215,7 @@ class TorrentEngine(private val root: File) {
         runCatching { session.find(Sha1Hash.parseHex(hash))?.status()?.isFinished == true }.getOrDefault(false)
 
     companion object {
+        private const val TAG = "TorrentEngine"
         private const val UPLOAD_LIMIT_BYTES = 64 * 1024
         private const val MAGNET_TIMEOUT_SEC = 45
         private const val REQUEST_TIMEOUT_SEC = 10
