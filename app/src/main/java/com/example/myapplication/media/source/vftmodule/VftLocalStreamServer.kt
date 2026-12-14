@@ -189,57 +189,61 @@ class VftLocalStreamServer(
             val mimeType = mimeForVideo(fileName)
 
             val handle = torrentEngine.startStreaming(info, fileIndex)
-            val diskFile = torrentEngine.fileOnDisk(handle, fileIndex)
+            try {
+                val diskFile = torrentEngine.fileOnDisk(handle, fileIndex)
 
-            // Разбор Range (bytes=start-end)
-            var rangeStart = 0L
-            var rangeEnd = totalSize - 1
-            var isPartial = false
+                // Разбор Range (bytes=start-end)
+                var rangeStart = 0L
+                var rangeEnd = totalSize - 1
+                var isPartial = false
 
-            if (!rangeHeader.isNullOrBlank() && rangeHeader.startsWith("bytes=")) {
-                val rangeVal = rangeHeader.removePrefix("bytes=").trim()
-                val dashIdx = rangeVal.indexOf('-')
-                if (dashIdx >= 0) {
-                    val sStr = rangeVal.substring(0, dashIdx).trim()
-                    val eStr = rangeVal.substring(dashIdx + 1).trim()
-                    if (sStr.isNotEmpty()) rangeStart = sStr.toLongOrNull() ?: 0L
-                    if (eStr.isNotEmpty()) rangeEnd = eStr.toLongOrNull() ?: (totalSize - 1)
-                    isPartial = true
+                if (!rangeHeader.isNullOrBlank() && rangeHeader.startsWith("bytes=")) {
+                    val rangeVal = rangeHeader.removePrefix("bytes=").trim()
+                    val dashIdx = rangeVal.indexOf('-')
+                    if (dashIdx >= 0) {
+                        val sStr = rangeVal.substring(0, dashIdx).trim()
+                        val eStr = rangeVal.substring(dashIdx + 1).trim()
+                        if (sStr.isNotEmpty()) rangeStart = sStr.toLongOrNull() ?: 0L
+                        if (eStr.isNotEmpty()) rangeEnd = eStr.toLongOrNull() ?: (totalSize - 1)
+                        isPartial = true
+                    }
                 }
+
+                if (rangeStart > rangeEnd || rangeStart >= totalSize) {
+                    sendRangeNotSatisfiable(out, totalSize)
+                    return
+                }
+
+                val contentLength = rangeEnd - rangeStart + 1
+
+                // Отправка HTTP-заголовков
+                if (isPartial) {
+                    out.write("HTTP/1.1 206 Partial Content\r\n".toByteArray())
+                    out.write("Content-Range: bytes $rangeStart-$rangeEnd/$totalSize\r\n".toByteArray())
+                } else {
+                    out.write("HTTP/1.1 200 OK\r\n".toByteArray())
+                }
+
+                out.write("Content-Type: $mimeType\r\n".toByteArray())
+                out.write("Content-Length: $contentLength\r\n".toByteArray())
+                out.write("Accept-Ranges: bytes\r\n".toByteArray())
+                out.write("Connection: keep-alive\r\n".toByteArray())
+                out.write("\r\n".toByteArray())
+                out.flush()
+
+                // Передача байтов с ожиданием кусков (awaitPiece)
+                streamFileRange(
+                    handle = handle,
+                    diskFile = diskFile,
+                    fileOffset = fileOffset,
+                    pieceLength = pieceLength,
+                    rangeStart = rangeStart,
+                    contentLength = contentLength,
+                    out = out,
+                )
+            } finally {
+                torrentEngine.stopReading(hash)
             }
-
-            if (rangeStart > rangeEnd || rangeStart >= totalSize) {
-                sendRangeNotSatisfiable(out, totalSize)
-                return
-            }
-
-            val contentLength = rangeEnd - rangeStart + 1
-
-            // Отправка HTTP-заголовков
-            if (isPartial) {
-                out.write("HTTP/1.1 206 Partial Content\r\n".toByteArray())
-                out.write("Content-Range: bytes $rangeStart-$rangeEnd/$totalSize\r\n".toByteArray())
-            } else {
-                out.write("HTTP/1.1 200 OK\r\n".toByteArray())
-            }
-
-            out.write("Content-Type: $mimeType\r\n".toByteArray())
-            out.write("Content-Length: $contentLength\r\n".toByteArray())
-            out.write("Accept-Ranges: bytes\r\n".toByteArray())
-            out.write("Connection: keep-alive\r\n".toByteArray())
-            out.write("\r\n".toByteArray())
-            out.flush()
-
-            // Передача байтов с ожиданием кусков (awaitPiece)
-            streamFileRange(
-                handle = handle,
-                diskFile = diskFile,
-                fileOffset = fileOffset,
-                pieceLength = pieceLength,
-                rangeStart = rangeStart,
-                contentLength = contentLength,
-                out = out,
-            )
         }
     }
 

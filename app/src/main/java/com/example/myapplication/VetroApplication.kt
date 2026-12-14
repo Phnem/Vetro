@@ -2,6 +2,12 @@ package com.example.myapplication
 
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import android.app.Application
+import android.os.Environment
+import android.util.Log
+import com.example.myapplication.media.StorageCleanup
+import com.example.myapplication.media.download.DownloadJobStore
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -24,6 +30,9 @@ class VetroApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        val startedAt = System.currentTimeMillis()
+        // Прошлые онлайн-просмотры торрентов убираются с дороги раньше, чем кто-то начнёт новый.
+        StorageCleanup.retireStreams(filesDir, cacheDir)
         com.example.myapplication.security.AppLockManager.get(this)
         startKoin {
             androidContext(this@VetroApplication)
@@ -49,6 +58,7 @@ class VetroApplication : Application(), SingletonImageLoader.Factory {
         // Учёт сессий для напоминания о поддержке: подписка на ProcessLifecycleOwner — на главном потоке,
         // до первого onStart; сама работа — только на событиях, без таймеров и фона.
         koin.get<com.example.myapplication.support.SupportReminderManager>().start()
+        koin.get<AppScope>().launch(Dispatchers.IO) { cleanUpStorage(startedAt) }
         koin.get<AppScope>().launch {
             delay(DEFERRED_STARTUP_MS)
             WorkManager.getInstance(this@VetroApplication).cancelUniqueWork("AiRecommendationWork")
@@ -66,6 +76,17 @@ class VetroApplication : Application(), SingletonImageLoader.Factory {
             )
             koin.get<com.example.myapplication.update.AppUpdateManager>().refreshInBackground()
         }
+    }
+
+    private fun cleanUpStorage(startedAt: Long) {
+        runCatching {
+            StorageCleanup.emptyTrash(cacheDir)
+            val movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return
+            val liveDirs = DownloadJobStore.from(this).all()
+                .map { File(it.outDir).absolutePath }
+                .toSet()
+            StorageCleanup.removeStaleDownloads(movies, liveDirs, startedAt)
+        }.onFailure { Log.w("VetroApplication", "Storage cleanup failed", it) }
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {

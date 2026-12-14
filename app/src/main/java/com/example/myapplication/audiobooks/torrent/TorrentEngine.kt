@@ -56,6 +56,8 @@ class TorrentEngine(private val root: File) {
             } ?: throw IOException("torrent metadata unavailable")
             val info = TorrentInfo(bytes)
             val hash = info.infoHash().toHex()
+            // Видео качает в кэш, а кэш система может стереть в любой момент.
+            metaDir.mkdirs()
             File(metaDir, "$hash.torrent").writeBytes(bytes)
             infos[hash] = info
             info

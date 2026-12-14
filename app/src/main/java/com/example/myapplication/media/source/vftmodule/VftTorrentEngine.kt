@@ -3,6 +3,7 @@ package com.example.myapplication.media.source.vftmodule
 import android.content.Context
 import com.example.myapplication.audiobooks.torrent.TorrentEngine
 import com.example.myapplication.audiobooks.torrent.TorrentLink
+import com.example.myapplication.media.StorageCleanup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -25,12 +26,21 @@ class VftTorrentEngine(
     val rootDir: File,
 ) {
     constructor(context: Context, client: OkHttpClient) : this(
-        engine = TorrentEngine(File(context.filesDir, "video/torrents").apply { mkdirs() }),
+        engine = TorrentEngine(StorageCleanup.streamCacheDir(context.cacheDir).apply { mkdirs() }),
         client = client,
         rootDir = File(context.filesDir, "video/torrents").apply { mkdirs() },
     )
 
     private val sourcesDir = File(rootDir, ".meta").apply { mkdirs() }
+
+    /** Раздачи, открытые для просмотра: хеш → смотримый файл. */
+    private val streamed = HashMap<String, Int>()
+
+    /** Хеш → сколько соединений плеера сейчас читает раздачу. */
+    private val readers = HashMap<String, Int>()
+
+    /** Раздачи, из которых идёт загрузка на диск: их просмотр не трогает. */
+    private val downloading = HashSet<String>()
 
     /**
      * Загружает метаданные торрента по magnet или ссылке на .torrent.
@@ -79,14 +89,22 @@ class VftTorrentEngine(
     }
 
     /** Качает файл раздачи на диск целиком, как обычный клиент (см. [VftTorrentDownloader]). */
-    fun startDownload(info: TorrentInfo, fileIndex: Int, workDir: File?): TorrentHandle =
-        engine.ensureDownload(info, fileIndex, workDir)
+    @Synchronized
+    fun startDownload(info: TorrentInfo, fileIndex: Int, workDir: File?): TorrentHandle {
+        downloading += info.infoHash().toHex()
+        return engine.ensureDownload(info, fileIndex, workDir)
+    }
 
     fun fileBytesDone(handle: TorrentHandle, fileIndex: Int): Long = engine.fileBytesDone(handle, fileIndex)
     fun peerCount(handle: TorrentHandle): Int = engine.peerCount(handle)
     fun flush(handle: TorrentHandle) = engine.flush(handle)
     fun stopFile(handle: TorrentHandle, fileIndex: Int) = engine.stopFile(handle, fileIndex)
-    fun release(hash: Sha1Hash, deleteFiles: Boolean) = engine.release(hash, deleteFiles)
+    @Synchronized
+    fun release(hash: Sha1Hash, deleteFiles: Boolean) {
+        downloading -= hash.toHex()
+        streamed -= hash.toHex()
+        engine.release(hash, deleteFiles)
+    }
     fun awaitReleased(hash: Sha1Hash) = engine.awaitReleased(hash)
 
     /**
@@ -148,11 +166,37 @@ class VftTorrentEngine(
     /**
      * Запускает последовательную загрузку выбранного видеофайла [fileIndex].
      * Все остальные файлы раздачи игнорируются, экономя трафик и место на диске.
+     * Каждый вызов нужно закрыть [stopReading].
      */
+    @Synchronized
     fun startStreaming(info: TorrentInfo, fileIndex: Int): TorrentHandle {
+        val key = info.infoHash().toHex()
+        dropIdleStreams(key, fileIndex)
         val handle = engine.ensure(info, setOf(fileIndex))
         engine.focus(handle, fileIndex)
+        streamed[key] = fileIndex
+        readers[key] = (readers[key] ?: 0) + 1
         return handle
+    }
+
+    /** Соединение плеера с раздачей [infoHash] закрыто. */
+    @Synchronized
+    fun stopReading(infoHash: String) {
+        val key = infoHash.lowercase()
+        val left = (readers[key] ?: 1) - 1
+        if (left > 0) readers[key] = left else readers.remove(key)
+    }
+
+    /** В кэше лежит только то, что смотрят сейчас: прошлое видео снимается вместе с файлами. */
+    private fun dropIdleStreams(key: String, fileIndex: Int) {
+        streamed.filter { (hash, file) ->
+            (hash != key || file != fileIndex) && hash !in readers && hash !in downloading
+        }.keys.toList().forEach { hash ->
+            val id = Sha1Hash.parseHex(hash)
+            engine.release(id, deleteFiles = true)
+            engine.awaitReleased(id)
+            streamed.remove(hash)
+        }
     }
 
     /**
