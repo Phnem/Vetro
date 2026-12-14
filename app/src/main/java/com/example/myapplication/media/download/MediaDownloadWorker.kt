@@ -7,6 +7,7 @@ import android.os.Build
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.example.myapplication.media.source.SanitizeHeaders
@@ -126,6 +127,13 @@ class MediaDownloadWorker(
                 DownloadControl.deletePartials(applicationContext, recordFromInput(jobId))
                 MediaJobBus.setStatus(jobId, "cancelled")
             }
+            // Раньше прочих веток: перезапуск от WorkManager мог уже переписать состояние.
+            stoppedByDailyLimit() -> {
+                val paused = record.pausedByDailyLimit()
+                jobStore.save(paused)
+                MediaJobBus.setStatus(jobId, "paused")
+                DownloadNotifications.showPausedByDailyLimit(applicationContext, paused)
+            }
             record.state == DownloadJobState.PAUSED -> MediaJobBus.setStatus(jobId, "paused")
             record.state == DownloadJobState.RUNNING -> {
                 jobStore.update(jobId) { it.copy(state = DownloadJobState.QUEUED) }
@@ -134,6 +142,11 @@ class MediaDownloadWorker(
         }
         Log.i(TAG, "Download stopped: ${outFile.name} state=${record?.state}")
     }
+
+    /** WorkManager сам гасит службу по таймауту Android и останавливает загрузку с этой причиной. */
+    private fun stoppedByDailyLimit(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            stopReason == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val jobId = inputData.getString(KEY_JOB_ID) ?: return@withContext Result.failure()

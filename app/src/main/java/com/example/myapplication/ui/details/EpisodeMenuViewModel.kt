@@ -799,7 +799,11 @@ class EpisodeMenuViewModel(
                     )
                     observeJob(key, jobId.value)
                     // Слот занят, пока загрузка идёт; пауза и отмена освобождают его следующей серии.
-                    MediaJobBus.flow(jobId.value).first { it.status in SLOT_FREE_STATES }
+                    // Пауза по квоте Android слот держит: следующая серия в фоне тоже не пошла бы.
+                    val jobStore = DownloadJobStore.from(getApplication())
+                    MediaJobBus.flow(jobId.value).first {
+                        it.status in SLOT_FREE_STATES && !jobStore.waitsForForeground(jobId.value)
+                    }
                 }.onFailure {
                     val message = it.message ?: "Download failed"
                     setAction(key, EpisodeActionState.Failed(message))

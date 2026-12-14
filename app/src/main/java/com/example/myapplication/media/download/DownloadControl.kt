@@ -13,7 +13,8 @@ import java.io.File
 object DownloadControl {
 
     fun start(context: Context, record: DownloadJobRecord) {
-        DownloadJobStore.from(context).save(record.copy(state = DownloadJobState.QUEUED))
+        DownloadJobStore.from(context)
+            .save(record.copy(state = DownloadJobState.QUEUED, waitsForForeground = false))
         MediaJobBus.clearCancel(record.jobId)
         MediaJobBus.setStatus(record.jobId, "queued")
         DownloadNotifications.dismissPaused(context, record.jobId)
@@ -51,6 +52,13 @@ object DownloadControl {
     fun resume(context: Context, jobId: String) {
         val record = DownloadJobStore.from(context).read(jobId) ?: return
         start(context, record)
+    }
+
+    /** Приложение снова на экране: квота сброшена, остановленные по ней загрузки идут дальше. */
+    fun resumeWaitingForForeground(context: Context) {
+        DownloadJobStore.from(context).all()
+            .filter { it.waitsForForeground && it.state == DownloadJobState.PAUSED }
+            .forEach { start(context, it) }
     }
 
     fun cancel(context: Context, jobId: String) {

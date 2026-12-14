@@ -38,6 +38,26 @@ object DownloadNotifications {
         runCatching { manager(context).notify(PAUSED_TAG, idFor(record.jobId), notification) }
     }
 
+    /**
+     * Android исчерпал квоту фоновой загрузки. Кнопки «Продолжить» здесь нет: пока приложение не
+     * открыли, загрузка всё равно не пойдёт, а после открытия продолжится сама.
+     */
+    fun showPausedByDailyLimit(context: Context, record: DownloadJobRecord) {
+        val message = text("Лимит фоновой загрузки Android", record.episode, record.percent) +
+            ". Откройте Vetro — загрузка продолжится"
+        val builder = builder(context)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .addAction(0, "Отменить", action(context, ACTION_CANCEL, record.jobId))
+        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { launch ->
+            builder.setContentIntent(
+                PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_IMMUTABLE),
+            )
+        }
+        runCatching { manager(context).notify(PAUSED_TAG, idFor(record.jobId), builder.build()) }
+    }
+
     fun dismissPaused(context: Context, jobId: String) {
         runCatching { manager(context).cancel(PAUSED_TAG, idFor(jobId)) }
     }

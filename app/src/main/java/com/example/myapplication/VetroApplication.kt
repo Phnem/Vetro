@@ -16,6 +16,10 @@ import coil3.disk.directory
 import coil3.memory.MemoryCache
 import okio.Path.Companion.toOkioPath
 import androidx.work.WorkManager
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.example.myapplication.media.download.DownloadControl
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import kotlinx.coroutines.launch
@@ -59,6 +63,16 @@ class VetroApplication : Application(), SingletonImageLoader.Factory {
         // до первого onStart; сама работа — только на событиях, без таймеров и фона.
         koin.get<com.example.myapplication.support.SupportReminderManager>().start()
         koin.get<AppScope>().launch(Dispatchers.IO) { cleanUpStorage(startedAt) }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) {
+                    koin.get<AppScope>().launch(Dispatchers.IO) {
+                        runCatching { DownloadControl.resumeWaitingForForeground(this@VetroApplication) }
+                            .onFailure { Log.w("VetroApplication", "Download resume failed", it) }
+                    }
+                }
+            },
+        )
         koin.get<AppScope>().launch {
             delay(DEFERRED_STARTUP_MS)
             WorkManager.getInstance(this@VetroApplication).cancelUniqueWork("AiRecommendationWork")

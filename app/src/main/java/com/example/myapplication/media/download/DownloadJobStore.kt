@@ -22,7 +22,15 @@ data class DownloadJobRecord(
     val candidatesJson: String = "",
     val state: DownloadJobState = DownloadJobState.QUEUED,
     val percent: Int = 0,
-)
+    /** На паузу поставил Android: кончилась квота фоновой загрузки. Продолжится при открытии приложения. */
+    val waitsForForeground: Boolean = false,
+) {
+    /**
+     * Android 15+ даёт фоновым загрузкам 6 часов в сутки и сбрасывает счёт, когда приложение
+     * открывают, поэтому до этого момента продолжать бесполезно.
+     */
+    fun pausedByDailyLimit() = copy(state = DownloadJobState.PAUSED, waitsForForeground = true)
+}
 
 enum class DownloadStart { RUN, STAY_PAUSED, PAUSE_AFTER_CRASH }
 
@@ -43,6 +51,8 @@ fun decideDownloadStart(state: DownloadJobState?, runAttempt: Int): DownloadStar
 class DownloadJobStore(private val dir: File) {
 
     fun read(jobId: String): DownloadJobRecord? = synchronized(LOCK) { load(file(jobId)) }
+
+    fun waitsForForeground(jobId: String): Boolean = read(jobId)?.waitsForForeground == true
 
     fun all(): List<DownloadJobRecord> = synchronized(LOCK) {
         dir.listFiles { file -> file.extension == "json" }.orEmpty().mapNotNull(::load)

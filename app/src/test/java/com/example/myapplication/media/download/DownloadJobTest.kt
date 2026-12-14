@@ -31,6 +31,21 @@ class DownloadJobTest {
     }
 
     @Test
+    fun `download stopped by the daily limit waits for the app to be opened`() {
+        val store = DownloadJobStore(folder.newFolder())
+        store.save(record().copy(state = DownloadJobState.RUNNING, percent = 40))
+        assertFalse(store.waitsForForeground("a1"))
+
+        store.save(store.read("a1")!!.pausedByDailyLimit())
+
+        assertTrue(store.waitsForForeground("a1"))
+        assertEquals(DownloadJobState.PAUSED, store.read("a1")?.state)
+        assertEquals(40, store.read("a1")?.percent)
+        // Фоновый перезапуск от WorkManager такую загрузку не поднимает.
+        assertEquals(DownloadStart.STAY_PAUSED, decideDownloadStart(store.read("a1")?.state, 1))
+    }
+
+    @Test
     fun `update does not bring back a cancelled download`() {
         val store = DownloadJobStore(folder.newFolder())
         store.save(record())
