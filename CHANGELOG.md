@@ -21,8 +21,6 @@ App version: `v3.8.8-Alpha`. Android version code: `388`.
 
 - While a torrent file is being copied to the Movies folder, it needs twice its size in free space.
 - The storage and crash fixes were not checked on the Samsung phone where the problems were seen.
-- In tests on a phone, adding a torrent over a file already on disk sometimes stopped responding inside the torrent library (about one run in eight). The previous version's code did the same.
-
 ## v3.8.7-Alpha — December 13, 2026
 
 App version: `v3.8.7-Alpha`. Android version code: `387`.

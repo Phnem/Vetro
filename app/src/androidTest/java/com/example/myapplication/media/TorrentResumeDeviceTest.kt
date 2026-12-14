@@ -10,19 +10,22 @@ import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
+import org.libtorrent4j.TorrentStatus
 
 /**
  * Состояние раздачи переживает её снятие: после повторного запуска скачанное не перепроверяется.
  * Видно это по испорченному файлу того же размера — перепроверка заметила бы подмену, а с
  * записанным состоянием движок верит тому, что уже проверил.
  *
- * Примерно один прогон из восьми зависает внутри libtorrent, когда раздачу добавляют поверх уже
- * лежащего файла: так было и до сохранения состояния. Тогда прогон надо повторить.
+ * На телефоне с выключенным экраном прошивка может заморозить тестовый процесс на минуты (MIUI
+ * Greeze делает это периодически) — прогон стоит, пока экран не разбудят и приложение не выведут
+ * вперёд. Поэтому ожидания считаются попытками, а не по часам: после разморозки они продолжаются.
  */
 @RunWith(AndroidJUnit4::class)
 class TorrentResumeDeviceTest {
@@ -65,6 +68,13 @@ class TorrentResumeDeviceTest {
         val second = engine.ensureDownload(info, 0, dir)
         assertEquals("состояние не подхвачено", SIZE.toLong(), waitForBytes(engine, second))
         stop(second)
+
+        // Контроль: без записанного состояния тот же испорченный файл перепроверяется и не засчитан.
+        assertTrue(resume.delete())
+        val third = engine.ensureDownload(info, 0, dir)
+        waitForCheck(third)
+        assertEquals("подмена не замечена", 0L, engine.fileBytesDone(third, 0))
+        stop(third)
     }
 
     /**
@@ -89,18 +99,27 @@ class TorrentResumeDeviceTest {
     }
 
     private fun waitForBytes(engine: TorrentEngine, handle: TorrentHandle): Long {
-        val end = System.currentTimeMillis() + 8_000
         var done = 0L
-        while (System.currentTimeMillis() < end) {
+        repeat(ATTEMPTS) {
             done = engine.fileBytesDone(handle, 0)
-            if (done >= SIZE) break
-            Thread.sleep(200)
+            if (done >= SIZE) return done
+            Thread.sleep(STEP_MS)
         }
         return done
+    }
+
+    private fun waitForCheck(handle: TorrentHandle) {
+        repeat(ATTEMPTS) {
+            if (handle.status().state() == TorrentStatus.State.DOWNLOADING) return
+            Thread.sleep(STEP_MS)
+        }
+        fail("проверка файла не закончилась")
     }
 
     private companion object {
         const val SIZE = 4 * 1024 * 1024
         const val PIECE = 64 * 1024
+        const val ATTEMPTS = 40
+        const val STEP_MS = 200L
     }
 }
