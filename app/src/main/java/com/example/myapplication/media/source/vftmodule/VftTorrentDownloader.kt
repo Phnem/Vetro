@@ -75,6 +75,7 @@ class VftTorrentDownloader(
             var lastDone = -1L
             var lastMovedAt = System.currentTimeMillis()
             var lastPercent = -1
+            var lastSavedAt = lastMovedAt
             while (true) {
                 checkCancelled()
                 // Снятую раздачу трогать нельзя: обращение к мёртвому handle роняет процесс.
@@ -87,6 +88,11 @@ class VftTorrentDownloader(
                     onProgress(percent)
                 }
                 val now = System.currentTimeMillis()
+                // Процесс могут убить в любой момент: состояние записывается по ходу загрузки.
+                if (now - lastSavedAt > RESUME_SAVE_MS) {
+                    lastSavedAt = now
+                    engine.saveResumeData(handle)
+                }
                 if (done > lastDone) {
                     lastDone = done
                     lastMovedAt = now
@@ -98,6 +104,8 @@ class VftTorrentDownloader(
                 delay(POLL_MS)
             }
             engine.flush(handle)
+            // Перенос в общую память могут прервать паузой: тогда продолжать сразу с него.
+            engine.saveResumeData(handle, RESUME_WAIT_MS)
             val source = engine.fileOnDisk(handle, target.index)
             val saveDir = File(handle.savePath())
             val last = releaseSlot(hashKey, target.index)
@@ -145,6 +153,7 @@ class VftTorrentDownloader(
         // Под тем же замком, что и запуск: иначе раздачу сняли бы из-под только что начатой серии.
         val saveDir = runCatching { File(handle.savePath()) }.getOrNull()
         if (releaseSlot(hashKey, fileIndex)) {
+            if (keep) engine.saveResumeData(handle, RESUME_WAIT_MS)
             engine.release(hash, deleteFiles = !keep)
             runCatching {
                 engine.awaitReleased(hash)
@@ -199,6 +208,8 @@ class VftTorrentDownloader(
     private companion object {
         const val TAG = "VftTorrentDownloader"
         const val POLL_MS = 1_000L
+        const val RESUME_SAVE_MS = 30_000L
+        const val RESUME_WAIT_MS = 3_000L
         const val COPY_BUFFER_BYTES = 1024 * 1024
         const val BYTES_IN_GB = 1L shl 30
 

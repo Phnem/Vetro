@@ -4,8 +4,12 @@ import android.content.Context
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.libtorrent4j.AddTorrentParams
+import org.libtorrent4j.AlertListener
 import org.libtorrent4j.Priority
 import org.libtorrent4j.SessionManager
 import org.libtorrent4j.SessionParams
@@ -15,6 +19,10 @@ import org.libtorrent4j.TorrentFlags
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
 import org.libtorrent4j.SessionHandle
+import org.libtorrent4j.alerts.Alert
+import org.libtorrent4j.alerts.AlertType
+import org.libtorrent4j.alerts.SaveResumeDataAlert
+import org.libtorrent4j.alerts.TorrentAlert
 import org.libtorrent4j.swig.settings_pack
 import org.libtorrent4j.swig.torrent_flags_t
 
@@ -32,6 +40,9 @@ class TorrentEngine(private val root: File) {
     private val metaDir = File(root, ".meta").apply { mkdirs() }
     private val infos = ConcurrentHashMap<String, TorrentInfo>()
 
+    /** Хеш → кто ждёт записи состояния раздачи, см. [saveResumeData]. */
+    private val resumeRequests = ConcurrentHashMap<String, CountDownLatch>()
+
     private val session: SessionManager by lazy {
         SessionManager(false).apply {
             val settings = SettingsPack()
@@ -42,7 +53,58 @@ class TorrentEngine(private val root: File) {
             // Запрошенный блок молчащий пир держит 50 с (по умолчанию) — для потокового чтения это
             // минута тишины в книге; через 10 с блок уходит другому.
             settings.setInteger(settings_pack.int_types.request_timeout.swigValue(), REQUEST_TIMEOUT_SEC)
+            // Трекеры опрашиваются все сразу, а не по очереди до первого ответившего: раздающие
+            // находятся быстрее, а мёртвый первый трекер не задерживает остальные.
+            settings.setBoolean(settings_pack.bool_types.announce_to_all_trackers.swigValue(), true)
+            settings.setBoolean(settings_pack.bool_types.announce_to_all_tiers.swigValue(), true)
+            addListener(resumeDataListener)
             start(SessionParams(settings))
+        }
+    }
+
+    private val resumeDataListener = object : AlertListener {
+        override fun types() = intArrayOf(
+            AlertType.SAVE_RESUME_DATA.swig(),
+            AlertType.SAVE_RESUME_DATA_FAILED.swig(),
+        )
+
+        override fun alert(alert: Alert<*>) {
+            runCatching {
+                if (alert is SaveResumeDataAlert) {
+                    val params = alert.params()
+                    val hash = params.infoHashes.v1.toHex()
+                    val waiting = resumeRequests.remove(hash) ?: return
+                    writeResumeData(File(params.savePath), hash, params)
+                    waiting.countDown()
+                } else if (alert is TorrentAlert<*>) {
+                    resumeRequests.remove(alert.handle().infoHash().toHex())?.countDown()
+                }
+            }
+        }
+    }
+
+    /** Состояние лежит рядом с файлами раздачи и удаляется вместе с ними. */
+    private fun resumeFile(dir: File, hash: String) = File(dir, "$hash.resume")
+
+    private fun writeResumeData(dir: File, hash: String, params: AddTorrentParams) {
+        // Папки уже нет — раздачу успели стереть.
+        if (!dir.isDirectory) return
+        val tmp = File(dir, "$hash.resume.tmp")
+        tmp.writeBytes(AddTorrentParams.writeResumeDataBuf(params))
+        tmp.renameTo(resumeFile(dir, hash))
+    }
+
+    /**
+     * Записывает, что уже скачано: без этого после паузы или смерти процесса libtorrent заново
+     * перепроверяет все гигабайты. [waitMs] > 0 — дождаться записи перед снятием раздачи.
+     */
+    fun saveResumeData(handle: TorrentHandle, waitMs: Long = 0) {
+        runCatching {
+            if (!handle.isValid) return
+            val done = CountDownLatch(1)
+            resumeRequests[handle.infoHash().toHex()] = done
+            handle.saveResumeData(TorrentHandle.FLUSH_DISK_CACHE)
+            if (waitMs > 0) done.await(waitMs, TimeUnit.MILLISECONDS)
         }
     }
 
@@ -112,8 +174,12 @@ class TorrentEngine(private val root: File) {
         val priorities = Array(info.numFiles()) { if (it == fileIndex) Priority.DEFAULT else Priority.IGNORE }
         val dir = (saveDir ?: File(root, hash.toHex())).apply { mkdirs() }
         // Пустые флаги: раздача не auto-managed, очередь «3 активные загрузки» её не усыпит.
-        session.download(info, dir, null, priorities, null, torrent_flags_t())
-        return session.find(hash) ?: throw IOException("torrent did not start")
+        val resume = resumeFile(dir, hash.toHex()).takeIf { it.isFile }
+        session.download(info, dir, resume, priorities, null, torrent_flags_t())
+        val handle = session.find(hash) ?: throw IOException("torrent did not start")
+        // Из записанного состояния раздача могла вернуться остановленной.
+        if (resume != null) handle.resume()
+        return handle
     }
 
     /** Сколько байт файла [index] уже лежит на диске (считаются только проверенные куски). */

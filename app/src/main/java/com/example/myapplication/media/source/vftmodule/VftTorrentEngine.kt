@@ -98,6 +98,7 @@ class VftTorrentEngine(
     fun fileBytesDone(handle: TorrentHandle, fileIndex: Int): Long = engine.fileBytesDone(handle, fileIndex)
     fun peerCount(handle: TorrentHandle): Int = engine.peerCount(handle)
     fun flush(handle: TorrentHandle) = engine.flush(handle)
+    fun saveResumeData(handle: TorrentHandle, waitMs: Long = 0) = engine.saveResumeData(handle, waitMs)
     fun stopFile(handle: TorrentHandle, fileIndex: Int) = engine.stopFile(handle, fileIndex)
     @Synchronized
     fun release(hash: Sha1Hash, deleteFiles: Boolean) {
