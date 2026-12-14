@@ -5,6 +5,8 @@ import com.example.myapplication.data.models.WatchStatus
 import com.example.myapplication.domain.seasons.SeasonEpisode
 import com.example.myapplication.domain.seasons.SeasonEpisodesEntry
 import com.example.myapplication.domain.seasons.SeasonInfo
+import com.example.myapplication.network.EpisodeCheckMedia
+import com.example.myapplication.network.EpisodeCheckRelation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,10 +18,36 @@ class AbandonedTitleRulesTest {
     private val now = 100L * day
 
     @Test
-    fun idleThresholdIsThreeWeeks() {
-        assertFalse(AbandonedTitleRules.isIdleLongEnough(now - 20 * day, now))
-        assertTrue(AbandonedTitleRules.isIdleLongEnough(now - 21 * day, now))
-        assertFalse(AbandonedTitleRules.isIdleLongEnough(0L, now))
+    fun remindsOnlyBetweenThreeWeeksAndThreeMonths() {
+        val later = 200L * day
+        assertFalse(AbandonedTitleRules.isIdleForReminder(later - 20 * day, later))
+        assertTrue(AbandonedTitleRules.isIdleForReminder(later - 21 * day, later))
+        assertTrue(AbandonedTitleRules.isIdleForReminder(later - 90 * day, later))
+        // 18 недель: такое уже не напоминаем.
+        assertFalse(AbandonedTitleRules.isIdleForReminder(later - 126 * day, later))
+        assertFalse(AbandonedTitleRules.isIdleForReminder(0L, later))
+    }
+
+    private fun media(status: String, total: Int?, vararg relations: EpisodeCheckRelation) = EpisodeCheckMedia(
+        anilistId = 1, malId = 2, titleRomaji = "A", titleEnglish = null, format = "TV",
+        status = status, totalEpisodes = total, airedEpisodes = total ?: 0, relations = relations.toList(),
+    )
+
+    private fun sequel(format: String, aired: Int) =
+        EpisodeCheckRelation(anilistId = 3, relationType = "SEQUEL", format = format, status = "FINISHED",
+            totalEpisodes = aired, airedEpisodes = aired)
+
+    @Test
+    fun lastEpisodeOfFinishedTitleWithoutSequelIsTheEnd() {
+        val finale = SeasonEpisode(1, 12)
+        assertTrue(AbandonedTitleRules.isFinaleReached(media("FINISHED", 12), finale))
+        // Фильм-продолжение сериями не считается.
+        assertTrue(AbandonedTitleRules.isFinaleReached(media("FINISHED", 12, sequel("MOVIE", 1)), finale))
+        assertFalse(AbandonedTitleRules.isFinaleReached(media("FINISHED", 12, sequel("TV", 12)), finale))
+        assertFalse(AbandonedTitleRules.isFinaleReached(media("FINISHED", 12), SeasonEpisode(1, 11)))
+        assertFalse(AbandonedTitleRules.isFinaleReached(media("RELEASING", 12), finale))
+        assertFalse(AbandonedTitleRules.isFinaleReached(media("FINISHED", null), finale))
+        assertFalse(AbandonedTitleRules.isFinaleReached(media("FINISHED", 12), SeasonEpisode(2, 12)))
     }
 
     @Test

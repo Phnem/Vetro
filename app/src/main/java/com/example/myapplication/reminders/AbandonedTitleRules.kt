@@ -7,6 +7,7 @@ import com.example.myapplication.domain.seasons.SeasonEpisodesEntry
 import com.example.myapplication.domain.seasons.isAiringNow
 import com.example.myapplication.domain.seasons.latestSeasonEpisode
 import com.example.myapplication.domain.seasons.regularSeasons
+import com.example.myapplication.network.EpisodeCheckMedia
 
 /** Чем считается прогресс тайтла: серии (аниме, сериал) или главы (манга). */
 enum class ReminderUnit { EPISODES, CHAPTERS }
@@ -22,6 +23,10 @@ data class AbandonedCandidate(
     val position: String?,
     val lastActivityAt: Long,
     val idleDays: Int,
+    /** Место остановки по сериям; у манги null. */
+    val stoppedAt: SeasonEpisode? = null,
+    val anilistId: Int? = null,
+    val malId: Int? = null,
 )
 
 /** Что уже напоминали об одном тайтле. */
@@ -32,13 +37,16 @@ data class ReminderRecord(val lastAt: Long, val count: Int)
  * проверить тестами.
  *
  * Тайтл заброшен, если: просмотрено (прочитано) минимум [MIN_UNITS], с последней активности прошло
- * минимум [MIN_IDLE_DAYS], пользователь не отметил его «Просмотрено» или «Брошено», и ПОСЛЕ места
+ * от [MIN_IDLE_DAYS] до [MAX_IDLE_DAYS], пользователь не отметил его «Просмотрено» или «Брошено», и ПОСЛЕ места
  * остановки есть вышедший материал. Последнее и есть проверка «не закончился ли тайтл»: если
  * дальше смотреть нечего, напоминать не о чем.
  */
 object AbandonedTitleRules {
     const val MIN_UNITS = 2
     const val MIN_IDLE_DAYS = 21
+
+    /** Дальше этого простоя тайтл не «на паузе», а оставлен: напоминание только раздражает. */
+    const val MAX_IDLE_DAYS = 90
 
     /** Не чаще одного напоминания на всё приложение за это время. */
     const val GLOBAL_COOLDOWN_DAYS = 3
@@ -58,8 +66,8 @@ object AbandonedTitleRules {
     fun idleDays(lastActivityAt: Long, now: Long): Int =
         ((now - lastActivityAt).coerceAtLeast(0L) / DAY_MS).toInt()
 
-    fun isIdleLongEnough(lastActivityAt: Long, now: Long): Boolean =
-        lastActivityAt > 0L && idleDays(lastActivityAt, now) >= MIN_IDLE_DAYS
+    fun isIdleForReminder(lastActivityAt: Long, now: Long): Boolean =
+        lastActivityAt > 0L && idleDays(lastActivityAt, now) in MIN_IDLE_DAYS..MAX_IDLE_DAYS
 
     /** Явно завершённое или брошенное пользователем не трогаем. «Авто» (null) подходит. */
     fun isStatusEligible(status: WatchStatus?): Boolean =
@@ -99,6 +107,23 @@ object AbandonedTitleRules {
         if (own != null && watched.episode > own.episodes) return ahead && latest.season == watched.season
         return ahead
     }
+
+    /**
+     * Каталог говорит: тайтл закончен, серия [stoppedAt] в нём последняя и продолжения сериями нет.
+     * Страховка от расклада и счётчиков на телефоне: им случается насчитать лишнюю серию, и тогда
+     * напоминание звало «продолжить» досмотренное. Только для первого сезона — id тайтла указывает
+     * на него, а позиция в дальних сезонах к этой записи не относится.
+     */
+    fun isFinaleReached(media: EpisodeCheckMedia, stoppedAt: SeasonEpisode): Boolean {
+        val total = media.totalEpisodes ?: return false
+        if (stoppedAt.season != 1 || media.status != "FINISHED" || total <= 0) return false
+        if (stoppedAt.episode < total) return false
+        return media.relations.none {
+            it.relationType == "SEQUEL" && it.format in SERIES_FORMATS && it.airedEpisodes > 0
+        }
+    }
+
+    private val SERIES_FORMATS = setOf("TV", "TV_SHORT", "ONA")
 
     /** Для манги: вышедшего больше, чем прочитано. Неизвестное число = нет. */
     fun hasUnfinishedContent(released: Int?, done: Int): Boolean = released != null && released > done

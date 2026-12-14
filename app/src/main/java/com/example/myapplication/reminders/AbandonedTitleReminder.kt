@@ -13,6 +13,7 @@ import com.example.myapplication.domain.status.AutoWatchStatusResolver
 import com.example.myapplication.manga.data.MangaReadingStore
 import com.example.myapplication.media.progress.EpisodePlaybackStore
 import com.example.myapplication.network.AppLanguage
+import com.example.myapplication.network.EpisodeCheckMedia
 import kotlinx.coroutines.flow.first
 import java.util.Calendar
 
@@ -32,6 +33,9 @@ class AbandonedTitleReminder(
     private val autoStatus: AutoWatchStatusResolver,
     private val store: AbandonedReminderStore,
     private val notifier: AbandonedTitleNotifier,
+    /** Записи каталога по id тайтлов; пустой список — спросить не удалось. */
+    private val catalog: suspend (anilistIds: List<Int>, malIds: List<Int>) -> List<EpisodeCheckMedia> =
+        { _, _ -> emptyList() },
     private val now: () -> Long = System::currentTimeMillis,
     private val hourOfDay: () -> Int = { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
 ) {
@@ -69,7 +73,28 @@ class AbandonedTitleReminder(
             t,
         )
         found += mangaCandidates(titles.filter { it.mediaType == MediaType.MANGA }, history, t)
-        return AbandonedTitleRules.pick(found)
+        return AbandonedTitleRules.pick(withoutFinished(found))
+    }
+
+    /** Убирает досмотренные до финала по данным каталога, см. [AbandonedTitleRules.isFinaleReached]. */
+    private suspend fun withoutFinished(found: List<AbandonedCandidate>): List<AbandonedCandidate> {
+        val asked = found.filter { it.stoppedAt?.season == 1 }
+        if (asked.isEmpty()) return found
+        val media = catalog(
+            asked.mapNotNull { it.anilistId },
+            asked.filter { it.anilistId == null }.mapNotNull { it.malId },
+        )
+        return found.filterNot { candidate ->
+            val stoppedAt = candidate.stoppedAt ?: return@filterNot false
+            val entry = media.firstOrNull {
+                if (candidate.anilistId != null) {
+                    it.anilistId == candidate.anilistId
+                } else {
+                    candidate.malId != null && it.malId == candidate.malId
+                }
+            } ?: return@filterNot false
+            AbandonedTitleRules.isFinaleReached(entry, stoppedAt)
+        }
     }
 
     private suspend fun episodeCandidates(
@@ -89,7 +114,7 @@ class AbandonedTitleReminder(
             val last = entries.values
                 .filter { it.watched || it.positionMs >= MEANINGFUL_WATCH_MS }
                 .maxOfOrNull { it.updatedAt } ?: return@mapNotNull null
-            if (!AbandonedTitleRules.isIdleLongEnough(last, t)) return@mapNotNull null
+            if (!AbandonedTitleRules.isIdleForReminder(last, t)) return@mapNotNull null
             val layout = layouts[anime.id]
             val seasons = layout.regularSeasons()
             val fromPlayback = watched.keys.maxWithOrNull(compareBy({ it.season }, { it.episode }))
@@ -118,6 +143,10 @@ class AbandonedTitleReminder(
                 position = if (multiSeason) "S${furthest.season} E${furthest.episode}" else "E${furthest.episode}",
                 lastActivityAt = last,
                 idleDays = AbandonedTitleRules.idleDays(last, t),
+                stoppedAt = furthest,
+                // Id сериала из TMDB к аниме-каталогу не относится.
+                anilistId = anime.anilistId.takeIf { anime.mediaType == MediaType.ANIME },
+                malId = anime.malId.takeIf { anime.mediaType == MediaType.ANIME },
             )
         }
     }
@@ -138,7 +167,7 @@ class AbandonedTitleReminder(
             if (!AbandonedTitleRules.hasUnfinishedContent(total, summary.readChapters)) return@mapNotNull null
             val last = progress[anime.id]?.values?.filter { it.read }?.maxOfOrNull { it.updatedAt }
                 ?: return@mapNotNull null
-            if (!AbandonedTitleRules.isIdleLongEnough(last, t)) return@mapNotNull null
+            if (!AbandonedTitleRules.isIdleForReminder(last, t)) return@mapNotNull null
             if (!AbandonedTitleRules.passesHistory(history.perTitle[anime.id], last, t)) return@mapNotNull null
             AbandonedCandidate(
                 animeId = anime.id,

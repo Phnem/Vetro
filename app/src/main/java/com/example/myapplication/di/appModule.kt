@@ -710,6 +710,20 @@ val appModule = module {
             autoStatus = get(),
             store = get(),
             notifier = get(),
+            catalog = { anilistIds, malIds ->
+                val repository = get<com.example.myapplication.data.repository.AnimeRepository>()
+                val byAnilist = if (anilistIds.isEmpty()) {
+                    emptyList()
+                } else {
+                    repository.episodeCheckByAnilistIds(anilistIds).getOrDefault(emptyList())
+                }
+                val byMal = if (malIds.isEmpty()) {
+                    emptyList()
+                } else {
+                    repository.episodeCheckByMalIds(malIds).getOrDefault(emptyList())
+                }
+                byAnilist + byMal
+            },
         )
     }
     single<MangaNotifier> { MangaNotifierImpl(context = androidContext()) }
