@@ -43,14 +43,31 @@ class StorageCleanupTest {
         val episode = File(orphan, "E001.mp4").withData()
         val torrent = File(orphan, ".torrent_1234abcd/pack/E002.mkv").withData()
         val part = File(orphan, "E002.candidate.part.mp4").withData()
-        val paused = File(live, ".torrent_1234abcd/pack/E001.mkv").withData()
+        val oldTorrent = File(live, ".torrent_1234abcd/pack/E001.mkv").withData()
+        val paused = File(live, "E003.candidate.part.mp4").withData()
 
         StorageCleanup.removeStaleDownloads(movies, setOf(live.absolutePath), Long.MAX_VALUE)
 
         assertTrue(episode.exists())
         assertFalse(torrent.exists())
         assertFalse(part.exists())
+        assertFalse(oldTorrent.exists())
         assertTrue(paused.exists())
+    }
+
+    @Test
+    fun `internal torrent data is kept only while its download exists`() {
+        val noBackup = temp.newFolder("no_backup")
+        val movies = temp.newFolder("movies")
+        val live = File(movies, "Vetro/Show/Season_2")
+        val gone = File(movies, "Vetro/Show/Season_1")
+        val kept = File(StorageCleanup.torrentDownloadDir(noBackup, live), ".torrent_1/E001.mkv").withData()
+        val orphan = File(StorageCleanup.torrentDownloadDir(noBackup, gone), ".torrent_2/E001.mkv").withData()
+
+        StorageCleanup.removeOrphanedTorrentDownloads(noBackup, setOf(live.absolutePath), Long.MAX_VALUE)
+
+        assertTrue(kept.exists())
+        assertFalse(orphan.exists())
     }
 
     @Test

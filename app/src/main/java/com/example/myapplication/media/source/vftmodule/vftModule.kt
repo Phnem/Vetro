@@ -71,5 +71,10 @@ val vftModule = module {
         )
     }
 
-    single { VftTorrentDownloader(engine = get<VftTorrentEngine>()) }
+    single {
+        VftTorrentDownloader(
+            engine = get<VftTorrentEngine>(),
+            noBackupDir = androidContext().noBackupFilesDir,
+        )
+    }
 }

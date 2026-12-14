@@ -6,6 +6,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.example.myapplication.media.StorageCleanup
 import java.io.File
 
 /** Запуск, пауза, продолжение и отмена загрузки — общие для экрана серий и уведомления. */
@@ -73,8 +74,7 @@ object DownloadControl {
         DownloadPartials.delete(DownloadPartials.episodeFile(outDir, record.episode))
         val shared = DownloadJobStore.from(context).all().any { it.outDir == record.outDir }
         if (!shared) {
-            outDir.listFiles { file -> file.isDirectory && file.name.startsWith(".torrent_") }
-                ?.forEach { it.deleteRecursively() }
+            StorageCleanup.torrentDownloadDir(context.noBackupFilesDir, outDir).deleteRecursively()
         }
     }
 

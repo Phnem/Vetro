@@ -81,10 +81,11 @@ class VetroApplication : Application(), SingletonImageLoader.Factory {
     private fun cleanUpStorage(startedAt: Long) {
         runCatching {
             StorageCleanup.emptyTrash(cacheDir)
-            val movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return
             val liveDirs = DownloadJobStore.from(this).all()
                 .map { File(it.outDir).absolutePath }
                 .toSet()
+            StorageCleanup.removeOrphanedTorrentDownloads(noBackupFilesDir, liveDirs, startedAt)
+            val movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return
             StorageCleanup.removeStaleDownloads(movies, liveDirs, startedAt)
         }.onFailure { Log.w("VetroApplication", "Storage cleanup failed", it) }
     }

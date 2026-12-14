@@ -1,6 +1,7 @@
 package com.example.myapplication.media.source.vftmodule
 
 import android.util.Log
+import com.example.myapplication.media.StorageCleanup
 import kotlinx.coroutines.delay
 import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TorrentHandle
@@ -16,7 +17,11 @@ import java.io.IOException
  * Один торрент-пак может качаться сразу под несколько серий: раздача снимается из сессии, только
  * когда не осталось ни одной активной серии из неё.
  */
-class VftTorrentDownloader(private val engine: VftTorrentEngine) {
+class VftTorrentDownloader(
+    private val engine: VftTorrentEngine,
+    /** Внутренняя память, где раздача качается: см. [StorageCleanup.torrentDownloadDir]. */
+    private val noBackupDir: File,
+) {
 
     /** hash → индексы файлов, которые сейчас кто-то качает. */
     private val active = HashMap<String, MutableSet<Int>>()
@@ -46,7 +51,15 @@ class VftTorrentDownloader(private val engine: VftTorrentEngine) {
 
         val hashKey = ref.infoHash.lowercase()
         val hash = info.infoHash()
-        val workDir = destination.parentFile?.let { File(it, ".torrent_${hashKey.take(8)}") }
+        val outDir = requireNotNull(destination.absoluteFile.parentFile)
+        val folder = ".torrent_${hashKey.take(8)}"
+        // Раньше раздача качалась прямо сюда, в общую память: остаток только занимает место.
+        File(outDir, folder).deleteRecursively()
+        val workDir = File(StorageCleanup.torrentDownloadDir(noBackupDir, outDir), folder)
+        // Пока файл переносится в общую память, на телефоне лежат обе его копии.
+        if (!workDir.exists() && noBackupDir.usableSpace < target.sizeBytes * 2) {
+            throw IOException(noSpaceMessage(target.sizeBytes * 2))
+        }
         val handle = synchronized(active) {
             active.getOrPut(hashKey) { mutableSetOf() }.add(target.index)
             engine.startDownload(info, target.index, workDir)
@@ -90,14 +103,19 @@ class VftTorrentDownloader(private val engine: VftTorrentEngine) {
             val last = releaseSlot(hashKey, target.index)
             finished = true
             if (last) {
-                // Никто больше не качает из этой раздачи: снимаем её и забираем файл переименованием.
+                // Никто больше не качает из этой раздачи: снимаем её и забираем файл.
                 engine.release(hash, deleteFiles = false)
                 engine.awaitReleased(hash)
-                moveInto(source, destination, target.sizeBytes)
+                try {
+                    moveInto(source, destination, target.sizeBytes, checkCancelled)
+                } catch (error: Throwable) {
+                    if (!keepPartial()) saveDir.deleteRecursively()
+                    throw error
+                }
                 saveDir.deleteRecursively()
             } else {
                 // Раздачу ещё качают под другие серии: файл из неё не вынимаем, берём копию.
-                source.copyTo(destination, overwrite = true)
+                copyInto(source, destination, checkCancelled)
                 if (destination.length() != target.sizeBytes) {
                     throw IOException("Файл скопирован не полностью")
                 }
@@ -137,24 +155,52 @@ class VftTorrentDownloader(private val engine: VftTorrentEngine) {
         }
     }
 
-    private fun moveInto(source: File, destination: File, expectedSize: Long) {
+    private fun moveInto(
+        source: File,
+        destination: File,
+        expectedSize: Long,
+        checkCancelled: () -> Unit,
+    ) {
         if (!source.isFile || source.length() != expectedSize) {
             throw IOException("Файл раздачи не найден на диске")
         }
         destination.parentFile?.mkdirs()
         if (destination.exists()) destination.delete()
+        // Из внутренней памяти в общую переименовать нельзя, поэтому обычно это копирование.
         if (!source.renameTo(destination)) {
-            source.copyTo(destination, overwrite = true)
-            source.delete()
+            copyInto(source, destination, checkCancelled)
         }
         if (destination.length() != expectedSize) {
             throw IOException("Файл перенесён не полностью")
         }
     }
 
+    /** Один поток и один открытый файл — так запись в общую память безопасна. */
+    private fun copyInto(source: File, destination: File, checkCancelled: () -> Unit) {
+        val folder = requireNotNull(destination.absoluteFile.parentFile)
+        folder.mkdirs()
+        if (folder.usableSpace < source.length()) throw IOException(noSpaceMessage(source.length()))
+        source.inputStream().use { input ->
+            destination.outputStream().use { output ->
+                val buffer = ByteArray(COPY_BUFFER_BYTES)
+                while (true) {
+                    checkCancelled()
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    output.write(buffer, 0, read)
+                }
+            }
+        }
+    }
+
+    private fun noSpaceMessage(neededBytes: Long): String =
+        "Не хватает места: нужно ${neededBytes / BYTES_IN_GB + 1} ГБ свободной памяти"
+
     private companion object {
         const val TAG = "VftTorrentDownloader"
         const val POLL_MS = 1_000L
+        const val COPY_BUFFER_BYTES = 1024 * 1024
+        const val BYTES_IN_GB = 1L shl 30
 
         /** Сколько раздача может не прибавлять ни байта, прежде чем это ошибка, а не ожидание пиров. */
         const val STALL_MS = 3 * 60_000L
