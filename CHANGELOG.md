@@ -1,5 +1,28 @@
 # Vetro changelog
 
+## v3.8.8-Alpha — December 14, 2026
+
+App version: `v3.8.8-Alpha`. Android version code: `388`.
+
+### Fixed
+
+- Watching a torrent no longer fills the phone's storage. Only the title being watched is kept, as cache, and what earlier versions left behind is removed on the first start.
+- A torrent download could crash the app on Android 17. Torrents are now downloaded into the app's own storage and copied to the Movies folder when the file is ready.
+- "You haven't watched it in a while" no longer offers to continue a title whose last episode is already watched and has no sequel series.
+- The same reminder is no longer sent for titles left for more than 90 days.
+
+### Changed
+
+- On Android 14 and newer, downloads are no longer cut off by the 6-hour daily limit for background work. Where the system still stops one for that reason, it is paused and continues when the app is opened.
+- A paused torrent download continues without checking everything already downloaded again.
+- Torrents ask all their trackers at once, so peers are found sooner.
+
+### Known limits
+
+- While a torrent file is being copied to the Movies folder, it needs twice its size in free space.
+- The storage and crash fixes were not checked on the Samsung phone where the problems were seen.
+- In tests on a phone, adding a torrent over a file already on disk sometimes stopped responding inside the torrent library (about one run in eight). The previous version's code did the same.
+
 ## v3.8.7-Alpha — December 13, 2026
 
 App version: `v3.8.7-Alpha`. Android version code: `387`.
