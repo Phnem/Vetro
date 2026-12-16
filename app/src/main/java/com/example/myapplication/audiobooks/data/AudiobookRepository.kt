@@ -407,6 +407,21 @@ class AudiobookRepository(
         )
     }
 
+    /** Произведение полки, у которого озвучки ещё нет (книга из каталога Vetro): из этого собирается его страница. */
+    suspend fun shelfWork(workId: WorkId): ShelfWork? = io {
+        q.workById(workId.value).executeAsOneOrNull()?.let { work ->
+            ShelfWork(
+                workId = workId,
+                title = work.title,
+                authors = decode(work.authors_json),
+                coverUrl = work.cover_url,
+                description = work.description,
+                genres = decode(work.genres_json),
+                year = work.year?.toInt(),
+            )
+        }
+    }
+
     /** Есть ли книга уже в библиотеке (чтобы не добирать метаданные повторно). */
     suspend fun inLibrary(workId: WorkId): Boolean = io {
         q.workById(workId.value).executeAsOneOrNull()?.in_library == 1L
@@ -589,6 +604,16 @@ data class LibraryBook(
     val local: Boolean,
     /** Добавлена пользователем сам (не просто избранное): с первой такой книгой дом — это библиотека. */
     val own: Boolean,
+)
+
+data class ShelfWork(
+    val workId: WorkId,
+    val title: String,
+    val authors: List<String>,
+    val coverUrl: String?,
+    val description: String?,
+    val genres: List<String>,
+    val year: Int?,
 )
 
 /** Своя книга, как она лежит в БД. */

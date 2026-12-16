@@ -60,6 +60,12 @@ class CatalogDetailsTest {
     }
 
     @Test
+    fun textFileMakesTheBookReadableEvenWithoutDetails() {
+        assertFalse(parse(full)!!.hasText)
+        assertTrue(parse("""{"id":"000000006","read":{"fmt":"epub","lang":"ru"}}""")!!.hasText)
+    }
+
+    @Test
     fun descriptionIsShownOnlyInTheInterfaceLanguage() {
         val ru = CatalogDetails(vid = "1", description = "Русская аннотация.", descriptionLang = "ru")
         val en = CatalogDetails(vid = "1", description = "English blurb.", descriptionLang = "en")

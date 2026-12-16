@@ -1,5 +1,7 @@
 package com.example.myapplication.audiobooks.ui.details
 
+import com.example.myapplication.audiobooks.data.CATALOG_SOURCE
+import com.example.myapplication.audiobooks.domain.model.WorkId
 import com.example.myapplication.utils.runSuspendCatching
 import com.example.myapplication.network.AppLanguage
 import kotlinx.coroutines.CancellationException
@@ -73,7 +75,7 @@ class BookDetailsViewModel(
     val state: StateFlow<BookDetailsState> = _state.asStateFlow()
 
     val favorite: StateFlow<Boolean> = _state
-        .map { it.opened?.workId }
+        .map { it.workId }
         .flatMapLatest { id -> id?.let(repository::isFavorite) ?: flowOf(false) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
@@ -155,7 +157,7 @@ class BookDetailsViewModel(
     fun searchCovers(query: String) = loadCovers(query.trim().takeIf { it.isNotEmpty() })
 
     private fun loadCovers(query: String?) {
-        val workId = _state.value.opened?.workId ?: return
+        val workId = _state.value.workId ?: return
         coverSearchJob?.cancel()
         _state.update { it.copy(coverPicker = it.coverPicker.copy(loading = true, query = query.orEmpty())) }
         coverSearchJob = viewModelScope.launch {
@@ -165,14 +167,14 @@ class BookDetailsViewModel(
     }
 
     fun pickCover(url: String) {
-        val workId = _state.value.opened?.workId ?: return
+        val workId = _state.value.workId ?: return
         val manager = covers ?: return
         _state.update { it.copy(coverPicker = it.coverPicker.copy(saving = true)) }
         viewModelScope.launch { finishCover(manager.choose(workId, url)) }
     }
 
     fun importCover(uri: android.net.Uri) {
-        val workId = _state.value.opened?.workId ?: return
+        val workId = _state.value.workId ?: return
         val manager = covers ?: return
         _state.update { it.copy(coverPicker = it.coverPicker.copy(saving = true)) }
         viewModelScope.launch { finishCover(manager.import(workId, uri)) }
@@ -209,6 +211,10 @@ class BookDetailsViewModel(
     fun retry() = _state.value.let { load(it.source, it.key) }
 
     fun listen(fromChapter: Int? = null) {
+        if (_state.value.source == CATALOG_SOURCE.value) {
+            listenToFoundNarration()
+            return
+        }
         val details = _state.value.details ?: return
         _state.update { it.copy(launching = true, launchFailed = false) }
         viewModelScope.launch {
@@ -224,12 +230,36 @@ class BookDetailsViewModel(
         }
     }
 
+    /** У книги каталога своей озвучки нет: играем ту, что нашлась у источников. */
+    private fun listenToFoundNarration() {
+        val book = _state.value.details?.book ?: return
+        _state.update { it.copy(launching = true, launchFailed = false) }
+        viewModelScope.launch {
+            val audio = _state.value.narrations.firstOrNull()
+                ?: search.sameWork(book.title, book.authors).minByOrNull { search.rank(it.ref.source) }
+            if (audio == null) {
+                _state.update { it.copy(launching = false) }
+                notice(BookNoticeKind.NoAudio)
+                return@launch
+            }
+            val result = launcher.play(audio)
+            _state.update { it.copy(launching = false, launchFailed = result != AudiobookLauncher.Result.Started) }
+        }
+    }
+
+    /** «Читать» нажали, а файла с текстом у книги нет. */
+    fun noText() = notice(BookNoticeKind.NoText)
+
     fun toggleFavorite() {
-        val work = _state.value.opened?.workId ?: return
+        val work = _state.value.workId ?: return
         viewModelScope.launch { repository.setFavorite(work, !favorite.value) }
     }
 
     private fun load(sourceId: String, key: String, allowFallback: Boolean = true) {
+        if (sourceId == CATALOG_SOURCE.value) {
+            loadShelfWork(key)
+            return
+        }
         if (sourceId == LOCAL_SOURCE_ID) {
             loadLocal(key)
             return
@@ -241,7 +271,7 @@ class BookDetailsViewModel(
         loadJob?.cancel()
         _state.update {
             it.copy(source = sourceId, sourceName = source.displayName, key = key, loading = true, error = false,
-                restricted = false, launchFailed = false, chapterTitles = emptyList())
+                restricted = false, launchFailed = false, chapterTitles = emptyList(), readId = null)
         }
         loadJob = viewModelScope.launch {
             val r = source.details(SourceBookRef(source.id, key))
@@ -266,7 +296,7 @@ class BookDetailsViewModel(
             // Автор и чтец — как их поправил пользователь, а не как написал сайт.
             val shown = details.copy(book = repository.withPeople(opened, details.book))
             _state.update { it.copy(loading = false, details = shown, opened = opened, progress = progress) }
-            followUp(details, opened) {
+            followUp(details, opened.workId) {
                 details.authorShelfId?.let { id ->
                     (source.shelf(id) as? SourceResult.Ok)?.value.orEmpty()
                         .filter { normalize(it.title) != normalize(details.book.title) }
@@ -286,7 +316,7 @@ class BookDetailsViewModel(
         loadJob?.cancel()
         _state.update {
             it.copy(source = LOCAL_SOURCE_ID, sourceName = "", key = key, loading = true, error = false,
-                restricted = false, launchFailed = false)
+                restricted = false, launchFailed = false, readId = null, textChecked = false)
         }
         loadJob = viewModelScope.launch {
             val variant = VariantId(key)
@@ -327,7 +357,36 @@ class BookDetailsViewModel(
                 )
             }
             // Других книг автора «на сайте» у папки нет — секция не показывается.
-            followUp(details, record.opened) { emptyList() }
+            followUp(details, record.opened.workId) { emptyList() }
+        }
+    }
+
+    /** Книга каталога на полке без озвучки: всё, что о ней есть, лежит в произведении; ключ страницы — его id. */
+    private fun loadShelfWork(key: String) {
+        loadJob?.cancel()
+        _state.update {
+            it.copy(source = CATALOG_SOURCE.value, sourceName = "", key = key, loading = true, error = false,
+                restricted = false, launchFailed = false, readId = null, textChecked = false)
+        }
+        loadJob = viewModelScope.launch {
+            val work = repository.shelfWork(WorkId(key))
+            if (work == null) {
+                _state.update { it.copy(loading = false, error = true) }
+                return@launch
+            }
+            val book = SourceBook(
+                ref = SourceBookRef(CATALOG_SOURCE, key),
+                title = work.title,
+                authors = work.authors,
+                narrators = emptyList(),
+                coverUrl = work.coverUrl,
+                durationSec = null,
+                genres = work.genres,
+                year = work.year,
+            )
+            val details = SourceBookDetails(book = book, description = work.description, chapterDurationsSec = emptyList())
+            _state.update { it.copy(loading = false, details = details, shelfWorkId = work.workId) }
+            followUp(details, work.workId) { emptyList() }
         }
     }
 
@@ -338,21 +397,29 @@ class BookDetailsViewModel(
      */
     private suspend fun CoroutineScope.followUp(
         details: SourceBookDetails,
-        opened: OpenedBook,
+        workId: WorkId,
         authorBooks: suspend () -> List<SourceBook>,
     ) {
         coverJob?.cancel()
         coverJob = viewModelScope.launch {
-            repository.coverUrl(opened.workId).collect { url -> _state.update { it.copy(cover = url) } }
+            repository.coverUrl(workId).collect { url -> _state.update { it.copy(cover = url) } }
         }
         // Обложки нет — ищем в каталогах; находка ложится в произведение и видна на полках.
-        if (coverFinder != null && repository.coverInfo(opened.workId)?.coverUrl.isNullOrBlank()) {
+        if (coverFinder != null && repository.coverInfo(workId)?.coverUrl.isNullOrBlank()) {
             launch {
                 runSuspendCatching { coverFinder.first(details.book.title, details.book.authors) }.getOrNull()
-                    ?.let { runSuspendCatching { repository.setCover(opened.workId, it) } }
+                    ?.let { runSuspendCatching { repository.setCover(workId, it) } }
             }
         }
-        val narrations = async { narrationsOf(details) }
+        // Отдельно от остального: кнопка «Читать» не должна ждать Open Library и поиск по сайтам.
+        launch {
+            val vid = workEnrichment?.readableId(details.book.title, details.book.authors)
+            _state.update { it.copy(readId = vid, textChecked = true) }
+        }
+        val narrations = async {
+            // Сама карточка каталога озвучкой не является.
+            narrationsOf(details).filter { it.ref.source != CATALOG_SOURCE }
+        }
         val work = async {
             workEnrichment?.let { enrichment ->
                 runSuspendCatching {
@@ -366,7 +433,7 @@ class BookDetailsViewModel(
         // Подробности каталога (жанры, серия, описание, оригинал) остаются в произведении: видны на полках и без сети.
         info?.catalog?.let { catalog ->
             try {
-                repository.applyCatalogDetails(opened.workId, catalog, english = language() != AppLanguage.RU)
+                repository.applyCatalogDetails(workId, catalog, english = language() != AppLanguage.RU)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -415,6 +482,12 @@ data class BookDetailsState(
     val restricted: Boolean = false,
     val details: SourceBookDetails? = null,
     val opened: OpenedBook? = null,
+    /** Произведение книги без озвучки: [opened] у неё нет. */
+    val shelfWorkId: WorkId? = null,
+    /** Id книги каталога, у которой есть текст: по нему открывается читалка. */
+    val readId: String? = null,
+    /** Каталог уже ответил, есть ли текст: до этого кнопка «Читать» просто ждёт. */
+    val textChecked: Boolean = false,
     val progress: SavedProgress? = null,
     val narrations: List<SourceBook> = emptyList(),
     val authorBooks: List<SourceBook> = emptyList(),
@@ -428,7 +501,9 @@ data class BookDetailsState(
     val notice: BookNotice? = null,
     /** Названия глав из файлов своей папки; у сайтов пусто — там главы называются по номеру. */
     val chapterTitles: List<String> = emptyList(),
-)
+) {
+    val workId: WorkId? get() = opened?.workId ?: shelfWorkId
+}
 
 /** Какая шторка меню «⋯» открыта. */
 enum class BookSheet { None, People, Cover }
@@ -443,7 +518,7 @@ data class CoverPicker(
 
 enum class BookNoticeKind {
     PeopleSaved, ListenedMarked, ListenedCleared, CoverChanged, CoverImported, CoverImportedLocal, CoverFailed,
-    NoOtherSource, SwitchedSource,
+    NoOtherSource, SwitchedSource, NoText, NoAudio,
 }
 
 /** Короткое сообщение под меню; [seq] отличает повтор того же сообщения от старого. */

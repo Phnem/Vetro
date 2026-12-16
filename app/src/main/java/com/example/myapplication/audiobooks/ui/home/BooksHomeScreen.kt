@@ -560,9 +560,12 @@ internal fun authorShelves(books: List<com.example.myapplication.audiobooks.data
                 subtitle = list.sumOf { it.durationMs ?: 0L }.takeIf { it > 0 }?.let { strings.duration(it / 1000) }.orEmpty(),
                 books = list.map { b ->
                     val variant = b.variantId?.value.orEmpty()
+                    // Книга каталога без озвучки тоже открывается: её страница собирается из произведения.
+                    val shelfOnly = variant.isEmpty() && !b.local
                     CachedBook(
-                        source = variant.substringBefore(':', ""),
-                        key = variant.substringAfter(':', ""),
+                        source = if (shelfOnly) com.example.myapplication.audiobooks.data.CATALOG_SOURCE.value
+                        else variant.substringBefore(':', ""),
+                        key = if (shelfOnly) b.workId.value else variant.substringAfter(':', ""),
                         title = b.title,
                         authors = b.authors,
                         narrators = b.narrators,

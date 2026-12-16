@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.domain.enrichment
 
+import com.example.myapplication.audiobooks.catalog.BookCatalog
 import com.example.myapplication.audiobooks.domain.source.AudiobookSearch
 import com.example.myapplication.audiobooks.domain.source.WorkMatch
 import com.example.myapplication.network.LookupResult
@@ -30,7 +31,8 @@ data class CoverOption(val url: String, val caption: String)
  * Поиск обложки книги там, где сам сайт-источник её не дал (у части сайтов обложки нет вовсе, а у
  * своих папок её нет никогда).
  *
- * Источники по убыванию пригодности для аудиокниги: те же книги на других сайтах → витрина Apple
+ * Первым идёт каталог Vetro (его обложки свои и уже сверены с книгой). Дальше по убыванию пригодности
+ * для аудиокниги: те же книги на других сайтах → витрина Apple
  * (квадратные обложки именно аудиокниг, до 600×600) → Open Library → Google Books. Запросов на
  * каждый источник два и больше: название как есть и его английские варианты
  * ([BookTitleAlternatives]) — в каталогах русская книга лежит под оригинальным названием.
@@ -51,6 +53,8 @@ class BookCoverFinder(
     private val client: OkHttpClient,
     private val wikidata: WikidataClient,
     private val identity: BookAiIdentity,
+    /** Каталог книг Vetro; null — только чужие источники. */
+    private val catalog: BookCatalog? = null,
 ) {
     private class Cached(val at: Long, val urls: List<String>)
 
@@ -78,7 +82,7 @@ class BookCoverFinder(
         val url = coroutineScope {
             var found: String? = null
             for ((index, branch) in branches(title, authors).withIndex()) {
-                // Ветки ИИ (с третьей) делают запрос к модели и потом к каталогам — им нужно больше времени.
+                // Ветки ИИ (последние) делают запрос к модели и потом к каталогам — им нужно больше времени.
                 val wait = if (index >= AI_BRANCHES_FROM) AI_BRANCH_WAIT_MS else BRANCH_WAIT_MS
                 val urls = withTimeoutOrNull(wait) { branch.await() }.orEmpty()
                 found = urls.filter { it.isHttp() }.distinct().take(MAX_CHECKS).firstOrNull { isImage(it) }
@@ -123,6 +127,15 @@ class BookCoverFinder(
                 }
             }
         }
+        val vetro = async {
+            guarded {
+                catalog?.let { cat ->
+                    cat.search(query, OPTION_LIMIT).mapNotNull { b ->
+                        cat.coverUrl(b, large = true)?.let { CoverOption(it, caption(b.ru, b.ruAuthor)) }
+                    }
+                }.orEmpty()
+            }
+        }
         val openLib = async {
             guarded {
                 (openLibrary.searchWorks(query, OPTION_LIMIT) as? LookupResult.Found)?.value.orEmpty().mapNotNull { w ->
@@ -138,7 +151,7 @@ class BookCoverFinder(
                 }
             }
         }
-        openLib.await() + apple.await() + google.await()
+        vetro.await() + openLib.await() + apple.await() + google.await()
     }
 
     /** Работа автора в каталоге: английское название, автор и адрес её обложки. */
@@ -186,12 +199,24 @@ class BookCoverFinder(
         }.getOrDefault(false)
     }
 
+    /** Обложки той же книги из каталога Vetro: чужая обложка хуже никакой, поэтому сверяем название и автора. */
+    private suspend fun fromVetro(title: String, authors: List<String>): List<String> {
+        val cat = catalog ?: return emptyList()
+        return cat.search(title, OPTION_LIMIT)
+            .filter { b ->
+                BookWorkMatching.sameAsCatalog(title, authors, listOfNotNull(b.ru, b.en), listOfNotNull(b.ruAuthor, b.enAuthor))
+            }
+            .mapNotNull { cat.coverUrl(it, large = true) }
+            .take(2)
+    }
+
     /**
-     * Три ветки по приоритету, все стартуют сразу: другие сайты; каталоги по названию как есть;
+     * Ветки по приоритету, все стартуют сразу: каталог Vetro; другие сайты; каталоги по названию как есть;
      * каталоги по английским вариантам (их поиск идёт параллельно, а не перед остальными).
      */
     private fun CoroutineScope.branches(title: String, authors: List<String>): List<Deferred<List<String>>> {
         val original = setOf(BookWorkMatching.normalize(title)).filterTo(HashSet()) { it.isNotBlank() }
+        val vetro = async { guarded { fromVetro(title, authors) } }
         val sites = async { guarded { search.sameWork(title, authors).mapNotNull { it.coverUrl } } }
         val direct = async { fromCatalogues(title, authors, original) }
         val english = async {
@@ -207,7 +232,7 @@ class BookCoverFinder(
         val picked = async(start = CoroutineStart.LAZY) {
             guarded { listOfNotNull(aiPick(title, authors, authorWorks(title, authors))?.url) }
         }
-        return listOf(sites, direct, english, translated, picked)
+        return listOf(vetro, sites, direct, english, translated, picked)
     }
 
     /**
@@ -291,7 +316,7 @@ class BookCoverFinder(
         /** Дольше этого одна ветка не задерживает остальные в [first]. */
         const val BRANCH_WAIT_MS = 6_000L
         const val AI_BRANCH_WAIT_MS = 15_000L
-        const val AI_BRANCHES_FROM = 3
+        const val AI_BRANCHES_FROM = 4
         const val MAX_CHECKS = 6
         const val MISS_TTL_MS = 6L * 60 * 60 * 1000
         const val CACHE_TTL_MS = 15L * 60 * 1000

@@ -1,5 +1,9 @@
 package com.example.myapplication.audiobooks.ui.details
 
+import androidx.compose.animation.animateColorAsState
+import com.example.myapplication.audiobooks.data.CATALOG_SOURCE
+import com.example.myapplication.audiobooks.catalog.BookNorm
+import com.example.myapplication.reader.ui.BookReaderActivity
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.audiobooks.domain.enrichment.BookWorkInfo
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -140,7 +144,8 @@ fun BookDetailsScreen(
     val strings = remember(language) { bookDetailsStrings(language) }
     val isDark = isAppInDarkTheme()
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState(pageCount = { 2 })
+    // У книги каталога без озвучки глав нет: одна страница и без дока.
+    val pager = rememberPagerState(pageCount = { if (state.source == CATALOG_SOURCE.value) 1 else 2 })
     val background = remember(isDark) { IosDesign.screenGradient(isDark) }
     val backdrop = rememberLayerBackdrop()
     var heroUnderStatusBar by remember { mutableStateOf(true) }
@@ -182,7 +187,16 @@ fun BookDetailsScreen(
                         isDark = isDark,
                         background = background,
                         onListen = { viewModel.listen() },
-                        onChapters = { scope.launch { pager.animateScrollToPage(1, animationSpec = MotionTokens.sheetPresent()) } },
+                        onRead = {
+                            val vid = state.readId
+                            if (vid != null) {
+                                // Язык текста — тот же, на котором названа книга на странице.
+                                val textLanguage = if (BookNorm.hasCyrillic(shownTitle)) "ru" else "en"
+                                context.startActivity(BookReaderActivity.intent(context, vid, shownTitle, textLanguage))
+                            } else if (state.textChecked) {
+                                viewModel.noText()
+                            }
+                        },
                         onFavorite = viewModel::toggleFavorite,
                         onNarration = viewModel::selectNarration,
                         onOpenBook = onOpenBook,
@@ -213,23 +227,26 @@ fun BookDetailsScreen(
         )
 
         // Меню «⋯» — то же, что у страницы тайтла: отметка, обложка, источник; плюс автор и чтец.
-        if (state.opened != null) {
+        if (state.workId != null) {
             val listened = state.progress?.finished == true
+            // Отметке и людям нужна озвучка: у книги каталога без неё остаётся только обложка.
+            val narrated = state.opened != null
             DetailsOverflowMenu(
                 backdrop = backdrop,
                 isDark = isDark,
                 ru = language == AppLanguage.RU,
                 items = listOfNotNull(
-                    DetailsMenuItem(
+                    if (!narrated) null else DetailsMenuItem(
                         R.drawable.ph_check_circle,
                         if (listened) menu.markNotListened else menu.markListened,
                         haptic = Haptic.Success,
                         onClick = viewModel::toggleListened,
                     ),
                     DetailsMenuItem(R.drawable.ph_image, menu.changeCover, onClick = viewModel::openCovers),
-                    DetailsMenuItem(R.drawable.ph_microphone_stage, menu.editPeople, onClick = viewModel::openPeople),
+                    if (!narrated) null
+                    else DetailsMenuItem(R.drawable.ph_microphone_stage, menu.editPeople, onClick = viewModel::openPeople),
                     // У своей папки сайта нет — «источник неверен» ей не к чему.
-                    if (state.source == LOCAL_SOURCE_ID) null
+                    if (!narrated || state.source == LOCAL_SOURCE_ID) null
                     else DetailsMenuItem(R.drawable.ph_link_break, menu.wrongSource, onClick = viewModel::rejectSource),
                 ),
             )
@@ -258,7 +275,7 @@ fun BookDetailsScreen(
         }
 
         val dockEffects = rememberAdaptiveGlassEffects(GlassPreset.CompactNav)
-        Row(
+        if (state.source != CATALOG_SOURCE.value) Row(
             Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -300,6 +317,8 @@ private fun noticeText(notice: BookNotice, s: BookMenuStrings): String = when (n
     BookNoticeKind.CoverFailed -> s.coverFailed
     BookNoticeKind.NoOtherSource -> s.noOtherSource
     BookNoticeKind.SwitchedSource -> s.switchedSource(notice.arg)
+    BookNoticeKind.NoText -> s.noText
+    BookNoticeKind.NoAudio -> s.noAudio
 }
 
 // ---------- Страница «Детали» ----------
@@ -315,7 +334,7 @@ private fun InfoPage(
     isDark: Boolean,
     background: Brush,
     onListen: () -> Unit,
-    onChapters: () -> Unit,
+    onRead: () -> Unit,
     onFavorite: () -> Unit,
     onNarration: (SourceBook) -> Unit,
     onOpenBook: (SourceBook) -> Unit,
@@ -377,26 +396,19 @@ private fun InfoPage(
                 }
                 Spacer(Modifier.height(18.dp))
 
-                // Действия: избранное / Слушать (Продолжить) / Главы.
+                // Действия: широкая «Читать», рядом круги «Аудиокнига» и «Лайк» — как у серий.
+                val resume = state.progress?.takeIf { !it.finished && it.globalMs > 0 } != null
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FavoriteCircle(favorite, isDark, strings.favorite, onFavorite)
-                    val resume = state.progress?.takeIf { !it.finished && it.globalMs > 0 } != null
                     ActionButton(
-                        label = if (resume) strings.resume else strings.listen,
-                        icon = ImageVector.vectorResource(R.drawable.ph_play_fill),
-                        bg = BrandOrange,
-                        fg = Color.White,
-                        onClick = onListen,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ActionButton(
-                        label = strings.chapters,
-                        icon = ImageVector.vectorResource(R.drawable.ph_list_dashes),
+                        label = strings.read,
+                        icon = ImageVector.vectorResource(R.drawable.ph_book_open),
                         bg = if (isDark) Color.White else Color.Black,
                         fg = if (isDark) Color.Black else Color.White,
-                        onClick = onChapters,
-                        modifier = Modifier.weight(1f),
+                        onClick = onRead,
+                        modifier = Modifier.weight(1f).graphicsLayer { alpha = if (state.readId != null) 1f else 0.4f },
                     )
+                    ListenCircle(isDark, if (resume) strings.resume else strings.listen, onListen)
+                    FavoriteCircle(favorite, isDark, strings.favorite, onFavorite)
                 }
                 when {
                     state.launching -> StatusLine(strings.loading, spinner = true)
@@ -418,14 +430,19 @@ private fun InfoPage(
 
                 when {
                     details != null -> {
-                        val sourceLabel = if (state.source == LOCAL_SOURCE_ID) strings.localSource else state.sourceName
+                        val sourceLabel = when (state.source) {
+                            LOCAL_SOURCE_ID -> strings.localSource
+                            CATALOG_SOURCE.value -> strings.catalogSource
+                            else -> state.sourceName
+                        }
                         val facts = buildFacts(details, state.work, state.narrations.size, sourceLabel, strings)
                         SectionHeader(strings.information, onBg)
                         Spacer(Modifier.height(12.dp))
                         DetailFactGrid(facts, isDark)
                         Spacer(Modifier.height(24.dp))
 
-                        if (state.narrations.size > 1) {
+                        // У книги каталога и одна найденная озвучка — это переход к ней.
+                        if (state.narrations.size > if (state.source == CATALOG_SOURCE.value) 0 else 1) {
                             SectionHeader(strings.narrations, onBg)
                             Spacer(Modifier.height(12.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -650,18 +667,47 @@ private fun BookCoverImage(url: String?, title: String, modifier: Modifier, radi
 
 @Composable
 private fun FavoriteCircle(favorite: Boolean, isDark: Boolean, description: String, onClick: () -> Unit) {
+    val bg by animateColorAsState(
+        targetValue = when {
+            favorite -> MaterialTheme.colorScheme.primary
+            isDark -> Color.White.copy(alpha = 0.08f)
+            else -> Color.Black.copy(alpha = 0.06f)
+        },
+        animationSpec = MotionTokens.standard(),
+        label = "bookFavoriteBg",
+    )
     Box(
         Modifier
             .size(52.dp)
             .clip(CircleShape)
-            .background(if (favorite) BrandOrange else if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
+            .background(bg)
             .clickable(onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(if (favorite) R.drawable.ph_heart_fill else R.drawable.ph_heart),
             contentDescription = description,
-            tint = if (favorite) Color.White else BrandOrange,
+            tint = if (favorite || isDark) Color.White else Color.Black,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+/** Круг «Аудиокнига» — тот же вид, что у «Скачать» на странице серий. */
+@Composable
+private fun ListenCircle(isDark: Boolean, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
+            .clickable(onClickLabel = description, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ph_headphones),
+            contentDescription = description,
+            tint = if (isDark) Color.White else Color.Black,
             modifier = Modifier.size(24.dp),
         )
     }

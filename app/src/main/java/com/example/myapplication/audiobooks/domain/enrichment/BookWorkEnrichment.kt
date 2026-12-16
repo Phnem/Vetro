@@ -14,6 +14,8 @@ import kotlinx.coroutines.CancellationException
 
 /** Сколько записей каталога просматривается при поиске «той же» книги. */
 private const val MATCH_CANDIDATES = 10
+/** Скольким совпадениям задать вопрос «есть ли текст». */
+private const val READ_CANDIDATES = 3
 
 /**
  * Произведение за озвучкой: Work → Edition → Narration. Источник аудиокниги знает озвучку; Open
@@ -73,6 +75,28 @@ class BookWorkEnrichment(
             genres = own.genreLabels(english),
             seriesLine = own.seriesLine(english),
         )
+    }
+
+    /**
+     * Id книги каталога, которую можно читать; null — текста нет. Одно произведение лежит в каталоге под
+     * несколькими записями (издания, оригинал), поэтому смотрим несколько совпадений, а не первое.
+     */
+    suspend fun readableId(title: String, authors: List<String>): String? {
+        val cat = catalog ?: return null
+        if (BookWorkMatching.normalize(title).isBlank()) return null
+        return try {
+            cat.search(title, MATCH_CANDIDATES)
+                .filter { b ->
+                    BookWorkMatching.sameAsCatalog(title, authors, listOfNotNull(b.ru, b.en), listOfNotNull(b.ruAuthor, b.enAuthor))
+                }
+                .take(READ_CANDIDATES)
+                .firstOrNull { cat.details(it.vid)?.hasText == true }
+                ?.vid
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /** Та же книга в каталоге: совпало название (без скобок и подзаголовка) и хотя бы одно слово автора. */

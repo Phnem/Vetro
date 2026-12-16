@@ -301,6 +301,7 @@ val audiobookModule = module {
             client = get<OkHttpClient>(),
             wikidata = get(),
             identity = get(),
+            catalog = get(),
         )
     }
     single {

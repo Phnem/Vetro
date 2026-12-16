@@ -34,6 +34,8 @@ data class BookMenuStrings(
     val coverFailed: String,
     val noOtherSource: String,
     val switchedSource: (String) -> String,
+    val noText: String,
+    val noAudio: String,
 )
 
 fun bookMenuStrings(language: AppLanguage): BookMenuStrings = when (language) {
@@ -65,6 +67,8 @@ fun bookMenuStrings(language: AppLanguage): BookMenuStrings = when (language) {
         coverFailed = "Не удалось сменить обложку",
         noOtherSource = "Другого источника для этой книги не нашлось",
         switchedSource = { "Открыта эта книга на другом сайте: $it" },
+        noText = "Текста этой книги в каталоге пока нет",
+        noAudio = "Аудиокнигу этой книги пока не нашли",
     )
     AppLanguage.EN -> BookMenuStrings(
         more = "More",
@@ -94,5 +98,7 @@ fun bookMenuStrings(language: AppLanguage): BookMenuStrings = when (language) {
         coverFailed = "Could not change the cover",
         noOtherSource = "No other source for this book",
         switchedSource = { "Opened this book on another site: $it" },
+        noText = "The catalogue has no text of this book yet",
+        noAudio = "No audiobook found for this book yet",
     )
 }

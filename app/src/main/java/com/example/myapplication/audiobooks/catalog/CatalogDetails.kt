@@ -32,6 +32,8 @@ data class CatalogDetails(
     /** Оценка читателей (FantLab, по 10-балльной шкале) и число голосов. */
     val rating: Double? = null,
     val ratingVotes: Int? = null,
+    /** У книги в каталоге есть файл с текстом (`read` в ответе) — её можно открыть в читалке. */
+    val hasText: Boolean = false,
 ) {
     fun seriesTitle(english: Boolean): String? = if (english) seriesEn ?: seriesRu else seriesRu ?: seriesEn
 
@@ -56,7 +58,9 @@ private fun JsonElement?.number(): Double? = (this as? JsonPrimitive)?.doubleOrN
 
 /** `root` — тело ответа `/v1/books/{id}`. null — в ответе нет карточки (книга без подробностей). */
 internal fun parseCatalogDetails(vid: String, root: JsonObject): CatalogDetails? {
-    val d = root["detail"] as? JsonObject ?: return null
+    val hasText = root["read"] is JsonObject
+    // Книга без подробностей, но с текстом всё равно нужна: по ней открывается читалка.
+    val d = root["detail"] as? JsonObject ?: if (hasText) JsonObject(emptyMap()) else return null
     val orig = d["orig"] as? JsonObject
     val desc = d["desc"] as? JsonObject
     val rate = d["rate"] as? JsonObject
@@ -78,5 +82,6 @@ internal fun parseCatalogDetails(vid: String, root: JsonObject): CatalogDetails?
         durationMin = d["dur"].int(),
         rating = rate?.get("v").number(),
         ratingVotes = rate?.get("n").int(),
+        hasText = hasText,
     )
 }
