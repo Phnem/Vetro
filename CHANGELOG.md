@@ -1,5 +1,26 @@
 # Vetro changelog
 
+## v3.8.9-Alpha — December 17, 2026
+
+App version: `v3.8.9-Alpha`. Android version code: `389`.
+
+### New
+
+- Books can be read in the app. The book page has a "Read" button for books that have a text file in a legal open library; the file is downloaded once and kept on the phone.
+- EPUB, FB2, TXT and PDF. For text books: chapters and contents, a saved reading position, pages or a continuous strip, light, sepia and dark pages, font size and hyphenation.
+- Books from the catalogue that have no audio now have their own page, with covers from the catalogue.
+- Experimental: 3D books with curved spines on the shelves. Off by default — Settings, developer section, "New books" (Android 10 and newer).
+
+### Changed
+
+- The manga and book readers share one set of bottom controls: clock, strip/pages switch, two buttons, and an expanded panel with the page slider and previous/next chapter. In manga, tap "Page" again to change the reading direction.
+- On the book page "Read" is now the main button, with the audiobook and like buttons next to it.
+
+### Known limits
+
+- Footnotes in books cannot be opened yet.
+- Some books list service pages such as "Titlepage" and "Imprint" in their contents.
+- Books without a text file in an open library cannot be read.
 ## v3.8.8-Alpha — December 14, 2026
 
 App version: `v3.8.8-Alpha`. Android version code: `388`.
