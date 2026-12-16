@@ -30,6 +30,8 @@ object DevPreferencesKeys {
     /** Избранные в горизонтальной ленте над коллекцией. Отсутствие ключа = ВЫКЛ. */
     val EXPERIMENTAL_GRID = booleanPreferencesKey("dev_experimental_grid")
 
+    val NEW_BOOKS = booleanPreferencesKey("dev_new_books")
+
     /**
      * Старая заставка старта («переливание»: волна и слово шрифтом Asgrike) вместо анимации логотипа,
      * где «Vetro» схлопывается в знак. Отсутствие ключа = ВЫКЛ, то есть идёт новая. См. `ui/splash/LogoSplash.kt`.

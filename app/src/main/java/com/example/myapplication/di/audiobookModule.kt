@@ -329,7 +329,7 @@ val audiobookModule = module {
             microMl = get(),
         )
     }
-    viewModel { BooksHomeViewModel(get(), get(), get(), get(), get()) }
+    viewModel { BooksHomeViewModel(get(), get(), get(), get(), get(), get(named("settings"))) }
     viewModel { (source: String, key: String, title: String) ->
         BookDetailsViewModel(
             source, key, title, get(named(SOURCES)), get(), get(), get(),

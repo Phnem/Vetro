@@ -1,6 +1,9 @@
 package com.example.myapplication.audiobooks.ui.home
 
 import com.example.myapplication.utils.runSuspendCatching
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import com.example.myapplication.data.local.DevPreferencesKeys
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -30,7 +34,11 @@ class BooksHomeViewModel(
     private val launcher: AudiobookLauncher,
     private val importer: LocalLibraryImporter,
     private val adder: com.example.myapplication.audiobooks.data.BookSearchAdder,
+    settings: DataStore<Preferences>,
 ) : ViewModel() {
+
+    val newBooks = settings.data.map { it[DevPreferencesKeys.NEW_BOOKS] ?: false }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     init {
         // Книги из каталога, добавленные без озвучки: пока раздел открыт, ищем им озвучку у источников.

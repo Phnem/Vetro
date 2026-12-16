@@ -112,6 +112,7 @@ fun BooksHomeScreen(
     val strings = remember(language) { booksHomeStrings(language) }
     val isDark = isAppInDarkTheme()
     val content by vm.content.collectAsStateWithLifecycle()
+    val newBooks by vm.newBooks.collectAsStateWithLifecycle()
     val continueItems by vm.continueItems.collectAsStateWithLifecycle()
     val weekMs by vm.weekListenedMs.collectAsStateWithLifecycle()
     val launch by vm.launch.collectAsStateWithLifecycle()
@@ -202,7 +203,10 @@ fun BooksHomeScreen(
             key to label
         }.toMap()
     }
-    CompositionLocalProvider(LocalBookProgress provides { book -> progressLabels["${book.source}:${book.key}"] }) {
+    CompositionLocalProvider(
+        LocalBookProgress provides { book -> progressLabels["${book.source}:${book.key}"] },
+        LocalBookMesh provides rememberBookMesh(newBooks),
+    ) {
     Box(
         modifier
             .fillMaxSize()

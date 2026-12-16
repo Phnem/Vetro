@@ -843,6 +843,7 @@ fun SettingsScreen(
                                 onFpsOverlayToggle = { performHaptic(view, Haptic.Light); viewModel.setDevFpsOverlay(it) },
                                 onFullBleedCardsToggle = { performHaptic(view, Haptic.Light); viewModel.setDevFullBleedCards(it) },
                                 onExperimentalGridToggle = { performHaptic(view, Haptic.Light); viewModel.setDevExperimentalGrid(it) },
+                                onNewBooksToggle = { performHaptic(view, Haptic.Light); viewModel.setDevNewBooks(it) },
                                 onLegacySplashToggle = { performHaptic(view, Haptic.Light); viewModel.setDevLegacySplash(it) },
                                 onAlphaUpdatesToggle = { performHaptic(view, Haptic.Light); viewModel.setDevAlphaUpdates(it) },
                                 onExportLogs = { performHaptic(view, Haptic.Light); viewModel.exportLogs(context) },
@@ -1127,6 +1128,7 @@ private fun DeveloperGroups(
     onFpsOverlayToggle: (Boolean) -> Unit,
     onFullBleedCardsToggle: (Boolean) -> Unit,
     onExperimentalGridToggle: (Boolean) -> Unit,
+    onNewBooksToggle: (Boolean) -> Unit,
     onLegacySplashToggle: (Boolean) -> Unit,
     onAlphaUpdatesToggle: (Boolean) -> Unit,
     onExportLogs: () -> Unit,
@@ -1138,7 +1140,7 @@ private fun DeveloperGroups(
         IosListGroup(
             isDark = isDark,
             header = strings.devSectionTitle,
-            rows = listOf(
+            rows = listOfNotNull<@Composable () -> Unit>(
                 {
                     IosRow(
                         title = strings.devMirrorDbTitle,
@@ -1205,6 +1207,18 @@ private fun DeveloperGroups(
                         },
                     )
                 },
+                if (android.os.Build.VERSION.SDK_INT >= 29) ({
+                    val ru = strings.languageName == "RU"
+                    IosRow(
+                        title = if (ru) "Новые книги" else "New books",
+                        subtitle = if (ru) "Объёмные обложки и корешки на полках" else "3D book covers and spines on shelves",
+                        isDark = isDark,
+                        iconRes = R.drawable.ph_books,
+                        iconBackground = devIcon,
+                        help = SettingHelpBinding(SettingHelpIds.DEV_NEW_BOOKS, checked = uiState.devNewBooks, onToggle = onNewBooksToggle),
+                        trailing = { IosSwitch(checked = uiState.devNewBooks, onCheckedChange = onNewBooksToggle) },
+                    )
+                }) else null,
                 { DevAiRow(strings.languageName == "RU", isDark, devIcon) },
                 {
                     val ru = strings.languageName == "RU"

@@ -75,6 +75,21 @@ internal fun BookCover(
     modifier: Modifier = Modifier,
     elevation: Dp = 6.dp,
 ) {
+    if (LocalBookMesh.current != null) {
+        Box(modifier) {
+            BookBox(
+                book = book,
+                style = remember(book.title) { placeholderStyleFor(book.title) },
+                index = 0,
+                dims = angledDims(104.dp),
+                angle = { AngledTilt },
+                modifier = Modifier.fillMaxSize(),
+                groundShadow = FullGroundShadow,
+            )
+            ProgressLabel(book)
+        }
+        return
+    }
     val coverUrl = book.coverUrl
     var loaded by remember(coverUrl) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var failed by remember(coverUrl) { mutableStateOf(false) }
@@ -98,24 +113,29 @@ internal fun BookCover(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        LocalBookProgress.current(book)?.let { label ->
-            Text(
-                text = label,
-                color = Color.White,
-                fontFamily = SnProFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 6.dp, vertical = 7.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(Color.Black.copy(alpha = 0.62f))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-            )
-        }
+        ProgressLabel(book)
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.ProgressLabel(book: CachedBook) {
+    LocalBookProgress.current(book)?.let { label ->
+        Text(
+            text = label,
+            color = Color.White,
+            fontFamily = SnProFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 6.dp, vertical = 7.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Color.Black.copy(alpha = 0.62f))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        )
     }
 }
 

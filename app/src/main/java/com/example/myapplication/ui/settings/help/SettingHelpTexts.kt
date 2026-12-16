@@ -23,6 +23,7 @@ object SettingHelpIds {
     const val DEV_HIDE_SHARE = "dev_hide_share"
     const val DEV_FULL_COVER = "dev_full_cover"
     const val DEV_EXPERIMENTAL_GRID = "dev_experimental_grid"
+    const val DEV_NEW_BOOKS = "dev_new_books"
     const val DEV_LEGACY_SPLASH = "dev_legacy_splash"
     const val DEV_ALPHA_UPDATES = "dev_alpha_updates"
     const val DEV_FPS = "dev_fps"
@@ -423,6 +424,20 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
             points = listOf(
                 HelpPoint("If you turn it off", "Favorites stay in the main list, raised to the top."),
             ),
+        )
+    }
+
+    SettingHelpIds.DEV_NEW_BOOKS -> if (ru) {
+        SettingHelpText(
+            title = "Новые книги",
+            lead = "На полках появятся объёмные книги с закруглённым корешком и фактурным переплётом.",
+            points = listOf(HelpPoint("Если выключить", "Полки сразу вернутся к прежнему виду. Обложки и прогресс чтения сохранятся.")),
+        )
+    } else {
+        SettingHelpText(
+            title = "New books",
+            lead = "Show 3D books with curved spines and textured bindings on shelves.",
+            points = listOf(HelpPoint("If you turn it off", "The original shelves return immediately. Covers and reading progress stay the same.")),
         )
     }
 

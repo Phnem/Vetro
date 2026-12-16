@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -57,6 +58,9 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -204,6 +208,29 @@ internal fun SpineRow(
         val spineWidth = fit.coerceIn(SpineMinWidth, maxSpineWidth)
         val scrolls = fit < SpineMinWidth
         val dims = remember(spineWidth, spineHeight) { spineDims(spineWidth, spineHeight) }
+        val spine: @Composable (Int, CachedBook) -> Unit = { index, book ->
+            BookBox(
+                book = book,
+                style = remember(book.title) { placeholderStyleFor(book.title) },
+                index = index,
+                dims = dims,
+                angle = RestSpine,
+                groundShadow = FullGroundShadow,
+                modifier = Modifier.size(spineWidth, spineHeight).then(bookModifier(index)),
+                onFaces = { onFaces(index, it) },
+            )
+        }
+        // An author can have hundreds of books. Only prepare textures for visible spines.
+        if (scrolls && LocalBookMesh.current != null) {
+            LazyRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SpineGap),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                items(n) { index -> spine(index, books[index]) }
+            }
+            return@BoxWithConstraints
+        }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -214,18 +241,7 @@ internal fun SpineRow(
             ),
             verticalAlignment = Alignment.Bottom,
         ) {
-            books.forEachIndexed { index, book ->
-                BookBox(
-                    book = book,
-                    style = remember(book.title) { placeholderStyleFor(book.title) },
-                    index = index,
-                    dims = dims,
-                    angle = RestSpine,
-                    groundShadow = FullGroundShadow,
-                    modifier = Modifier.size(spineWidth, spineHeight).then(bookModifier(index)),
-                    onFaces = { onFaces(index, it) },
-                )
-            }
+            books.forEachIndexed { index, book -> spine(index, book) }
         }
     }
 }
@@ -421,7 +437,32 @@ internal fun FlatCover(book: CachedBook, modifier: Modifier = Modifier) {
 
 /** Почти плоская книга лицом к зрителю: карточка 2:3, сгиб слева, узкая кромка страниц справа. */
 @Composable
-internal fun FlatBook(book: CachedBook, modifier: Modifier = Modifier, coverModifier: Modifier = Modifier) {
+internal fun FlatBook(
+    book: CachedBook,
+    modifier: Modifier = Modifier,
+    coverModifier: Modifier = Modifier,
+    index: Int = 0,
+    shared: BookFaceLayers? = null,
+) {
+    val mesh = LocalBookMesh.current
+    if (mesh != null) {
+        val art = shared?.art?.takeIf { it.value != null } ?: rememberHardcoverArt(book, index)
+        val projection = remember(mesh) { HardcoverProjection(mesh) }
+        val fallback = remember(book.title) { placeholderStyleFor(book.title).palette.card }
+        Box(
+            modifier.fillMaxWidth().aspectRatio(2f / 3f).then(coverModifier)
+                .semantics { contentDescription = book.title }
+                .drawBehind {
+                    val hw = size.width / 2f
+                    val hh = size.height / 2f
+                    drawSoftCoverShadow(0f, 0f, size.width, size.height, 1f)
+                    val bitmap = art.value
+                    if (bitmap == null) drawRect(fallback)
+                    else projection.draw(drawContext.canvas.nativeCanvas, bitmap, hw, hh, hw, hh, hh / 6f, 0f)
+                },
+        )
+        return
+    }
     Row(modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
         FlatCover(book, coverModifier.weight(1f).fillMaxHeight())
         Box(
@@ -536,6 +577,8 @@ internal fun ShelfPageV2(
                 ) {
                     FlatBook(
                         book,
+                        index = index,
+                        shared = morph.faceLayers["${shelf.key}#$index"],
                         // Обложка и кромка страниц появляются вместе при посадке.
                         modifier = if (index < ShelfMorph.TRACKED) {
                             Modifier.graphicsLayer { alpha = morph.gridCoverAlpha(index) }

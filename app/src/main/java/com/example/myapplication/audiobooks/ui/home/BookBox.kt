@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,8 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -120,7 +123,12 @@ internal fun BookBox(
     val widthPx = with(density) { dims.width.toPx() }
     val heightPx = with(density) { dims.height.toPx() }
     val thicknessPx = with(density) { dims.thickness.toPx() }
-    val own = if (faces == null) BookFaceLayers(rememberGraphicsLayer(), rememberGraphicsLayer()) else null
+    val mesh = LocalBookMesh.current
+    val art = if (mesh != null && book != null) {
+        if (faces == null) rememberHardcoverArt(book, index) else faces.art
+    } else null
+    val projection = if (mesh != null && art != null) remember(mesh) { HardcoverProjection(mesh) } else null
+    val own = if (faces == null) BookFaceLayers(rememberGraphicsLayer(), rememberGraphicsLayer(), art) else null
     val coverLayer = (faces ?: own!!).cover
     val spineLayer = (faces ?: own!!).spine
     if (own != null && onFaces != null) SideEffect { onFaces(own) }
@@ -129,10 +137,14 @@ internal fun BookBox(
     val dst = remember { FloatArray(8) }
 
     Box(
-        modifier.drawWithContent {
+        modifier.then(
+            if (art != null && book != null && faces == null) Modifier.semantics { contentDescription = book.title }
+            else Modifier,
+        ).drawWithContent {
             // Сначала содержимое: именно в этот момент грани записываются в свои слои.
             drawContent()
-            val a = Math.toRadians(angle().toDouble())
+            val degrees = angle()
+            val a = Math.toRadians(degrees.toDouble())
             val c = cos(a).toFloat()
             val s = sin(a).toFloat()
             val cx = size.width / 2f
@@ -171,6 +183,17 @@ internal fun BookBox(
 
             drawSoftCoverShadow(cx - hw, cy - hh, widthPx, heightPx, coverShadow())
 
+            if (projection != null) {
+                val bitmap = art?.value
+                if (bitmap != null) {
+                    projection.draw(drawContext.canvas.nativeCanvas, bitmap, cx, cy, hw, hh, ht, degrees)
+                } else {
+                    val half = hw * c + ht * s
+                    drawRect(style.palette.card, Offset(cx - half, cy - hh), Size(2f * half, heightPx))
+                }
+                return@drawWithContent
+            }
+
             // Обложка: передняя грань (z = +T/2).
             put(dst, 0, -hw, -hh, ht)
             put(dst, 1, hw, -hh, ht)
@@ -187,7 +210,7 @@ internal fun BookBox(
         },
         contentAlignment = Alignment.Center,
     ) {
-        if (faces == null) {
+        if (faces == null && projection == null) {
             Box(Modifier.requiredSize(dims.width, dims.height).recordInto(coverLayer)) { CoverFace(book, style) }
             Box(Modifier.requiredSize(dims.thickness, dims.height).recordInto(spineLayer)) {
                 SpineFace(book, style, index, dims.thickness)
@@ -197,7 +220,11 @@ internal fun BookBox(
 }
 
 /** Слои двух граней книги-коробки: обложка и корешок. */
-internal class BookFaceLayers(val cover: GraphicsLayer, val spine: GraphicsLayer)
+internal class BookFaceLayers(
+    val cover: GraphicsLayer,
+    val spine: GraphicsLayer,
+    val art: State<android.graphics.Bitmap?>? = null,
+)
 
 /** Грань рисуется, только если повёрнута к зрителю (знак площади четырёхугольника). */
 private fun DrawScope.drawFace(
