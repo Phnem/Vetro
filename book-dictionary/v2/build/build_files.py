@@ -371,6 +371,7 @@ def write_extra_works(master, ids, out):
             f.write(f"DELETE FROM fts WHERE rowid IN ({listed});\n")
             f.write("INSERT INTO fts(rowid, ru, en, ra, ea, alt, x) SELECT id, ru, en, ra, ea, alt, x FROM works "
                     f"WHERE id IN ({listed});\n")
+        f.write("UPDATE meta SET v = (SELECT COUNT(*) FROM works) WHERE k = 'catalog_works';\n")
     return len(rows)
 
 

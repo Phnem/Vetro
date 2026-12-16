@@ -172,6 +172,17 @@ def main():
         if vid and vid not in selected:
             selected[vid] = bi.row_from_summary(r)
             extra += 1
+    # Книги с файлами для читалки (build_files.py) должны остаться в каталоге, даже если они не из этих двух выборок.
+    ids_path = os.path.join(os.path.abspath(args.out), "files", "book_ids.json")
+    if os.path.exists(ids_path):
+        with open(ids_path, encoding="utf-8") as f:
+            wids = [vid_to_wid[v] for v in (f"{i:09d}" for i in json.load(f)) if v not in selected and v in vid_to_wid]
+        for start in range(0, len(wids), 900):
+            part = wids[start:start + 900]
+            for r in conn.execute(f"SELECT {bi.SUMMARY_COLS} FROM work_bilingual_summary WHERE work_id IN "
+                                  f"({','.join('?' * len(part))})", part):
+                selected[wid_to_vid[r[0]]] = bi.row_from_summary(r)
+                extra += 1
     print(f"server catalog: {len(selected)} works ({extra} beyond the phone index)")
 
     det = load_details(conn, {vid_to_wid[v] for v in selected if v in vid_to_wid})
