@@ -2,11 +2,6 @@ package com.example.myapplication.manga.ui
 
 import com.example.myapplication.ui.shared.theme.IosScroll
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -22,20 +17,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -43,8 +30,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.NavigateBefore
-import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -67,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -78,9 +62,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -98,14 +80,9 @@ import com.example.myapplication.manga.data.PageDirection
 import com.example.myapplication.manga.domain.MangaChapter
 import com.example.myapplication.manga.domain.MangaPage
 import com.example.myapplication.ui.shared.components.IosSheetScaffold
-import com.example.myapplication.ui.shared.components.LiquidGlassTrack
 import com.example.myapplication.ui.shared.loading.BubbleClusterLoader
 import com.example.myapplication.ui.shared.theme.BrandOrange
-import com.example.myapplication.utils.Haptic
-import com.example.myapplication.utils.performHaptic
-import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -120,6 +97,18 @@ import com.example.myapplication.manga.translate.FailReason
 import com.example.myapplication.manga.translate.PageTranslationResult
 import com.example.myapplication.manga.translate.mangaTranslateStrings
 import com.example.myapplication.network.AppLanguage
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.material.icons.filled.Crop
+import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
+import com.phnem.vetro.R
+import com.example.myapplication.reader.ui.ReaderBarAction
+import com.example.myapplication.reader.ui.ReaderChrome
+import com.example.myapplication.reader.ui.ReaderChromeState
+import com.example.myapplication.reader.ui.ReaderFlow
+import com.example.myapplication.reader.ui.ReaderPageInfo
+import com.example.myapplication.reader.ui.ReaderTheme
+import com.example.myapplication.reader.ui.readerColors
 
 /**
  * Ридер главы: постранично или вебтун-лентой, поверх — скрываемый хром (тап по центру).
@@ -191,7 +180,6 @@ fun MangaReaderScreen(
                             onChapters = { chaptersVisible = true },
                             onPreviousChapter = onPreviousChapter,
                             onNextChapter = onNextChapter,
-                            onClose = onClose,
                         )
                     }
                 }
@@ -226,9 +214,9 @@ private fun ReaderContent(
     onChapters: () -> Unit,
     onPreviousChapter: () -> Unit,
     onNextChapter: () -> Unit,
-    onClose: () -> Unit,
 ) {
-    var chromeVisible by remember { mutableStateOf(false) }
+    var chrome by remember { mutableStateOf(ReaderChromeState.HIDDEN) }
+    val colors = readerColors(if (isAppInDarkTheme()) ReaderTheme.DARK else ReaderTheme.LIGHT)
     var currentPage by remember(state.chapter.key) { mutableIntStateOf(state.startPage) }
     val scope = rememberCoroutineScope()
     // Высота заглушки в пикселях — по ней восстановление докрутки понимает, загрузилась ли уже
@@ -240,30 +228,8 @@ private fun ReaderContent(
     // свой слой-задник). Текущий скроллер регистрирует себя сам при создании.
     val seek = remember { mutableStateOf<suspend (Int) -> Unit>({ }) }
 
-    // Слой-задник для стекла дока: захватывает ТОЛЬКО страницы, поэтому док преломляет саму
-    // мангу, а не собственный хром. Узел с layerBackdrop лежит над key(...) и никогда не
-    // размонтируется — смена режима или главы его не трогает.
-    val pagesBackdrop = rememberLayerBackdrop {
-        drawRect(Color.Black)
-        drawContent()
-    }
-
-    // Что именно поменялось под доком: страница либо докрутка внутри неё (вебтун-полоса бывает в
-    // несколько экранов, и её середина по яркости не равна началу). Значение — ключ снимка, а не
-    // таймер: страница статична, опрашивать её по расписанию нечего.
-    var scrollStep by remember(state.chapter.key) { mutableIntStateOf(0) }
-    val ambient = rememberReaderAmbient(
-        layer = pagesBackdrop.graphicsLayer,
-        active = chromeVisible,
-        revision = currentPage to scrollStep,
-    )
-
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(pagesBackdrop),
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             // Перезапуск пейджера/ленты при смене главы: иначе новая глава открывается на старой
             // странице. Направление тоже в ключе — HorizontalPager читает layout direction только
             // при создании, без пересборки переключатель «классика/комикс» выглядел бы сломанным.
@@ -319,7 +285,7 @@ private fun ReaderContent(
                                     page = state.pages[index],
                                     cropBorders = cropBorders,
                                     ru = ru,
-                                    onToggleChrome = { chromeVisible = !chromeVisible },
+                                    onToggleChrome = { chrome = chrome.onTap() },
                                     onTapLeft = { turn(forward) },
                                     onTapRight = { turn(-forward) },
                                 )
@@ -345,12 +311,11 @@ private fun ReaderContent(
                                 .distinctUntilChanged()
                                 .collect { (page, offsetStep) ->
                                     currentPage = page
-                                    scrollStep = offsetStep
                                     onPageChanged(page, offsetStep.toFloat() / OffsetSteps)
                                 }
                         }
                         ZoomableWebtoon(
-                            onToggleChrome = { chromeVisible = !chromeVisible },
+                            onToggleChrome = { chrome = chrome.onTap() },
                         ) { zoomModifier ->
                             LazyColumn(
                                 flingBehavior = IosScroll.flingBehavior(),
@@ -374,22 +339,38 @@ private fun ReaderContent(
         }
 
         ReaderChrome(
-            visible = chromeVisible,
-            backdrop = pagesBackdrop,
-            ambient = ambient,
-            state = state,
-            mode = mode,
-            direction = direction,
-            cropBorders = cropBorders,
+            state = chrome,
+            onStateChange = { chrome = it },
+            colors = colors,
             ru = ru,
-            currentPage = currentPage,
+            flow = if (mode == MangaReaderMode.Webtoon) ReaderFlow.SCROLL else ReaderFlow.PAGE,
+            // Направление листания — на самом «Стр.»: повторный тап по нему разворачивает книгу.
+            pageArrow = if (mode == MangaReaderMode.Paged) { if (direction == PageDirection.Rtl) "‹" else "›" } else null,
+            onFlow = { flow ->
+                when {
+                    flow == ReaderFlow.SCROLL -> onLayoutChange(MangaReaderMode.Webtoon, direction)
+                    mode != MangaReaderMode.Paged -> onLayoutChange(MangaReaderMode.Paged, direction)
+                    else -> onLayoutChange(
+                        MangaReaderMode.Paged,
+                        if (direction == PageDirection.Rtl) PageDirection.Ltr else PageDirection.Rtl,
+                    )
+                }
+            },
+            actions = listOf(
+                ReaderBarAction(ImageVector.vectorResource(R.drawable.ph_list_dashes), if (ru) "Главы" else "Chapters", onClick = onChapters),
+                ReaderBarAction(Icons.Filled.Crop, if (ru) "Обрезать поля" else "Crop borders", active = cropBorders, onClick = onToggleCrop),
+            ),
+            pages = ReaderPageInfo(
+                index = currentPage.coerceIn(0, (state.pages.size - 1).coerceAtLeast(0)),
+                count = state.pages.size,
+                fraction = if (state.pages.isEmpty()) 0f else (currentPage + 1f) / state.pages.size,
+            ),
             onSeek = { target -> scope.launch { seek.value(target) } },
-            onLayoutChange = onLayoutChange,
-            onToggleCrop = onToggleCrop,
-            onChapters = onChapters,
-            onPreviousChapter = onPreviousChapter,
-            onNextChapter = onNextChapter,
-            onClose = onClose,
+            hasPrevious = state.hasPrevious,
+            hasNext = state.hasNext,
+            onPrevious = onPreviousChapter,
+            onNext = onNextChapter,
+            modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
 }
@@ -961,211 +942,6 @@ private fun PageLoadError(
 }
 
 @Composable
-private fun ReaderChrome(
-    visible: Boolean,
-    backdrop: Backdrop,
-    ambient: ReaderAmbient,
-    state: MangaReaderUiState.Ready,
-    mode: MangaReaderMode,
-    direction: PageDirection,
-    cropBorders: Boolean,
-    ru: Boolean,
-    currentPage: Int,
-    onSeek: (Int) -> Unit,
-    onLayoutChange: (MangaReaderMode, PageDirection) -> Unit,
-    onToggleCrop: () -> Unit,
-    onChapters: () -> Unit,
-    onPreviousChapter: () -> Unit,
-    onNextChapter: () -> Unit,
-    onClose: () -> Unit,
-) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn() + slideInVertically { -it },
-            exit = fadeOut() + slideOutVertically { -it },
-            modifier = Modifier.align(Alignment.TopCenter),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // Градиент вместо плоской заливки: под доком должна просвечивать страница,
-                    // иначе преломлять ему нечего — сплошная чёрная плашка выглядит как рамка.
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.75f),
-                            1f to Color.Transparent,
-                        ),
-                    )
-                    // Не statusBarsPadding: активность прячет системные бары
-                    // (MangaReaderActivity.hideSystemBars), и этот инсет схлопывается в ноль —
-                    // а вырез камеры в statusBars не входит и никуда не девается. Отступаем по
-                    // объединению, иначе название главы уезжает под фронталку.
-                    // Горизонталь нужна для ландшафта, где вырез уходит вбок; низ исключаем —
-                    // бар прижат к верху, и нижний инсет только раздул бы ему высоту.
-                    .windowInsetsPadding(
-                        WindowInsets.systemBars
-                            .union(WindowInsets.displayCutout)
-                            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                    )
-                    .padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = null,
-                        tint = Color.White,
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = state.chapter.readerTitle(ru),
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${currentPage + 1} / ${state.pages.size}",
-                        color = Color.White.copy(alpha = 0.6f),
-                        fontSize = 12.sp,
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                ReaderDock(
-                    backdrop = backdrop,
-                    ambient = ambient,
-                    mode = mode,
-                    direction = direction,
-                    cropBorders = cropBorders,
-                    ru = ru,
-                    onChapters = onChapters,
-                    onLayoutChange = onLayoutChange,
-                    onToggleCrop = onToggleCrop,
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn() + slideInVertically { it },
-            exit = fadeOut() + slideOutVertically { it },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.72f))
-                    .navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                if (state.pages.size > 1) {
-                    ReaderPageSlider(
-                        page = currentPage,
-                        pageCount = state.pages.size,
-                        onSeek = onSeek,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ChapterNavButton(
-                        icon = Icons.AutoMirrored.Filled.NavigateBefore,
-                        label = if (ru) "Предыдущая" else "Previous",
-                        enabled = state.hasPrevious,
-                        onClick = onPreviousChapter,
-                    )
-                    ChapterNavButton(
-                        icon = Icons.AutoMirrored.Filled.NavigateNext,
-                        label = if (ru) "Следующая" else "Next",
-                        enabled = state.hasNext,
-                        onClick = onNextChapter,
-                        iconFirst = false,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * Перемотка по страницам на общем стеклянном треке. Значение здесь дискретное — номер страницы,
- * поэтому отклик тоже дискретный: тик на каждый снап, а не непрерывная вибрация под пальцем.
- */
-@Composable
-private fun ReaderPageSlider(
-    page: Int,
-    pageCount: Int,
-    onSeek: (Int) -> Unit,
-) {
-    val view = LocalView.current
-    val lastIndex = (pageCount - 1).coerceAtLeast(1)
-    // Последний отданный снап: без него тик срабатывал бы на каждое движение пальца внутри
-    // одной и той же страницы.
-    var lastSnap by remember { mutableIntStateOf(page) }
-
-    LiquidGlassTrack(
-        fraction = page.toFloat() / lastIndex,
-        ticks = if (pageCount <= MaxSliderTicks) pageCount else 0,
-        onScrubStart = { lastSnap = page },
-        onScrub = { fraction ->
-            val target = (fraction * lastIndex).roundToInt().coerceIn(0, lastIndex)
-            if (target != lastSnap) {
-                lastSnap = target
-                performHaptic(view, Haptic.Tick)
-                onSeek(target)
-            }
-        },
-        onScrubEnd = { fraction ->
-            val target = (fraction * lastIndex).roundToInt().coerceIn(0, lastIndex)
-            performHaptic(view, Haptic.Light)
-            onSeek(target)
-        },
-        thumbContent = {
-            Text(
-                text = "${page + 1}",
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
-        },
-    )
-}
-
-@Composable
-private fun ChapterNavButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    iconFirst: Boolean = true,
-) {
-    val tint = if (enabled) Color.White else Color.White.copy(alpha = 0.3f)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-    ) {
-        if (iconFirst) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(label, color = tint, fontSize = 13.sp)
-        } else {
-            Text(label, color = tint, fontSize = 13.sp)
-            Spacer(Modifier.width(4.dp))
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        }
-    }
-}
-
-@Composable
 private fun ReaderError(
     state: MangaReaderUiState.Error,
     ru: Boolean,
@@ -1214,9 +990,6 @@ fun MangaChapter.readerTitle(ru: Boolean): String {
 
 /** Высота места под ещё не загруженную или битую страницу — чтобы лента вебтуна не дёргалась. */
 private val PagePlaceholderHeight = 220.dp
-
-/** Насечки под страницы имеют смысл только у коротких глав; дальше это сплошная штриховка. */
-private const val MaxSliderTicks = 20
 
 /** Шаг сохранения докрутки — 1/20 высоты страницы: мельче читатель разницы не заметит. */
 private const val OffsetSteps = 20
