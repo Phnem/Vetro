@@ -32,9 +32,11 @@ import { GAME_COVER_PATH, GAME_ID_PATH, findGames, gameBatch, gameByExt, gameByI
 const COVER_PATH = /^\/covers\/(small|large)\/(\d{9})\.avif$/;
 const INDEX_PATH = /^\/v1\/index\/((?:base|delta)\/[A-Za-z0-9._-]+)$/;
 const BOOK_PATH = /^\/v1\/books\/(\d{9})$/;
+const BOOK_FILES_PATH = /^\/v1\/books\/(\d{9})\/files$/;
 
 const SEARCH_TTL = 600;
 const BOOK_TTL = 86400;
+const FILES_TTL = 3600; // ссылки чинятся чаще карточек
 const MANIFEST_TTL = 300;
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const MAX_LIMIT = 50;
@@ -130,6 +132,8 @@ async function handle(request, env, ctx, principal) {
       res = await mediaBatch(helpers, env, request, url);
     } else if (path === "/v1/search") {
       res = await search(env, ctx, request, url);
+    } else if (BOOK_FILES_PATH.test(path)) {
+      res = await bookFiles(env, ctx, request, path.match(BOOK_FILES_PATH)[1]);
     } else if (BOOK_PATH.test(path)) {
       res = await bookById(env, ctx, request, path.match(BOOK_PATH)[1]);
     } else if (path === "/v1/books") {
@@ -249,7 +253,42 @@ async function bookById(env, ctx, request, id9) {
     if (!row) return json({ error: "not_found" }, 404, 300);
     let detail = {};
     try { detail = JSON.parse(row.d ?? "{}"); } catch { /* keep an empty card */ }
-    return json({ ...item(row), alt: row.alt || undefined, detail }, 200, BOOK_TTL);
+    return json({ ...item(row), alt: row.alt || undefined, detail, read: await readSummary(env, row.id) }, 200, BOOK_TTL);
+  });
+}
+
+/** Что у книги можно открыть в читалке: форматы и языки, без самих ссылок. Нет файлов (или таблицы) — поля нет. */
+async function readSummary(env, id) {
+  try {
+    const { results } = await env.DB.prepare("SELECT fmt, lang FROM book_files WHERE book = ?1").bind(id).all();
+    if (!results.length) return undefined;
+    return { fmt: [...new Set(results.map((r) => r.fmt))].sort(), lang: [...new Set(results.map((r) => r.lang))].sort() };
+  } catch {
+    return undefined; // таблица ещё не залита: карточка книги от этого не должна падать
+  }
+}
+
+/**
+ * Ссылки на текст книги у внешних библиотек (book-dictionary/v2/build/build_files.py): сами файлы Vetro не хранит.
+ * `url` — что скачивать, `page` — страница источника для атрибуции, `t` — название издания у источника (том, перевод).
+ */
+async function bookFiles(env, ctx, request, id9) {
+  const key = new Request(`https://cache.invalid/v1/books/${id9}/files`);
+  return cached(ctx, key, async () => {
+    if (await throttled(env, request)) return json({ error: "rate_limited" }, 429, 0);
+    const id = parseInt(id9, 10);
+    const { results } = await env.DB.prepare(
+      "SELECT n, fmt, lang, url, page, src, lic, size, t FROM book_files WHERE book = ?1 ORDER BY n",
+    ).bind(id).all();
+    if (!results.length && !(await env.DB.prepare("SELECT id FROM works WHERE id = ?1").bind(id).first())) {
+      return json({ error: "not_found" }, 404, 300);
+    }
+    const files = results.map((r) => {
+      const o = { n: r.n, fmt: r.fmt, lang: r.lang, url: r.url, page: r.page, src: r.src, lic: r.lic, size: r.size, t: r.t };
+      for (const k of Object.keys(o)) if (o[k] === null || o[k] === undefined || o[k] === "") delete o[k];
+      return o;
+    });
+    return json({ id: id9, files }, 200, FILES_TTL);
   });
 }
 

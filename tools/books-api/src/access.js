@@ -20,7 +20,7 @@ function isGamesRequest(url) {
 export function routeOf(path) {
   if (path === "/v1/health") return "health";
   if (path === "/v1/search" || path === "/v1/media/search" || path === "/v1/find") return "search";
-  if (path === "/v1/books" || /^\/v1\/books\/\d{9}$/.test(path)) return "books";
+  if (path === "/v1/books" || /^\/v1\/books\/\d{9}(\/files)?$/.test(path)) return "books";
   if (path === "/v1/media" || path === "/v1/media/ext" || /^\/v1\/media\/[A-Z]\d{8}$/.test(path)) return "books";
   if (path === "/v1/games" || path === "/v1/games/ext" || /^\/v1\/games\/G\d{8}$/.test(path)) return "books";
   if (/^\/covers\/games\/(small|large)\/G\d{8}\.avif$/.test(path)) return "covers";

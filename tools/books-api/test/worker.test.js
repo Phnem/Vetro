@@ -10,6 +10,7 @@ globalThis.caches = { default: { match: async () => undefined, put: async () => 
 
 function fakeD1(sqlite) {
   return {
+    raw: sqlite,
     prepare(sql) {
       const stmt = sqlite.prepare(sql);
       const make = (args) => ({
@@ -44,7 +45,9 @@ function fakeR2(files) {
 
 const SCHEMA = `
 CREATE TABLE works (id INTEGER PRIMARY KEY, ru TEXT, en TEXT, ra TEXT, ea TEXT, alt TEXT, x TEXT, y INTEGER, f INTEGER, cv INTEGER, d TEXT);
-CREATE VIRTUAL TABLE fts USING fts5(ru, en, ra, ea, alt, x, tokenize='unicode61 remove_diacritics 2', prefix='2 3');`;
+CREATE VIRTUAL TABLE fts USING fts5(ru, en, ra, ea, alt, x, tokenize='unicode61 remove_diacritics 2', prefix='2 3');
+CREATE TABLE book_files (book INTEGER NOT NULL, n INTEGER NOT NULL, fmt TEXT NOT NULL, lang TEXT NOT NULL, url TEXT NOT NULL,
+  page TEXT, src TEXT NOT NULL, lic TEXT NOT NULL, size INTEGER, t TEXT, PRIMARY KEY (book, n)) WITHOUT ROWID;`;
 
 function env({ limiter } = {}) {
   const sqlite = new DatabaseSync(":memory:");
@@ -165,4 +168,28 @@ test("rate limit answers 429 and is not cached", async () => {
   assert.equal((await get(e, "/v1/search?q=чайка")).status, 429);
   assert.equal((await get(e, "/v1/books/000000771")).status, 429);
   assert.equal((await get(e, "/v1/health")).status, 200); // cheap routes are never throttled
+});
+
+test("book files: links in order, empty fields dropped, summary in the card", async () => {
+  const e = env();
+  e.DB.raw.exec(`INSERT INTO book_files VALUES
+    (5, 1, 'pdf', 'en', 'https://archive.org/download/x/x.pdf', 'https://archive.org/details/x', 'archive', 'PD-US', 100, NULL),
+    (5, 0, 'epub', 'ru', 'https://ws-export.wmcloud.org/?lang=ru', 'https://ru.wikisource.org/wiki/x', 'wikisource', 'CC-BY-SA-4.0', NULL, 'Чайка')`);
+  const res = await get(e, "/v1/books/000000005/files");
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("cache-control"), /max-age=3600/);
+  const body = await res.json();
+  assert.equal(body.id, "000000005");
+  assert.deepEqual(body.files.map((f) => f.fmt), ["epub", "pdf"]);
+  assert.equal(body.files[0].t, "Чайка");
+  assert.ok(!("size" in body.files[0]) && !("t" in body.files[1]));
+  assert.deepEqual((await (await get(e, "/v1/books/000000005")).json()).read, { fmt: ["epub", "pdf"], lang: ["en", "ru"] });
+});
+
+test("book files: known book without files is an empty list, unknown book is 404", async () => {
+  const e = env();
+  assert.deepEqual(await (await get(e, "/v1/books/000000771/files")).json(), { id: "000000771", files: [] });
+  assert.equal((await get(e, "/v1/books/000000999/files")).status, 404);
+  assert.equal((await get(e, "/v1/books/5/files")).status, 404);
+  assert.equal("read" in (await (await get(e, "/v1/books/000000771")).json()), false);
 });
