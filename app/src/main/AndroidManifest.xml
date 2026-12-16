@@ -86,6 +86,13 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout"
             android:theme="@style/Theme.MyApplication" />
 
+        <!-- Читалка книг (com.example.myapplication.reader). -->
+        <activity
+            android:name="com.example.myapplication.reader.ui.BookReaderActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout"
+            android:theme="@style/Theme.MyApplication" />
+
         <activity
             android:name="com.example.myapplication.media.ui.StreamPlayerActivity"
             android:exported="false"

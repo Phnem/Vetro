@@ -21,29 +21,44 @@ class PdfPageRenderer(file: File) : Closeable {
         throw e
     }
     private val lock = Mutex() // PdfRenderer держит открытой только одну страницу
-    private var closed = false
+    @Volatile private var closed = false
+    private var released = false
 
     val pageCount: Int = renderer.pageCount
 
-    /** Страница шириной [widthPx] с сохранением пропорций; обложка книги — страница 0. */
     suspend fun render(page: Int, widthPx: Int): Bitmap? = lock.withLock {
-        withContext(Dispatchers.IO) {
-            if (closed || page !in 0 until pageCount || widthPx <= 0) return@withContext null
-            renderer.openPage(page).use { source ->
-                val width = widthPx.coerceAtMost(MAX_SIDE)
-                val height = (width.toLong() * source.height / source.width.coerceAtLeast(1)).toInt().coerceIn(1, MAX_SIDE)
-                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                bitmap.eraseColor(Color.WHITE) // у страницы PDF нет своего фона
-                source.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                bitmap
+        try {
+            withContext(Dispatchers.IO) {
+                if (closed || page !in 0 until pageCount || widthPx <= 0) return@withContext null
+                renderer.openPage(page).use { source ->
+                    val width = widthPx.coerceAtMost(MAX_SIDE)
+                    val height = (width.toLong() * source.height / source.width.coerceAtLeast(1)).toInt().coerceIn(1, MAX_SIDE)
+                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    bitmap.eraseColor(Color.WHITE) // у страницы PDF нет своего фона
+                    source.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    bitmap
+                }
+            }
+        } finally {
+            if (closed) release()
+        }
+    }
+
+    /** Закрыть во время отрисовки нельзя: PdfRenderer бросает исключение. Тогда закроет сама отрисовка, когда закончит. */
+    override fun close() {
+        closed = true
+        if (lock.tryLock()) {
+            try {
+                release()
+            } finally {
+                lock.unlock()
             }
         }
     }
 
-    /** Вызывать после того, как все [render] закончились. */
-    override fun close() {
-        if (closed) return
-        closed = true
+    private fun release() {
+        if (released) return
+        released = true
         renderer.close()
         descriptor.close()
     }

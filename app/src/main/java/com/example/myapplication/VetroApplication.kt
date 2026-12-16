@@ -47,6 +47,7 @@ class VetroApplication : Application(), SingletonImageLoader.Factory {
                 com.example.myapplication.media.source.vfmodule.vfModule,
                 com.example.myapplication.media.source.vftmodule.vftModule,
                 audiobookModule,
+                com.example.myapplication.di.readerModule,
                 com.example.myapplication.di.enrichmentModule,
                 com.example.myapplication.di.whisperModule,
                 com.example.myapplication.di.remotePlaybackModule,
