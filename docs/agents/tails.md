@@ -44,6 +44,7 @@ grep -rn "VETRO-TAIL\[" app core --include=*.kt
 | `byok-usage` | Учёт расхода по подключениям (токены, цена, 429) | Счётчик на выходе `AiLlmFallbackRouter.route`: по `ByokRoute.profileId` и ответу провайдера. Данные только на устройстве, ключ в учёт не попадает |
 | `byok-agent-router` | Выбор модели по задаче для агента (дешёвая, умная, с картинками) | `ByokConnector.extraRoutes(visionOnly)` уже отдаёт подключения с выбранной моделью; добавить параметр задачи и порядок вместо «новые первыми» |
 | `byok-speech-more` | Распознавание речи на ключах с собственным (не OpenAI-совместимым) API: Deepgram, AssemblyAI, Azure Speech. Gemini, OpenAI, Groq, OpenRouter, Together, DeepInfra, Mistral уже работают | Строка в `SpeechSupport.entries` (`media/subtitles/whisper/SpeechSupport.kt`) + новый `SpeechKind` и запрос в `OpenRouterWhisper`; для не-OpenAI формата отдельный разбор в `Transcription`. У Anthropic API распознавания речи нет |
+| `book-file-source` | Ещё одна легальная библиотека с текстами книг (сейчас Викитека, Gutenberg, Standard Ebooks, Internet Archive PD) | Своя проверка ссылок в `book-dictionary/v2/build/build_files.py` → строки в D1 `book_files` с кодом `src`; в приложении код добавляется в `BookFilePicker.sources` (`reader/net/BookFilePicker.kt`), без него ссылка работает, но стоит в конце. Только открытые и общественное достояние |
 
 Правила хвоста:
 - новый источник только дополняет, не перезаписывает уже найденное;

@@ -434,6 +434,7 @@ def main():
         r["src"], r["lic"] = "archive", "PD-US"
         kept_ia.append(r)
 
+    # VETRO-TAIL[book-file-source]: a new library is its own check here (return rows with `src` set) added to `final`.
     rest = [r for r in rows if r["source"] in ("gutenberg", "standardebooks")]
     for r in rest:
         if r["source"] == "gutenberg":

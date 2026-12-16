@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+<description><title-info><author><nickname>Аноним</nickname></author><book-title>Старая кодировка</book-title><lang>ru</lang></title-info></description>
+<body><section><title><p>Ёлка</p></title><p>Съешь же ещё этих мягких французских булок, да выпей чаю.</p></section>
+<section><p>Без заголовка.</p></section></body>
+</FictionBook>
