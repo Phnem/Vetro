@@ -11,11 +11,9 @@ import com.example.myapplication.reader.model.SpanStyle
 import java.io.File
 import java.util.Base64
 import java.util.zip.ZipFile
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
-import org.jsoup.parser.Parser
 
 /** FictionBook 2 (.fb2 и .fb2.zip): секции → главы, тело `notes` → сноски, `binary` → картинки. */
 internal object Fb2Parser {
@@ -24,7 +22,7 @@ internal object Fb2Parser {
     fun parse(file: File): BookDocument.Reflow = parse(readBytes(file))
 
     fun parse(bytes: ByteArray): BookDocument.Reflow {
-        val doc = Jsoup.parse(TextDecoding.decode(bytes), "", Parser.xmlParser())
+        val doc = parseXml(TextDecoding.decode(bytes))
         val root = doc.children().firstOrNull { it.localName() == "fictionbook" }
             ?: throw BookParseException("Это не FictionBook")
 

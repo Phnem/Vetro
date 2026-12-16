@@ -18,6 +18,10 @@ data class PdfOutlineItem(val title: String, val level: Int, val page: Int)
 object PdfStructure {
     private const val MAX_BYTES = 32 * 1024 * 1024
     private const val MAX_STREAM = 16 * 1024 * 1024
+    // Пределы на весь файл: маленький PDF с множеством сжатых потоков иначе распаковался бы в гигабайты.
+    private const val MAX_INFLATED = 32 * 1024 * 1024
+    private const val MAX_OBJECTS = 200_000
+    private const val MAX_TREE_DEPTH = 64
     private val OBJECT = Regex("""(?<![0-9])(\d{1,10})\s+(\d{1,5})\s+obj\b""")
     private val ENCRYPT = Regex("""/Encrypt\s+\d+\s+\d+\s+R""")
     private val ROOT = Regex("""/Root\s+(\d+)\s+\d+\s+R""")
@@ -29,6 +33,7 @@ object PdfStructure {
     }
 
     fun read(bytes: ByteArray): PdfInfo? {
+        if (bytes.size > MAX_BYTES) return null
         val text = String(bytes, Charsets.ISO_8859_1) // один байт — один символ: позиции совпадают
         if (!text.startsWith("%PDF-") || ENCRYPT.containsMatchIn(text)) return null
         val doc = Document(text)
@@ -51,12 +56,13 @@ object PdfStructure {
         )
     }
 
-    private fun collectPages(doc: Document, node: Any?, out: MutableList<Int>, seen: MutableSet<Int>) {
+    private fun collectPages(doc: Document, node: Any?, out: MutableList<Int>, seen: MutableSet<Int>, depth: Int = 0) {
+        if (depth > MAX_TREE_DEPTH) return
         val number = (node as? Ref)?.number ?: return
         if (!seen.add(number) || out.size > 100_000) return
         val dict = doc.dict(node) ?: return
         val kids = doc.resolve(dict["Kids"]) as? List<*>
-        if (kids == null) out.add(number) else kids.forEach { collectPages(doc, it, out, seen) }
+        if (kids == null) out.add(number) else kids.forEach { collectPages(doc, it, out, seen, depth + 1) }
     }
 
     private fun walkOutline(
@@ -102,7 +108,8 @@ object PdfStructure {
         }
     }
 
-    private fun findInNameTree(doc: Document, node: Any?, key: String, seen: MutableSet<Int>): Any? {
+    private fun findInNameTree(doc: Document, node: Any?, key: String, seen: MutableSet<Int>, depth: Int = 0): Any? {
+        if (depth > MAX_TREE_DEPTH) return null
         if (node is Ref && !seen.add(node.number)) return null
         val dict = doc.dict(node) ?: return null
         val names = doc.resolve(dict["Names"]) as? List<*>
@@ -113,7 +120,7 @@ object PdfStructure {
         }
         val kids = doc.resolve(dict["Kids"]) as? List<*> ?: return null
         for (kid in kids) {
-            val found = findInNameTree(doc, kid, key, seen)
+            val found = findInNameTree(doc, kid, key, seen, depth + 1)
             if (found != null) return found
         }
         return null
@@ -138,6 +145,7 @@ object PdfStructure {
 
     private class Document(private val text: String) {
         private val objects = HashMap<Int, Any?>()
+        private var inflatedLeft = MAX_INFLATED
 
         fun scan() {
             val streams = ArrayList<Pair<Map<String, Any?>, Int>>()
@@ -169,10 +177,13 @@ object PdfStructure {
             val count = (resolve(dict["N"]) as? Double)?.toInt() ?: return
             val first = (resolve(dict["First"]) as? Double)?.toInt() ?: return
             val end = text.indexOf("endstream", start)
+            if (inflatedLeft <= 0 || objects.size >= MAX_OBJECTS) return
             val data = inflate(text.substring(start, end).toByteArray(Charsets.ISO_8859_1)) ?: return
+            inflatedLeft -= data.size
             val body = String(data, Charsets.ISO_8859_1)
             val header = Parser(body, 0)
-            repeat(count) {
+            repeat(count.coerceIn(0, MAX_OBJECTS)) {
+                if (objects.size >= MAX_OBJECTS) return
                 val number = (header.value(0) as? Double)?.toInt() ?: return
                 val offset = (header.value(0) as? Double)?.toInt() ?: return
                 if (number !in objects && first + offset < body.length) objects[number] = Parser(body, first + offset).value(0)
@@ -185,7 +196,7 @@ object PdfStructure {
                 inflater.setInput(data)
                 val out = ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
-                while (!inflater.finished() && out.size() < MAX_STREAM) {
+                while (!inflater.finished() && out.size() < minOf(MAX_STREAM, inflatedLeft)) {
                     val n = inflater.inflate(buffer)
                     if (n == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
                     out.write(buffer, 0, n)

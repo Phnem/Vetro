@@ -75,6 +75,23 @@ class BookParserTest {
         assertThrows(BookParseException::class.java) { BookParser.parse(broken) }
     }
 
+    @Test
+    fun `hostile nesting is rejected instead of overflowing the stack`() {
+        val deep = temp.newFile("deep.fb2").apply {
+            writeText(
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?><FictionBook><body>" + "<section>".repeat(20_000) + "<p>x</p>" +
+                    "</section>".repeat(20_000) + "</body></FictionBook>",
+            )
+        }
+        assertThrows(BookParseException::class.java) { BookParser.parse(deep) }
+
+        // дерево страниц PDF из тысяч вложенных узлов: разбор не падает и не уходит вглубь
+        val pdf = StringBuilder("%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n")
+        for (i in 2..20_000) pdf.append("$i 0 obj << /Type /Pages /Kids [${i + 1} 0 R] >> endobj\n")
+        pdf.append("20001 0 obj << /Type /Page >> endobj\ntrailer << /Root 1 0 R >>\n")
+        assertNull(PdfStructure.read(pdf.toString().toByteArray()))
+    }
+
     // --- FB2 ---------------------------------------------------------------------------------------------------------
 
     @Test

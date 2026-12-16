@@ -32,6 +32,9 @@ object BookParser {
             throw e
         } catch (e: Exception) {
             throw BookParseException("Не удалось открыть книгу", e)
+        } catch (e: StackOverflowError) {
+            // Файл из сети не должен ронять приложение, даже если какой-то обход остался без предела.
+            throw BookParseException("Не удалось открыть книгу", e)
         }
     }
 

@@ -15,7 +15,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
-import org.jsoup.parser.Parser
 
 /**
  * EPUB 2 и 3: порядок чтения — `spine`, главы — по оглавлению (`nav` или `toc.ncx`), без него — по заголовкам.
@@ -60,7 +59,7 @@ internal object EpubParser {
             val bytes = entry(zip, page.path, MAX_PAGE) ?: continue
             total += bytes.size
             if (total > MAX_TOTAL) throw BookParseException("Книга слишком велика")
-            walker.page(page.path, Jsoup.parse(TextDecoding.decode(bytes), "", Parser.xmlParser()))
+            walker.page(page.path, parseXml(TextDecoding.decode(bytes)))
         }
         if (walker.blocks.isEmpty()) throw BookParseException("В книге нет текста")
 
@@ -100,7 +99,7 @@ internal object EpubParser {
     }
 
     private fun xml(zip: ZipFile, path: String): Document? =
-        entry(zip, path, MAX_PAGE)?.let { Jsoup.parse(TextDecoding.decode(it), "", Parser.xmlParser()) }
+        entry(zip, path, MAX_PAGE)?.let { parseXml(TextDecoding.decode(it)) }
 
     private fun metadata(opf: Document): BookMetadata {
         fun values(name: String) = opf.all("metadata").firstOrNull()?.children()
