@@ -141,7 +141,7 @@ fun ReaderChrome(
         val expanded = state == ReaderChromeState.PANEL
         val corner by animateDpAsState(if (expanded) 28.dp else 0.dp, MotionTokens.springSurface(), label = "readerPanelCorner")
         val fill by animateColorAsState(
-            if (expanded) colors.page else colors.page.copy(alpha = 0f),
+            if (expanded) colors.panel else colors.panel.copy(alpha = 0f),
             MotionTokens.springSurface(),
             label = "readerPanelFill",
         )
@@ -194,7 +194,7 @@ fun ReaderChrome(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ClockPill(colors)
-                FlowSwitch(flow, pageArrow, colors, ru, onFlow)
+                FlowSwitch(flow, pageArrow, if (expanded) colors.panel else colors.page, colors, ru, onFlow)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     actions.forEach { RoundAction(it, colors) }
                 }
@@ -267,7 +267,14 @@ private fun ClockPill(colors: ReaderColors) {
 }
 
 @Composable
-private fun FlowSwitch(flow: ReaderFlow, pageArrow: String?, colors: ReaderColors, ru: Boolean, onFlow: (ReaderFlow) -> Unit) {
+private fun FlowSwitch(
+    flow: ReaderFlow,
+    pageArrow: String?,
+    track: Color,
+    colors: ReaderColors,
+    ru: Boolean,
+    onFlow: (ReaderFlow) -> Unit,
+) {
     val view = LocalView.current
     val segment = 66.dp
     val offset by animateDpAsState(if (flow == ReaderFlow.SCROLL) 0.dp else segment, MotionTokens.springSnappy(), label = "flowThumb")
@@ -276,7 +283,7 @@ private fun FlowSwitch(flow: ReaderFlow, pageArrow: String?, colors: ReaderColor
             .height(42.dp)
             .clip(CircleShape)
             // Своя подложка: под рядом только затухание, и без неё сквозь переключатель читается страница манги.
-            .background(colors.page)
+            .background(track)
             .border(1.dp, colors.ink.copy(alpha = 0.75f), CircleShape)
             .padding(3.dp),
     ) {
@@ -413,7 +420,7 @@ private fun ReaderSlider(pages: ReaderPageInfo, colors: ReaderColors, onSeek: (I
             }
         }
         drawCircle(Color.Black.copy(alpha = 0.16f), radius = radius + 2.dp.toPx(), center = Offset(thumbX, radius + 1.dp.toPx()))
-        drawCircle(colors.page, radius = radius + 1.dp.toPx(), center = Offset(thumbX, radius))
+        drawCircle(colors.panel, radius = radius + 1.dp.toPx(), center = Offset(thumbX, radius))
         drawCircle(colors.control, radius = radius - 1.5.dp.toPx(), center = Offset(thumbX, radius))
     }
 }
