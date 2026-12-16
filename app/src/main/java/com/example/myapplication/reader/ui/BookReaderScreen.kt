@@ -88,6 +88,7 @@ import com.example.myapplication.reader.model.BookDocument
 import com.example.myapplication.reader.model.BookPosition
 import com.example.myapplication.reader.model.TocEntry
 import com.example.myapplication.reader.pdf.PdfPageRenderer
+import com.example.myapplication.ui.shared.components.GrabberReservedTop
 import com.example.myapplication.ui.shared.components.IosSheetScaffold
 import com.example.myapplication.ui.shared.loading.BubbleClusterLoader
 import com.example.myapplication.ui.shared.theme.BrandOrange
@@ -226,6 +227,7 @@ fun BookReaderScreen(viewModel: BookReaderViewModel, ru: Boolean, onClose: () ->
                         visible = popover != null,
                         anchor = if (lastPopover == Popover.DISPLAY) gear else letters,
                         backdrop = backdrop,
+                        darkPage = theme == ReaderTheme.DARK,
                         onDismiss = { popover = null },
                     ) {
                         if (lastPopover == Popover.DISPLAY) {
@@ -779,7 +781,7 @@ private fun ContentsList(toc: List<TocEntry>, position: BookPosition, ru: Boolea
     val current = toc.indexOfLast { it.position <= position }
     val list = rememberLazyListState()
     LaunchedEffect(current) { if (current > 3) list.scrollToItem(current - 3) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = GrabberReservedTop)) {
         Text(if (ru) "Оглавление" else "Contents", fontFamily = SnProFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp,
             color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.height(8.dp))

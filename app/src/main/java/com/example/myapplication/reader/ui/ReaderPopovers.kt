@@ -6,6 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,10 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,21 +31,39 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.ui.shared.FrostedMaterial
@@ -62,8 +79,29 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import com.phnem.vetro.R
 
-private val CardShape = RoundedCornerShape(22.dp)
 private val CardWidth = 248.dp
+private val CardCorner = 22.dp
+private val TailWidth = 20.dp
+private val TailHeight = 10.dp
+
+/** Карточка с хвостиком одним контуром: стекло, кант и тень общие, без отдельной плоской стрелки. */
+private data class TailedCardShape(val tailFromRight: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val corner = with(density) { CardCorner.toPx() }
+        val half = with(density) { TailWidth.toPx() } / 2f
+        val body = size.height - with(density) { TailHeight.toPx() }
+        val tip = (size.width - tailFromRight).coerceIn(corner + half, size.width - corner - half)
+        val card = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, body, CornerRadius(corner))) }
+        val tail = Path().apply {
+            // Основание заходит на пиксель внутрь карточки, чтобы объединение не оставило шва.
+            moveTo(tip - half, body - 1f)
+            lineTo(tip + half, body - 1f)
+            lineTo(tip, size.height)
+            close()
+        }
+        return Outline.Generic(Path.combine(PathOperation.Union, card, tail))
+    }
+}
 
 /**
  * Всплывающая карточка над кнопкой ряда: то же матовое стекло, что у меню выбора качества, но всегда тёмное —
@@ -74,6 +112,7 @@ fun ReaderPopover(
     visible: Boolean,
     anchor: Rect,
     backdrop: Backdrop,
+    darkPage: Boolean,
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -90,17 +129,20 @@ fun ReaderPopover(
     }
     if (!shown) return
 
-    val material = FrostedMaterial(
-        blur = 24.dp,
-        saturation = 1.18f,
-        contrast = 1.05f,
-        tint = Color(0xFF1E1E1E).copy(alpha = 0.70f),
-        noiseAlpha = 0.020f,
-        rim = Color.White.copy(alpha = 0.16f),
-        highlight = Highlight(width = 0.75.dp, alpha = 0.55f),
-        shadow = Shadow(radius = 28.dp, color = Color.Black.copy(alpha = 0.26f)),
-        fallbackFill = Color(0xFF262626),
-    )
+    // Плотность как у дока и меню качества; на светлом листе чуть гуще, чтобы белый текст читался.
+    val material = remember(darkPage) {
+        FrostedMaterial(
+            blur = 20.dp,
+            saturation = 1.20f,
+            contrast = 1.06f,
+            tint = if (darkPage) Color(0xFF2C2C2E).copy(alpha = 0.50f) else Color(0xFF1C1C1C).copy(alpha = 0.68f),
+            noiseAlpha = 0.020f,
+            rim = Color.White.copy(alpha = 0.18f),
+            highlight = Highlight(width = 0.75.dp, alpha = 0.55f),
+            shadow = Shadow(radius = 30.dp, color = Color.Black.copy(alpha = 0.26f)),
+            fallbackFill = Color(0xFF262626),
+        )
+    }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -112,7 +154,8 @@ fun ReaderPopover(
         val margin = 12.dp
         val bottom = with(density) { (rootHeight - anchor.top).toDp() } + 6.dp
         // Карточка прижата к правому краю, хвостик смотрит в середину своей кнопки.
-        val tailEnd = with(density) { (rootWidth - anchor.center.x).toDp() } - margin - 10.dp
+        val tailFromRight = rootWidth - anchor.center.x - with(density) { margin.toPx() }
+        val shape = remember(tailFromRight) { TailedCardShape(tailFromRight) }
         val origin = TransformOrigin(if (rootWidth > 0f) (anchor.center.x / rootWidth).coerceIn(0f, 1f) else 1f, 1f)
         Column(
             Modifier
@@ -124,30 +167,14 @@ fun ReaderPopover(
                     scaleX = 0.82f + 0.18f * p
                     scaleY = 0.82f + 0.18f * p
                     transformOrigin = origin
-                },
-            horizontalAlignment = Alignment.End,
-        ) {
-            Column(
-                Modifier
-                    .width(CardWidth)
-                    .clip(CardShape)
-                    .frostedGlass(backdrop = backdrop, shape = CardShape, material = material)
-                    .border(0.5.dp, Color.White.copy(alpha = 0.18f), CardShape)
-                    // Тапы внутри карточки не закрывают её.
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                content = content,
-            )
-            Canvas(Modifier.padding(end = tailEnd.coerceAtLeast(12.dp)).size(width = 20.dp, height = 10.dp)) {
-                val tail = Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(size.width, 0f)
-                    lineTo(size.width / 2f, size.height)
-                    close()
                 }
-                drawPath(tail, Color(0xFF2A2A2A).copy(alpha = 0.86f))
-            }
-        }
+                .width(CardWidth)
+                .frostedGlass(backdrop = backdrop, shape = shape, material = material)
+                // Тапы внутри карточки не закрывают её.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 16.dp + TailHeight),
+            content = content,
+        )
     }
 }
 
@@ -179,57 +206,22 @@ fun ColumnScope.ReaderDisplayOptions(
     var brightness by remember { mutableFloatStateOf(settings.brightness ?: system) }
 
     Label(ReaderIcons.Sun, if (ru) "Яркость" else "Brightness")
-    Slider(
-        value = brightness,
-        onValueChange = { value ->
-            brightness = value
-            onChange { it.copy(brightness = value) }
-        },
-        valueRange = 0.02f..1f,
-        colors = SliderDefaults.colors(
-            thumbColor = Color.White,
-            activeTrackColor = Color.White,
-            inactiveTrackColor = Color.White.copy(alpha = 0.22f),
-        ),
-    )
-    Spacer(Modifier.height(6.dp))
-    Label(ReaderIcons.Palette, if (ru) "Тема" else "Theme")
-    Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        ReaderTheme.entries.forEach { entry ->
-            val swatch = when (entry) {
-                ReaderTheme.LIGHT -> Color.White
-                ReaderTheme.SEPIA -> readerColors(entry).page
-                ReaderTheme.DARK -> Color(0xFF0E0E0E)
-            }
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(swatch)
-                    .border(
-                        if (entry == theme) 2.dp else 1.dp,
-                        if (entry == theme) BrandOrange else Color.White.copy(alpha = 0.3f),
-                        CircleShape,
-                    )
-                    .clickable {
-                        performHaptic(view, Haptic.Light)
-                        onChange { it.copy(theme = entry) }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (entry == theme) {
-                    Icon(
-                        ImageVector.vectorResource(R.drawable.ph_check),
-                        contentDescription = null,
-                        tint = if (entry == ReaderTheme.DARK) Color.White else Color.Black,
-                        modifier = Modifier.size(18.dp),
-                    )
+    ThinSlider(brightness, 0.02f..1f, if (ru) "Яркость" else "Brightness") { value ->
+        brightness = value
+        onChange { it.copy(brightness = value) }
+    }
+    Spacer(Modifier.height(4.dp))
+    Label(ReaderIcons.Palette, if (ru) "Тема" else "Theme") {
+        Row {
+            ReaderTheme.entries.forEach { entry ->
+                ThemeSwatch(entry, selected = entry == theme, ru = ru) {
+                    performHaptic(view, Haptic.Light)
+                    onChange { it.copy(theme = entry) }
                 }
             }
         }
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(12.dp))
     Label(ReaderIcons.Justify, if (ru) "Переносы слов" else "Hyphenation") {
         IosSwitch(checked = settings.typography.hyphens, onCheckedChange = { on ->
             onChange { it.copy(typography = it.typography.copy(hyphens = on)) }
@@ -238,6 +230,96 @@ fun ColumnScope.ReaderDisplayOptions(
     Spacer(Modifier.height(14.dp))
     Label(ImageVector.vectorResource(R.drawable.ph_device_mobile), if (ru) "Статус-бар" else "Status bar") {
         IosSwitch(checked = settings.statusBar, onCheckedChange = { on -> onChange { it.copy(statusBar = on) } })
+    }
+}
+
+/** Кружок темы: видимый диаметр 24dp, зона нажатия шире. */
+@Composable
+private fun ThemeSwatch(theme: ReaderTheme, selected: Boolean, ru: Boolean, onClick: () -> Unit) {
+    val name = when (theme) {
+        ReaderTheme.LIGHT -> if (ru) "Светлая" else "Light"
+        ReaderTheme.SEPIA -> if (ru) "Кремовая" else "Sepia"
+        ReaderTheme.DARK -> if (ru) "Тёмная" else "Dark"
+    }
+    Box(
+        Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .semantics {
+                contentDescription = name
+                this.selected = selected
+            }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(if (theme == ReaderTheme.DARK) Color(0xFF0E0E0E) else readerColors(theme).page)
+                .border(
+                    if (selected) 2.dp else 1.dp,
+                    if (selected) BrandOrange else Color.White.copy(alpha = 0.3f),
+                    CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Icon(
+                    ImageVector.vectorResource(R.drawable.ph_check),
+                    contentDescription = null,
+                    tint = if (theme == ReaderTheme.DARK) Color.White else Color.Black,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Тонкий ползунок с круглым бегунком, как на макете. */
+@Composable
+private fun ThinSlider(value: Float, range: ClosedFloatingPointRange<Float>, label: String, onValue: (Float) -> Unit) {
+    val change by rememberUpdatedState(onValue)
+    val fraction = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .semantics {
+                contentDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(value, range)
+                setProgress { target ->
+                    change(target.coerceIn(range.start, range.endInclusive))
+                    true
+                }
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    val radius = 9.dp.toPx()
+                    fun emit(x: Float) {
+                        val part = ((x - radius) / (size.width - 2 * radius).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                        change(range.start + part * (range.endInclusive - range.start))
+                    }
+                    emit(down.position.x)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
+                        pointer.consume()
+                        if (!pointer.pressed) break
+                        emit(pointer.position.x)
+                    }
+                }
+            },
+    ) {
+        val radius = 9.dp.toPx()
+        val y = size.height / 2f
+        val x = radius + fraction * (size.width - 2 * radius)
+        val stroke = 3.dp.toPx()
+        drawLine(Color.White.copy(alpha = 0.22f), Offset(radius, y), Offset(size.width - radius, y), stroke, StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.85f), Offset(radius, y), Offset(x, y), stroke, StrokeCap.Round)
+        drawCircle(Color(0xFFDADADA), radius, Offset(x, y))
     }
 }
 
