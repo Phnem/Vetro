@@ -275,6 +275,8 @@ private fun FlowSwitch(flow: ReaderFlow, pageArrow: String?, colors: ReaderColor
         Modifier
             .height(42.dp)
             .clip(CircleShape)
+            // Своя подложка: под рядом только затухание, и без неё сквозь переключатель читается страница манги.
+            .background(colors.page)
             .border(1.dp, colors.ink.copy(alpha = 0.75f), CircleShape)
             .padding(3.dp),
     ) {
