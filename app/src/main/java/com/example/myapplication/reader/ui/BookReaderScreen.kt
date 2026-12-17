@@ -102,6 +102,9 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 private enum class Popover { DISPLAY, TEXT }
 
@@ -382,6 +385,8 @@ private fun ReflowReader(
         var layouts by remember(drawing) { mutableStateOf<Map<Int, ChapterLayout>>(emptyMap()) }
         // Куда перейти, когда нужная глава свёрстана. После смены набора — на то же место.
         var jump by remember(drawing) { mutableStateOf<BookPosition?>(position) }
+        // Перемотка ползунком пролистывает до места; оглавление, главы и смена набора переходят сразу.
+        var flip by remember(drawing) { mutableStateOf(false) }
         LaunchedEffect(drawing) {
             val worker = create()
             while (true) {
@@ -400,9 +405,10 @@ private fun ReflowReader(
         }
         val global = map.global(position.chapter, layouts[position.chapter]?.pageOf(position) ?: 0)
 
-        val go: (BookPosition) -> Unit = { target ->
+        val go: (BookPosition, Boolean) -> Unit = { target, animated ->
             val safe = target.copy(chapter = target.chapter.coerceIn(0, count - 1))
             position = safe
+            flip = animated
             jump = safe
         }
         SideEffect {
@@ -410,11 +416,11 @@ private fun ReflowReader(
             navigator.position = position
             navigator.hasPrevious = position.chapter > 0
             navigator.hasNext = position.chapter < count - 1
-            navigator.jump = go
-            navigator.chapterStep = { delta -> go(BookPosition((position.chapter + delta).coerceIn(0, count - 1))) }
+            navigator.jump = { go(it, false) }
+            navigator.chapterStep = { delta -> go(BookPosition((position.chapter + delta).coerceIn(0, count - 1)), false) }
             navigator.seek = { index ->
                 val (chapter, page) = map.locate(index)
-                go(layouts[chapter]?.pagePosition(page) ?: BookPosition(chapter))
+                go(layouts[chapter]?.pagePosition(page) ?: BookPosition(chapter), true)
             }
         }
 
@@ -435,7 +441,9 @@ private fun ReflowReader(
                 val first = items.indexOfFirst { it.first == target.chapter }
                 if (first < 0) return@LaunchedEffect
                 val layout = layouts[target.chapter]
-                pager.scrollToPage(first + (layout?.pageOf(target) ?: 0))
+                val page = first + (layout?.pageOf(target) ?: 0)
+                if (flip && layout != null) unlessInterrupted { pager.animateScrollToPage(page) }
+                else pager.scrollToPage(page)
                 if (layout != null) jump = null
             }
             LaunchedEffect(drawing, pager) {
@@ -503,7 +511,8 @@ private fun ReflowReader(
                     val flow = layout.flow.getOrNull(piece)
                     val offset = if (line == 0 || flow == null) 0
                     else (flow.spaceBefore + flow.extraTop + flow.lineBottoms[line - 1]).roundToInt()
-                    list.scrollToItem(first + piece, offset)
+                    if (flip) unlessInterrupted { list.animateScrollToItem(first + piece, offset) }
+                    else list.scrollToItem(first + piece, offset)
                     jump = null
                 }
             }
@@ -557,6 +566,19 @@ private fun ReflowReader(
 }
 
 private fun Float.asDp(density: Float): Dp = (this / density).dp
+
+/**
+ * Прокрутка с анимацией, которую читатель может перехватить пальцем. Перехват отменяет только саму прокрутку, и
+ * вызвавший должен продолжить, иначе переход навсегда остаётся «в пути» и место чтения перестаёт запоминаться.
+ * Отмену самого эффекта (пришла новая цель) пропускаем дальше.
+ */
+private suspend fun unlessInterrupted(scroll: suspend () -> Unit) {
+    try {
+        scroll()
+    } catch (e: CancellationException) {
+        currentCoroutineContext().ensureActive()
+    }
+}
 
 /** Тап по краям листает, по середине — показывает и прячет управление. */
 private fun Modifier.readerTaps(navigator: ReaderNavigator, turns: Boolean, onTapCenter: () -> Unit): Modifier =
@@ -658,11 +680,13 @@ private fun PdfReader(
     val count = renderer.pageCount
     var current by remember(file) { mutableStateOf(start.chapter.coerceIn(0, count - 1)) }
     var jump by remember(file) { mutableStateOf<Int?>(null) }
+    var flip by remember(file) { mutableStateOf(false) }
     LaunchedEffect(file) { snapshotFlow { current }.collect { onPosition(BookPosition(it)) } }
 
-    val go: (Int) -> Unit = { target ->
+    val go: (Int, Boolean) -> Unit = { target, animated ->
         val safe = target.coerceIn(0, count - 1)
         current = safe
+        flip = animated
         jump = safe
     }
     // Кнопки глав идут по оглавлению файла, а без него — по страницам.
@@ -672,11 +696,11 @@ private fun PdfReader(
         navigator.position = BookPosition(current)
         navigator.hasPrevious = current > 0
         navigator.hasNext = current < count - 1
-        navigator.seek = go
-        navigator.jump = { go(it.chapter) }
+        navigator.seek = { go(it, true) }
+        navigator.jump = { go(it.chapter, false) }
         navigator.chapterStep = { delta ->
             val next = if (delta > 0) chapters.firstOrNull { it > current } else chapters.lastOrNull { it < current }
-            go(next ?: (current + delta))
+            go(next ?: (current + delta), false)
         }
     }
 
@@ -690,7 +714,7 @@ private fun PdfReader(
             val pager = rememberPagerState(initialPage = current) { count }
             val scope = rememberCoroutineScope()
             LaunchedEffect(jump) {
-                jump?.let { pager.scrollToPage(it) }
+                jump?.let { if (flip) unlessInterrupted { pager.animateScrollToPage(it) } else pager.scrollToPage(it) }
                 jump = null
             }
             LaunchedEffect(pager) {
@@ -712,7 +736,7 @@ private fun PdfReader(
         } else {
             val list = rememberLazyListState(initialFirstVisibleItemIndex = current)
             LaunchedEffect(jump) {
-                jump?.let { list.scrollToItem(it) }
+                jump?.let { if (flip) unlessInterrupted { list.animateScrollToItem(it) } else list.scrollToItem(it) }
                 jump = null
             }
             LaunchedEffect(list) {

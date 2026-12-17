@@ -243,7 +243,7 @@ private fun ReaderContent(
                             pageCount = { state.pages.size },
                         )
                         LaunchedEffect(pagerState) {
-                            seek.value = { page -> pagerState.scrollToPage(page) }
+                            seek.value = { page -> pagerState.animateScrollToPage(page) }
                             snapshotFlow { pagerState.currentPage }
                                 .distinctUntilChanged()
                                 .collect { page ->
@@ -297,7 +297,7 @@ private fun ReaderContent(
                         val listState =
                             rememberLazyListState(initialFirstVisibleItemIndex = state.startPage)
                         LaunchedEffect(listState) {
-                            seek.value = { page -> listState.scrollToItem(page) }
+                            seek.value = { page -> listState.animateScrollToItem(page) }
                             restoreScrollOffset(
                                 listState = listState,
                                 page = state.startPage,

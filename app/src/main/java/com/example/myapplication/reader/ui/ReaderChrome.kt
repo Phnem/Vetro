@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -83,8 +84,11 @@ import kotlinx.coroutines.delay
 enum class ReaderChromeState {
     HIDDEN, BAR, PANEL;
 
-    /** Тап по середине листа: достать ряд, развернуть, свернуть обратно. */
-    fun onTap(): ReaderChromeState = if (this == BAR) PANEL else BAR
+    /** Тап по середине листа: достать ряд или убрать; развёрнутую панель — свернуть. Разворачивает стрелка ряда. */
+    fun onTap(): ReaderChromeState = when (this) {
+        HIDDEN, PANEL -> BAR
+        BAR -> HIDDEN
+    }
 
     fun dragDown(): ReaderChromeState = if (this == PANEL) BAR else HIDDEN
 }
@@ -139,7 +143,9 @@ fun ReaderChrome(
         modifier = modifier,
     ) {
         val expanded = state == ReaderChromeState.PANEL
-        val corner by animateDpAsState(if (expanded) 28.dp else 0.dp, MotionTokens.springSurface(), label = "readerPanelCorner")
+        val animatedCorner by animateDpAsState(if (expanded) 28.dp else 0.dp, MotionTokens.springSurface(), label = "readerPanelCorner")
+        // Пружина перелетает ноль, а отрицательный радиус роняет приложение при отрисовке.
+        val corner = animatedCorner.coerceAtLeast(0.dp)
         val fill by animateColorAsState(
             if (expanded) colors.panel else colors.panel.copy(alpha = 0f),
             MotionTokens.springSurface(),
@@ -229,15 +235,16 @@ fun ReaderChrome(
                             indication = null,
                         ) {
                             performHaptic(view, Haptic.Light)
-                            onStateChange(ReaderChromeState.HIDDEN)
+                            onStateChange(ReaderChromeState.PANEL)
                         },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         ImageVector.vectorResource(R.drawable.ph_caret_down),
-                        contentDescription = if (ru) "Скрыть управление" else "Hide controls",
+                        contentDescription = if (ru) "Развернуть управление" else "Expand controls",
                         tint = colors.ink,
-                        modifier = Modifier.size(22.dp),
+                        // Тот же значок, перевёрнутый: свёрнутый ряд раскрывается вверх.
+                        modifier = Modifier.size(22.dp).rotate(180f),
                     )
                 }
             }
