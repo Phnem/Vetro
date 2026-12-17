@@ -97,7 +97,7 @@ class AppUpdateManager(
             // Переключили альфа-канал в настройках разработчика: сразу перепроверяем, не ждём срока.
             scope.launch {
                 settingsDataStore.data
-                    .map { it[DevPreferencesKeys.ALPHA_UPDATES] == true }
+                    .map { AppReleaseVersionComparer.alphaChannelOn(it[DevPreferencesKeys.ALPHA_UPDATES], localVersion) }
                     .distinctUntilChanged()
                     .drop(1)
                     .collect {
@@ -301,7 +301,9 @@ class AppUpdateManager(
     private suspend fun applySnapshot(snap: AppUpdateSnapshot) {
         val current = _state.value
         if (current is UpdateState.Downloading || current is UpdateState.Installing) return
-        val allowAlpha = settingsDataStore.data.first()[DevPreferencesKeys.ALPHA_UPDATES] == true
+        val allowAlpha = AppReleaseVersionComparer.alphaChannelOn(
+            settingsDataStore.data.first()[DevPreferencesKeys.ALPHA_UPDATES], localVersion,
+        )
         _state.value = when (snap.persistedKind) {
             AppUpdatePersistedKind.UPDATE_AVAILABLE -> {
                 val release = snap.toRelease()

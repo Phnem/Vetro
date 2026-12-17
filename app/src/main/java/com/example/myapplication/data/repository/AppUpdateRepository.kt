@@ -55,14 +55,13 @@ class AppUpdateRepository(
         val now = System.currentTimeMillis()
         val prefs = settingsDataStore.data.first()
         val last = prefs[KEY_LAST_CHECK_MS] ?: 0L
-        val allowAlpha = prefs[DevPreferencesKeys.ALPHA_UPDATES] ?: false
+        val localVer = localVersion.ifBlank { "1.0.0" }
+        val allowAlpha = AppReleaseVersionComparer.alphaChannelOn(prefs[DevPreferencesKeys.ALPHA_UPDATES], localVer)
         // Канал сменили после прошлой проверки: её итог посчитан по другим правилам, кэш по времени не годится.
         val channelChanged = (prefs[KEY_CHECKED_ALPHA] ?: false) != allowAlpha
         if (!force && !channelChanged && last > 0L && (now - last) < maxAgeMs) {
             return@withContext true
         }
-
-        val localVer = localVersion.ifBlank { "1.0.0" }
 
         var success = false
         animeRepository.checkGithubUpdate(

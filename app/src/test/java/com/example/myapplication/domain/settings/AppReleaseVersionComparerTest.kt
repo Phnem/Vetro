@@ -64,6 +64,14 @@ class AppReleaseVersionComparerTest {
     }
 
     @Test
+    fun alpha_channel_follows_the_installed_build_until_the_user_chooses() {
+        assertTrue(AppReleaseVersionComparer.alphaChannelOn(null, "v3.8.8-Alpha"))
+        assertFalse(AppReleaseVersionComparer.alphaChannelOn(null, "v3.7.2-Beta"))
+        assertFalse(AppReleaseVersionComparer.alphaChannelOn(false, "v3.8.8-Alpha"))
+        assertTrue(AppReleaseVersionComparer.alphaChannelOn(true, "v3.7.2-Beta"))
+    }
+
+    @Test
     fun uppercase_v_prefix_parses_like_lowercase() {
         assertFalse(AppReleaseVersionComparer.isRemoteSemanticallyNewer("V3.3.4-Beta", "v3.3.4-Beta"))
         assertFalse(AppReleaseVersionComparer.isRemoteSemanticallyNewer("V3.3.4-Beta", "v3.3.3-Alpha"))

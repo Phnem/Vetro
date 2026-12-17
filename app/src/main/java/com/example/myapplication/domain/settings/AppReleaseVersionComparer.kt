@@ -8,6 +8,14 @@ package com.example.myapplication.domain.settings
  */
 object AppReleaseVersionComparer {
 
+    /**
+     * Включён ли альфа-канал. [stored] — то, что пользователь выбрал переключателем; пока он не трогал его,
+     * канал включён на установленной альфе: иначе поставивший альфу вручную не получал бы следующие,
+     * а окно проверки уверяло бы, что стоит самый свежий релиз.
+     */
+    fun alphaChannelOn(stored: Boolean?, installedVersion: String): Boolean =
+        stored ?: (ParsedVersion.parse(installedVersion)?.isAlpha == true)
+
     /** [allowAlpha] — включён альфа-канал (dev-переключатель): тег с Alpha тогда сравнивается по числам, как все. */
     fun isRemoteSemanticallyNewer(localRaw: String, remoteRaw: String, allowAlpha: Boolean = false): Boolean = runCatching {
         val local = ParsedVersion.parse(localRaw) ?: return@runCatching false

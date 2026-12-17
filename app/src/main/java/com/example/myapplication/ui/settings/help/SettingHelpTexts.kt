@@ -466,6 +466,7 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
             points = listOf(
                 HelpPoint("Зачем", "Чтобы раньше других проверять новое. Альфа может быть нестабильной."),
                 HelpPoint("Если выключить", "Альфы снова игнорируются; обновление приходит только с обычными версиями."),
+                HelpPoint("По умолчанию", "Включён, если установлена альфа; на обычной версии выключен."),
             ),
         )
     } else {
@@ -475,6 +476,7 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
             points = listOf(
                 HelpPoint("Why", "To try new things before everyone else. An alpha may be unstable."),
                 HelpPoint("If you turn it off", "Alphas are ignored again; updates come only with regular versions."),
+                HelpPoint("By default", "On if an alpha is installed; off on a regular version."),
             ),
         )
     }

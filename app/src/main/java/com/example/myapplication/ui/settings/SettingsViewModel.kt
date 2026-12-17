@@ -99,7 +99,9 @@ private fun mergeSettingsUi(
         devExperimentalGrid = prefs[DevPreferencesKeys.EXPERIMENTAL_GRID] ?: true,
         devNewBooks = prefs[DevPreferencesKeys.NEW_BOOKS] ?: false,
         devLegacySplash = prefs[DevPreferencesKeys.LEGACY_SPLASH] ?: false,
-        devAlphaUpdates = prefs[DevPreferencesKeys.ALPHA_UPDATES] ?: false,
+        devAlphaUpdates = com.example.myapplication.domain.settings.AppReleaseVersionComparer.alphaChannelOn(
+            prefs[DevPreferencesKeys.ALPHA_UPDATES], com.phnem.vetro.BuildConfig.VERSION_NAME,
+        ),
         isExportingLogs = t.isExportingLogs,
         isExportingPdf = t.isExportingPdf,
         isImportingDb = t.isImportingDb,
