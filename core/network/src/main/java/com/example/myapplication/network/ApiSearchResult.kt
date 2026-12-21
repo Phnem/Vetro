@@ -77,6 +77,8 @@ data class ApiSearchResult(
     val voteCount: Int? = null,
     /** Тайтл найден в каталоге api.vetrostudio.bid. [source] при этом называет базу, чей id открывает и добавляет запись. */
     val fromVetroCatalog: Boolean = false,
+    /** Готовые подписанные факты каталога (подпись → значение) для страницы тайтла: серия, режимы, оценка критиков. */
+    val extraFacts: List<Pair<String, String>> = emptyList(),
 )
 
 /** Подпись источника на экране: найденное в своём каталоге подписано им, а не базой, по id которой открывается. */

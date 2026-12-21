@@ -1861,7 +1861,7 @@ private fun LazyListScope.apiSearchResultsSection(
             },
             modifier = Modifier.padding(horizontal = 16.dp),
             displayGenres = apiGenres,
-            onClick = if (onOpenPreview != null && result.categoryType != BOOK_CATEGORY && result.categoryType != com.example.myapplication.mediacatalog.GAME_CATEGORY) {
+            onClick = if (onOpenPreview != null && result.categoryType != BOOK_CATEGORY) {
                 {
                     performHaptic(view, Haptic.Light)
                     onOpenPreview(result)

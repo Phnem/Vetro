@@ -174,6 +174,13 @@ fun buildDetailFacts(
         )
     }
 
+    // Факты каталога (серия, режимы, оценка критиков); то, что уже показано выше, не повторяем.
+    details?.extraFacts.orEmpty().forEach { (label, value) ->
+        if (facts.none { it.label.equals(label, ignoreCase = true) }) {
+            facts += DetailFact(key = "extra_$label", icon = Icons.AutoMirrored.Rounded.Segment, label = label, value = value)
+        }
+    }
+
     return facts
 }
 

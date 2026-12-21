@@ -119,6 +119,9 @@ class GameCatalog(
             titleEn = o.string("en"),
             titleRu = o.string("ru"),
             fromVetroCatalog = true,
+            isOngoing = isOngoing(o),
+            statusRaw = o.string("st"),
+            extraFacts = facts(detail, language),
         )
     }
 
@@ -142,7 +145,42 @@ class GameCatalog(
             airedOn = detail?.string("date"),
             studio = o.string("dev"),
             seasonYear = o.int("y"),
+            extraFacts = facts(detail, language),
         )
+    }
+
+    /** Вышла — `false`; анонсированная и в разработке — `true` (на странице «Ongoing»); неизвестный статус — null. */
+    private fun isOngoing(o: JsonObject): Boolean? = when (o.string("st")?.lowercase()) {
+        null -> null
+        "released" -> false
+        else -> true
+    }
+
+    /**
+     * Факты со страницы каталога: дата выхода, серия, режимы и оценка критиков. Платформы и разработчик уже лежат
+     * в `type` и `studio`, поэтому здесь их нет.
+     */
+    private fun facts(detail: JsonObject?, language: AppLanguage): List<Pair<String, String>> {
+        val ru = language == AppLanguage.RU
+        return buildList {
+            detail?.string("date")?.let { add((if (ru) "Релиз" else "Release") to it) }
+            detail?.string("ser")?.let { add((if (ru) "Серия" else "Series") to it) }
+            val modes = (detail?.get("modes") as? JsonArray).orEmpty()
+                .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) }
+                .map { modeLabel(it, ru) }.distinct()
+            if (modes.isNotEmpty()) add((if (ru) "Режимы" else "Modes") to modes.joinToString(", "))
+            detail?.int("critic")?.takeIf { it > 0 }?.let { add((if (ru) "Критики" else "Critics") to "$it / 100") }
+        }
+    }
+
+    private fun modeLabel(code: String, ru: Boolean): String = when (code.lowercase()) {
+        "singleplayer" -> if (ru) "Одиночная" else "Single-player"
+        "multiplayer" -> if (ru) "Мультиплеер" else "Multiplayer"
+        "coop" -> if (ru) "Кооператив" else "Co-op"
+        "pvp" -> "PvP"
+        "splitscreen" -> if (ru) "Разделённый экран" else "Split-screen"
+        "mmo" -> "MMO"
+        else -> code.replaceFirstChar { it.uppercase() }
     }
 
     private fun gameLabel(language: AppLanguage): String = if (language == AppLanguage.RU) "Игра" else "Game"

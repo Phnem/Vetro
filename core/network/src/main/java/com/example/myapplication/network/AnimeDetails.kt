@@ -26,6 +26,8 @@ data class AnimeDetails(
     /** Сезон выхода сырым кодом: `WINTER`, `SPRING`, `SUMMER`, `FALL`. */
     val season: String? = null,
     val seasonYear: Int? = null,
+    /** Готовые подписанные факты каталога (подпись → значение): серия, режимы, оценка критиков у игр. */
+    val extraFacts: List<Pair<String, String>> = emptyList(),
 )
 
 fun ApiSearchResult.toAnimeDetails(): AnimeDetails = AnimeDetails(
@@ -46,4 +48,5 @@ fun ApiSearchResult.toAnimeDetails(): AnimeDetails = AnimeDetails(
     studio = studio,
     season = season,
     seasonYear = seasonYear,
+    extraFacts = extraFacts,
 )

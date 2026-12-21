@@ -411,6 +411,7 @@ private fun typeLabel(result: ApiSearchResult, ru: Boolean): String =
         MediaType.MANGA -> if (ru) "Манга" else "Manga"
         MediaType.MOVIE -> if (ru) "Фильм" else "Movie"
         MediaType.SERIES -> if (ru) "Сериал" else "Series"
+        MediaType.GAME -> if (ru) "Игра" else "Game"
         else -> result.type.ifBlank { result.categoryType }
     }
 
@@ -418,8 +419,9 @@ private fun typeLabel(result: ApiSearchResult, ru: Boolean): String =
 private fun previewFacts(result: ApiSearchResult, ru: Boolean): PreviewFacts {
     val rating10 = apiRatingTo10(result.rating)
     val episodes = (result.totalEpisodes ?: result.episodes).takeIf { it > 0 }
+    val game = result.categoryType == "GAME"
     val status = when (result.isOngoing) {
-        true -> if (ru) "Онгоинг" else "Ongoing"
+        true -> if (game) { if (ru) "Анонс" else "Announced" } else if (ru) "Онгоинг" else "Ongoing"
         false -> if (ru) "Вышел" else "Released"
         null -> null
     }
@@ -433,8 +435,15 @@ private fun previewFacts(result: ApiSearchResult, ru: Boolean): PreviewFacts {
         status?.let { add((if (ru) "Статус" else "Status") to it) }
         episodes?.let { add((if (ru) "Эпизоды" else "Episodes") to it.toString()) }
         result.format?.takeIf { it.isNotBlank() }?.let { add((if (ru) "Формат" else "Format") to it.uppercase()) }
-        result.studio?.takeIf { it.isNotBlank() }?.let { add((if (ru) "Студия" else "Studio") to it) }
-        result.seasonYear?.let { add((if (ru) "Год" else "Year") to it.toString()) }
+        if (game) result.type.takeIf { it.isNotBlank() }?.let { add((if (ru) "Платформы" else "Platforms") to it) }
+        result.studio?.takeIf { it.isNotBlank() }?.let {
+            add((if (game) { if (ru) "Разработчик" else "Developer" } else if (ru) "Студия" else "Studio") to it)
+        }
+        // Игры называют точную дату среди фактов каталога: одного года рядом с ней мало что добавляет.
+        if (!game || result.extraFacts.none { it.first == (if (ru) "Релиз" else "Release") }) {
+            result.seasonYear?.let { add((if (ru) "Год" else "Year") to it.toString()) }
+        }
+        addAll(result.extraFacts)
         result.sourceLabel.takeIf { it.isNotBlank() }?.let { add((if (ru) "Источник" else "Source") to it) }
     }
     return PreviewFacts(headline, cards)
