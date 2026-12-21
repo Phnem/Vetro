@@ -16,6 +16,8 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +74,17 @@ class SupportReminderStore(private val store: DataStore<Preferences>) {
 
     suspend fun save(s: SupportReminderState) {
         runSuspendCatching { store.edit { encode(it, s) } }
+    }
+
+    // Имена стабильны при перестановке персонажей. Записи политики не перетирают эти ключи.
+    internal suspend fun lastCharacter(preview: Boolean): String? = runSuspendCatching {
+        store.data.first()[if (preview) PREVIEW_CHARACTER else LAST_CHARACTER]
+    }.getOrNull()
+
+    internal suspend fun saveCharacter(preview: Boolean, character: SupportCharacter) {
+        runSuspendCatching {
+            store.edit { it[if (preview) PREVIEW_CHARACTER else LAST_CHARACTER] = character.name }
+        }
     }
 
     private fun decode(p: Preferences): SupportReminderState {
@@ -142,6 +155,8 @@ class SupportReminderStore(private val store: DataStore<Preferences>) {
     }
 
     private companion object {
+        val LAST_CHARACTER = stringPreferencesKey("last_mascot_character")
+        val PREVIEW_CHARACTER = stringPreferencesKey("last_preview_character")
         val FIRST_LAUNCH = longPreferencesKey("first_launch_at")
         val LAST_SHOWN = longPreferencesKey("last_shown_at")
         val NEXT_ELIGIBLE = longPreferencesKey("next_eligible_at")
@@ -172,6 +187,15 @@ class SupportReminderStore(private val store: DataStore<Preferences>) {
     }
 }
 
+internal enum class SupportCharacter { Alchemist, Neo, Jotaro, Wick }
+
+/** Один экземпляр на открытие. При пересоздании Activity сохраняем время и выбор этой шторки. */
+class SupportOffer internal constructor(val options: List<SupportOption>, internal val preview: Boolean = false) {
+    internal var visibleNanos = 0L
+    internal var character: SupportCharacter? = null
+    internal val ready get() = visibleNanos >= 3_000_000_000L
+}
+
 /**
  * Напоминание о поддержке: учёт сессий (ProcessLifecycleOwner), очки за бизнес-события, решение о показе.
  * Ни опроса, ни таймеров, ни фоновой работы: всё считается на событиях жизненного цикла, бизнес-событиях
@@ -188,8 +212,9 @@ class SupportReminderManager(
     private var state: SupportReminderState? = null
     private var started = false
 
-    private val _offer = MutableStateFlow<List<SupportOption>?>(null)
-    val offer: StateFlow<List<SupportOption>?> = _offer.asStateFlow()
+    private val lastCharacters = mutableMapOf<Boolean, String>()
+    private val _offer = MutableStateFlow<SupportOffer?>(null)
+    val offer: StateFlow<SupportOffer?> = _offer.asStateFlow()
 
     /** Вызывать один раз из Application.onCreate (главный поток). */
     fun start() {
@@ -217,29 +242,36 @@ class SupportReminderManager(
      */
     suspend fun tryShow(safeContext: Boolean): Boolean {
         if (_offer.value != null || !safeContext) return false
-        var options: List<SupportOption>? = null
+        var nextOffer: SupportOffer? = null
         mutate { s, now, _ ->
             val counted = SupportReminderPolicy.countSession(s, now)
             if (SupportReminderPolicy.shouldShow(counted, now, safeContext)) {
-                options = SupportReminderPolicy.offers(counted)
+                nextOffer = SupportOffer(SupportReminderPolicy.offers(counted))
                 SupportReminderPolicy.onShown(counted, now, random)
             } else {
                 counted
             }
         }
-        options?.let { _offer.value = it }
-        return options != null
+        return nextOffer != null && _offer.compareAndSet(null, nextOffer)
     }
 
-    /** Шторка открыта dev-кнопкой: реакции в ней ничего не записывают (счётчики, GitHub, интервалы — как были). */
-    @Volatile
-    private var preview = false
+    /** Короткие показы и закрывающаяся шторка не расходуют выбор. */
+    internal suspend fun startTransformation(current: SupportOffer): SupportCharacter? = mutex.withLock {
+        if (_offer.value !== current || !current.ready) return null
+        current.character?.let { return it }
+        val previous = lastCharacters[current.preview] ?: store.lastCharacter(current.preview)
+        if (_offer.value !== current) return null
+        val selected = SupportCharacter.entries.filterNot { it.name == previous }.random(random)
+        lastCharacters[current.preview] = selected.name
+        current.character = selected
+        // Запись уже начатой анимации должна пережить закрытие шторки.
+        withContext(NonCancellable) { store.saveCharacter(current.preview, selected) }
+        selected
+    }
 
-    /** Dev: показать шторку сейчас со всеми вариантами, минуя условия и не трогая сохранённое состояние. */
+    /** Предпросмотр хранит только своего персонажа, не меняя статистику и интервалы. */
     fun debugPreview() {
-        if (_offer.value != null) return
-        preview = true
-        _offer.value = listOf(SupportOption.DONATE, SupportOption.GITHUB)
+        _offer.compareAndSet(null, SupportOffer(listOf(SupportOption.DONATE, SupportOption.GITHUB), preview = true))
     }
 
     /** Закрыли свайпом, кнопкой «назад» или тапом по фону. */
@@ -249,8 +281,9 @@ class SupportReminderManager(
 
     /** Сначала сохраняем, что GitHub предложен и принят, потом вызывающий открывает ссылку. */
     suspend fun githubClicked() {
+        val preview = _offer.value?.preview == true
         _offer.value = null
-        if (endPreview()) return
+        if (preview) return
         mutate { s, now, _ -> SupportReminderPolicy.onGithub(s, now) }
     }
 
@@ -258,16 +291,10 @@ class SupportReminderManager(
     fun donationConfirmed() = react { s, now -> SupportReminderPolicy.onDonationConfirmed(s, now) }
 
     private fun react(transform: (SupportReminderState, Long) -> SupportReminderState) {
+        val preview = _offer.value?.preview == true
         _offer.value = null
-        if (endPreview()) return
+        if (preview) return
         scope.launch { mutate { s, now, _ -> transform(s, now) } }
-    }
-
-    /** true — закрылся dev-предпросмотр: ничего не записываем. */
-    private fun endPreview(): Boolean {
-        if (!preview) return false
-        preview = false
-        return true
     }
 
     private suspend fun mutate(transform: (SupportReminderState, Long, Long) -> SupportReminderState) {

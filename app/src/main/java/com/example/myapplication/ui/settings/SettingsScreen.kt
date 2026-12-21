@@ -1279,6 +1279,23 @@ private fun DeveloperGroups(
             isDark = isDark,
             rows = listOf(
                 {
+                    val ru = strings.languageName == "RU"
+                    val view = LocalView.current
+                    val support = koinInject<com.example.myapplication.support.SupportReminderManager>()
+                    IosRow(
+                        title = if (ru) "Показать напоминание о поддержке" else "Preview support reminder",
+                        subtitle = if (ru) "Превращение маскота через 3 секунды" else "The mascot transforms after 3 seconds",
+                        icon = Icons.Filled.NotificationsActive,
+                        iconBackground = devIcon,
+                        isDark = isDark,
+                        showChevron = true,
+                        onClick = {
+                            performHaptic(view, Haptic.Light)
+                            support.debugPreview()
+                        },
+                    )
+                },
+                {
                     DevActionRow(
                         title = strings.devExportLogsTitle, subtitle = strings.devExportLogsSubtitle,
                         icon = Icons.Filled.BugReport, iconBg = devIcon, isLoading = uiState.isExportingLogs,

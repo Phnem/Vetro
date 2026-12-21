@@ -20,6 +20,11 @@ internal const val TAU = (2 * PI).toFloat()
 
 internal fun clamp01(x: Float): Float = x.coerceIn(0f, 1f)
 
+internal fun ramp(t: Float, start: Float, end: Float): Float {
+    val u = clamp01((t - start) / (end - start))
+    return u * u * (3 - 2 * u)
+}
+
 internal object Ease {
     val io: (Float) -> Float = { x -> if (x < 0.5f) 4 * x * x * x else 1 - (-2 * x + 2).pow(3) / 2 }
     val out: (Float) -> Float = { x -> 1 - (1 - x).pow(3) }

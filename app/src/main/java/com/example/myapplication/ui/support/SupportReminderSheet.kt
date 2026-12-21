@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -39,9 +38,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.network.AppLanguage
+import com.example.myapplication.support.SupportOffer
 import com.example.myapplication.support.SupportOption
-import com.example.myapplication.ui.shared.mascot.MascotIllustration
-import com.example.myapplication.ui.shared.mascot.MascotScene
 import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.SnProFamily
@@ -50,35 +48,40 @@ import com.example.myapplication.utils.getSupportStrings
 
 /**
  * Содержимое шторки «Поддержать Vetro» (внутри общего [com.example.myapplication.ui.shared.components.IosSheetScaffold]):
- * маскот AnimD, короткий заголовок и текст, основная кнопка — донат, вторичная — звезда на GitHub (только пока
+ * маскот, короткий заголовок и текст, основная кнопка — донат, вторичная — звезда на GitHub (только пока
  * её не нажимали). Закрывается свайпом вниз, «назад», тапом по фону или «Не сейчас».
  *
- * Анимация AnimD стартует вместе с появлением шторки и останавливается, когда шторка уходит из композиции;
+ * Анимация маскота стартует вместе с появлением шторки и останавливается при закрытии;
  * при системном «Отключить анимации» — статичный кадр.
  */
 @Composable
 fun SupportReminderSheet(
     language: AppLanguage,
-    options: List<SupportOption>,
+    offer: SupportOffer,
+    visible: Boolean,
+    manager: SupportReminderManager,
     onDonate: () -> Unit,
     onGithub: () -> Unit,
     onLater: () -> Unit,
 ) {
     val strings = remember(language) { getSupportStrings(language) }
-    val donate = SupportOption.DONATE in options
-    val github = SupportOption.GITHUB in options
+    val donate = SupportOption.DONATE in offer.options
+    val github = SupportOption.GITHUB in offer.options
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp)
             .padding(top = IosDesign.SheetContentTop)
             .navigationBarsPadding()
             .padding(bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        MascotIllustration(MascotScene.Coffee, Modifier.size(220.dp))
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SupportMascot(offer, visible, manager, Modifier.fillMaxWidth().height(220.dp))
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Text(
                 text = strings.title,
                 fontFamily = SnProFamily,
@@ -97,7 +100,7 @@ fun SupportReminderSheet(
             )
         }
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

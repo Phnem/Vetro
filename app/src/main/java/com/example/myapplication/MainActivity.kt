@@ -203,16 +203,16 @@ class MainActivity : FragmentActivity() {
                 val supportOffer by supportManager.offer.collectAsStateWithLifecycle()
                 val supportVisible = supportOffer != null && !overlayVisible
                 var lastShowedSupport by remember { mutableStateOf(false) }
-                var lastSupportOptions by remember { mutableStateOf(emptyList<com.example.myapplication.support.SupportOption>()) }
+                var lastSupportOffer by remember { mutableStateOf<com.example.myapplication.support.SupportOffer?>(null) }
                 val sheetShowsSupport = when {
                     overlayVisible -> false
                     supportVisible -> true
                     else -> lastShowedSupport
                 }
-                val supportOptions = supportOffer ?: lastSupportOptions
+                val displayedOffer = supportOffer ?: lastSupportOffer
                 SideEffect {
                     lastShowedSupport = sheetShowsSupport
-                    supportOffer?.let { lastSupportOptions = it }
+                    supportOffer?.let { lastSupportOffer = it }
                 }
                 BackHandler(enabled = supportVisible) { supportManager.dismiss() }
                 com.example.myapplication.ui.support.SupportReminderTrigger(
@@ -268,10 +268,12 @@ class MainActivity : FragmentActivity() {
                             }
                         },
                         sheetContent = {
-                            if (sheetShowsSupport) {
+                            if (sheetShowsSupport && displayedOffer != null) {
                                 com.example.myapplication.ui.support.SupportReminderSheet(
                                     language = settingsState.language,
-                                    options = supportOptions,
+                                    offer = displayedOffer,
+                                    visible = supportVisible,
+                                    manager = supportManager,
                                     onDonate = {
                                         supportManager.donateClicked()
                                         com.example.myapplication.ui.support.openSupportLink(context, com.example.myapplication.ui.shared.DONATION_URL)
