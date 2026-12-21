@@ -940,7 +940,7 @@ private fun ModelPicker(uiState: AiConnectUiState, viewModel: AiConnectViewModel
             title = model.name.ifBlank { model.id },
             summary = model.id.takeIf { it != model.name },
             status = if (model.id == uiState.selectedModelId) byok.selected else null,
-            onClick = { viewModel.selectModel(model.id) },
+            onClick = { viewModel.pickModel(model.id) },
             leading = { PanelGlyphTile(Icons.Outlined.Key) },
         )
     }

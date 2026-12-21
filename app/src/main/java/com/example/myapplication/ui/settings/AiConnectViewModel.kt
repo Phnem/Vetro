@@ -236,6 +236,17 @@ class AiConnectViewModel(
     fun selectModel(id: String) = local.update { it.copy(selectedModelId = id, manualModel = "") }
     fun setManualModel(text: String) = local.update { it.copy(manualModel = text, selectedModelId = null) }
 
+    /**
+     * Нажатие на модель в списке = выбор и сохранение сразу: отдельная кнопка «Сохранить» внизу длинного списка
+     * оставалась незамеченной, а выход из шторки выбрасывал набранный ключ. Шторка закроется сама
+     * ([AiConnectUiState.savedLabel]), карточка настроек обновится по [ByokConnector.changes].
+     */
+    fun pickModel(id: String) {
+        if (local.value.busy) return
+        selectModel(id)
+        save()
+    }
+
     private fun startCheck() {
         val state = local.value
         val spec = state.selected ?: return
