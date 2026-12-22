@@ -54,6 +54,8 @@ class ReleaseCalendarRepository(
     private val observations: ReleaseObservationStore,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val nowMs: () -> Long = System::currentTimeMillis,
+    /** false — раздел тайтла выключен в настройках, в календаре его нет. */
+    private val visible: (Anime) -> Boolean = { true },
 ) {
     private class Memo(val language: AppLanguage, val at: Long, val releases: List<CalendarRelease>)
 
@@ -65,7 +67,10 @@ class ReleaseCalendarRepository(
 
     fun titleOf(animeId: String): Anime? = titles[animeId]
 
-    suspend fun load(language: AppLanguage, force: Boolean = false): List<CalendarRelease> = mutex.withLock {
+    suspend fun load(language: AppLanguage, force: Boolean = false): List<CalendarRelease> =
+        loadAll(language, force).filter { release -> titles[release.animeId]?.let(visible) ?: true }
+
+    private suspend fun loadAll(language: AppLanguage, force: Boolean): List<CalendarRelease> = mutex.withLock {
         memo?.takeIf { !force && it.language == language && nowMs() - it.at < MEMO_TTL_MS }?.let { return it.releases }
         val releases = build(language)
         memo = Memo(language, nowMs(), releases)

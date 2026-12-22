@@ -1,5 +1,6 @@
 package com.example.myapplication.reminders
 
+import com.example.myapplication.data.models.Anime
 import com.example.myapplication.data.local.AnimeLocalDataSource
 import com.example.myapplication.data.local.SeasonEpisodesStore
 import com.example.myapplication.data.local.SeriesSeasonsStore
@@ -38,6 +39,8 @@ class AbandonedTitleReminder(
         { _, _ -> emptyList() },
     private val now: () -> Long = System::currentTimeMillis,
     private val hourOfDay: () -> Int = { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
+    /** false — раздел тайтла выключен в настройках, напоминать о нём нечего. */
+    private val visible: (Anime) -> Boolean = { true },
 ) {
     /**
      * @param hidden тайтлы секретной папки и с выключенным колокольчиком: о них не напоминаем,
@@ -65,7 +68,7 @@ class AbandonedTitleReminder(
         // приложение само считает «Просмотрено», продолжать не зовём.
         val auto = autoStatus.statusSnapshot()
         val titles = localDataSource.getAllAnimeList()
-            .filter { it.id !in hidden && AbandonedTitleRules.isStatusEligible(it.effectiveWatchStatus(auto[it.id])) }
+            .filter { visible(it) && it.id !in hidden && AbandonedTitleRules.isStatusEligible(it.effectiveWatchStatus(auto[it.id])) }
         val found = ArrayList<AbandonedCandidate>()
         found += episodeCandidates(
             titles.filter { it.mediaType == MediaType.ANIME || it.mediaType == MediaType.SERIES },

@@ -51,10 +51,14 @@ internal class LocalAgentLibrary(
     private val images: com.example.myapplication.data.repository.ImageStorageRepository,
     private val notifier: com.example.myapplication.notifications.AnimeNotifier,
     private val seasons: com.example.myapplication.data.local.SeasonEpisodesStore,
+    private val sections: com.example.myapplication.data.local.ContentSections,
 ) : AgentLibrary {
     override suspend fun snapshot(): List<AgentEntry> = withContext(Dispatchers.IO) {
         val hidden = hiddenIds()
-        val collection = repository.getAllAnimeSnapshot().filterNot { it.id in hidden }.sortedByDescending { it.dateAdded }
+        // Выключенные в настройках разделы чат не видит так же, как остальное приложение.
+        val collection = repository.getAllAnimeSnapshot()
+            .filter { it.id !in hidden && sections.isEnabled(it.mediaType) }
+            .sortedByDescending { it.dateAdded }
         val ids = collection.map { it.id }
         val auto = statuses.statusSnapshot()
         val watched = playback.snapshotAll(ids)
@@ -64,7 +68,9 @@ internal class LocalAgentLibrary(
             val count = if (item.mediaType == MediaType.MANGA) read[item.id].orEmpty().count { it.value.read }
             else watched[item.id].orEmpty().count { it.value.watched }
             item.toEntry(auto[item.id], count, tracked[item.id]?.rating(item.rating) ?: item.rating)
-        } + books.library().first().filterNot { it.workId.value in hidden }.map { it.toEntry() }
+        } + books.library().first()
+            .filter { it.workId.value !in hidden && com.example.myapplication.data.local.ContentSection.BOOKS in sections.enabled.value }
+            .map { it.toEntry() }
     }
 
     override suspend fun item(id: String): AgentEntry? = withContext(Dispatchers.IO) {

@@ -58,10 +58,12 @@ val viewModelModule = module {
             localDataSource = get(),
             settingsDataStore = get(named("settings")),
             imageStorage = get(),
+            sections = get(),
         )
     }
     viewModel {
         RecommendationsViewModel(
+            sections = get(),
             engine = get(),
             localDataSource = get(),
             addFromApiUseCase = get(),
@@ -98,6 +100,7 @@ val viewModelModule = module {
     }
     viewModel {
         InspectViewModel(
+            contentSections = get(),
             inspectImageUseCase = get(),
             localDataSource = get(),
             addFromApiUseCase = get(),

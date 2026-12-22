@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.inspect
 
+import org.koin.compose.koinInject
+import com.example.myapplication.data.models.typeSeriesPlural
+import com.example.myapplication.data.models.typeMoviesPlural
+import com.example.myapplication.data.local.ContentSections
+import com.example.myapplication.data.local.ContentSection
 import com.example.myapplication.network.listKey
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -150,28 +155,33 @@ fun InspectScreen(
     val ink = MaterialTheme.colorScheme.onBackground
     val muted = if (isDark) OverlayThemeTokens.LabelMutedDark else MaterialTheme.colorScheme.onSurfaceVariant
     val background = remember(isDark) { IosDesign.screenGradient(isDark) }
+    // Режимы только включённых разделов: выключенный в настройках не показывается ни вкладкой, ни страницей.
+    val sections by koinInject<ContentSections>().enabled.collectAsStateWithLifecycle()
+    val modes = remember(sections) {
+        listOfNotNull(
+            InspectContentMode.Anime.takeIf { ContentSection.ANIME in sections },
+            InspectContentMode.MoviesSeries.takeIf { ContentSection.MOVIES in sections || ContentSection.SERIES in sections },
+        ).ifEmpty { InspectContentMode.entries }
+    }
     val onSelectMode: (Int) -> Unit = { index ->
         performHaptic(view, Haptic.Light)
-        when (index) {
-            0 -> viewModel.setContentMode(InspectContentMode.Anime)
-            1 -> viewModel.setContentMode(InspectContentMode.MoviesSeries)
-        }
+        modes.getOrNull(index)?.let(viewModel::setContentMode)
     }
 
     // Пейджер — единственный источник правды о режиме: док листает его, а осевшая страница
     // возвращается во вьюмодель. Иначе клик по доку и свайп спорили бы за состояние.
     val pagerState = rememberPagerState(
-        initialPage = if (contentMode == InspectContentMode.Anime) 0 else 1,
-        pageCount = { 2 },
+        initialPage = modes.indexOf(contentMode).coerceAtLeast(0),
+        pageCount = { modes.size },
     )
     val scope = rememberCoroutineScope()
     // Сохранённый режим читается из DataStore позже первого кадра: пейджер догоняет его.
-    LaunchedEffect(contentMode) {
-        val target = if (contentMode == InspectContentMode.Anime) 0 else 1
+    LaunchedEffect(contentMode, modes) {
+        val target = modes.indexOf(contentMode).coerceAtLeast(0)
         if (pagerState.settledPage != target && !pagerState.isScrollInProgress) pagerState.scrollToPage(target)
     }
     LaunchedEffect(pagerState.settledPage) {
-        val settled = if (pagerState.settledPage == 0) InspectContentMode.Anime else InspectContentMode.MoviesSeries
+        val settled = modes.getOrNull(pagerState.settledPage) ?: return@LaunchedEffect
         if (settled != viewModel.contentMode.value) onSelectMode(pagerState.settledPage)
     }
 
@@ -264,7 +274,7 @@ fun InspectScreen(
                         // Флаг вычисляем ПО СТРАНИЦЕ, а не по активному режиму: соседняя
                         // страница рендерится заранее (beyondViewportPageCount), и общий
                         // requiresAiSetup показал бы на ней контент чужого режима.
-                        val pageNeedsAi = page == 1 && !hasVisionProvider
+                        val pageNeedsAi = modes.getOrNull(page) == InspectContentMode.MoviesSeries && !hasVisionProvider
                         Column(Modifier.fillMaxSize()) {
                             if (pageNeedsAi) {
                                 AiConnectPromptCard(
@@ -353,9 +363,13 @@ fun InspectScreen(
                     }
                 }
 
-                InspectModeDock(
+                if (modes.size > 1) InspectModeDock(
                     animeLabel = strings.inspectModeAnime,
-                    moviesLabel = strings.inspectSegmentMoviesTv,
+                    moviesLabel = when {
+                        ContentSection.SERIES !in sections -> strings.typeMoviesPlural
+                        ContentSection.MOVIES !in sections -> strings.typeSeriesPlural
+                        else -> strings.inspectSegmentMoviesTv
+                    },
                     selectedIndex = pagerState.targetPage,
                     onSelect = { page ->
                         performHaptic(view, Haptic.Light)

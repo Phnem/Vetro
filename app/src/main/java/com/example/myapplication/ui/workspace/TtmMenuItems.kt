@@ -32,7 +32,8 @@ fun ttmMenuItems(
     language: AppLanguage,
     onStats: () -> Unit,
     onCalendar: () -> Unit,
-    onFrame: () -> Unit,
+    /** null — распознавать нечего: разделы аниме, фильмов и сериалов выключены. */
+    onFrame: (() -> Unit)? = null,
     onSync: () -> Unit,
     onAdd: () -> Unit,
     onDonate: () -> Unit,
@@ -52,12 +53,11 @@ fun ttmMenuItems(
         ) { tint ->
             Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(20.dp), tint)
         },
-        TtmMenuItem(
-            label = if (ru) "Кадр" else "Frame",
-            onClick = onFrame,
-        ) { tint ->
-            // Тот же ассет, что был у раздела: «Кадр» узнаётся именно по нему.
-            Icon(painterResource(R.drawable.frame_inspect_24), null, Modifier.size(20.dp), tint)
+        onFrame?.let { open ->
+            TtmMenuItem(label = if (ru) "Кадр" else "Frame", onClick = open) { tint ->
+                // Тот же ассет, что был у раздела: «Кадр» узнаётся именно по нему.
+                Icon(painterResource(R.drawable.frame_inspect_24), null, Modifier.size(20.dp), tint)
+            }
         },
         TtmMenuItem(
             label = if (ru) "Синхронизация" else "Sync",

@@ -50,6 +50,7 @@ sealed interface InspectUiState {
 }
 
 class InspectViewModel(
+    private val contentSections: com.example.myapplication.data.local.ContentSections,
     private val inspectImageUseCase: InspectImageUseCase,
     private val localDataSource: AnimeLocalDataSource,
     private val addFromApiUseCase: AddFromApiUseCase,
@@ -88,7 +89,12 @@ class InspectViewModel(
         _loadingMessage,
         _errorMessage,
         localDataSource.observeAllAnime()
-    ) { raw, loading, err, localList ->
+    ) { all, loading, err, localList ->
+        // Распознанное из выключенного раздела не предлагаем: добавить это было бы некуда.
+        val raw = all.filter { result ->
+            val type = com.example.myapplication.data.models.MediaType.fromCategoryType(result.categoryType)
+            type == null || contentSections.isEnabled(type)
+        }
         when {
             loading != null -> InspectUiState.Loading(loading)
             err != null -> InspectUiState.Error(err)

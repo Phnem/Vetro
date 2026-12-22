@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home.recommendations
 
+import com.example.myapplication.data.local.ContentSections
 import com.example.myapplication.utils.runSuspendCatching
 import com.example.myapplication.data.local.AppLanguagePrefs
 import androidx.datastore.core.DataStore
@@ -68,6 +69,7 @@ class RecommendationsViewModel(
     private val localDataSource: AnimeLocalDataSource,
     private val addFromApiUseCase: AddFromApiUseCase,
     private val settingsDataStore: DataStore<Preferences>,
+    private val sections: ContentSections,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<RecommendationsUiState>(RecommendationsUiState.Loading)
@@ -117,6 +119,11 @@ class RecommendationsViewModel(
                 .collect { if (sheetOpen) libraryDirtyWhileOpen = true else refresh() }
         }
 
+        // Раздел выключили или вернули: колода пересобирается из того же пула без сети.
+        viewModelScope.launch {
+            sections.enabled.drop(1).collect { lastSnapshot?.let { applySnapshot(it, isRefreshing = false) } }
+        }
+
         // Смена языка приложения → пул пересобирается под нужный источник (RU → Shikimori).
         viewModelScope.launch {
             language
@@ -148,8 +155,17 @@ class RecommendationsViewModel(
         // Старый кэш мог собраться до свайпов — уже оценённое в колоду не возвращаем.
         val judged = engine.feedbackIndex()
         val previousAdded = (_uiState.value as? RecommendationsUiState.Ready)?.addedKeys ?: persistentSetOf()
+        val allowed = snapshot.items.filter {
+            val type = com.example.myapplication.data.models.MediaType.fromCategoryType(it.categoryType)
+            type == null || sections.isEnabled(type)
+        }
+        // Все разделы рекомендаций выключены — карточке нечего показывать.
+        if (allowed.isEmpty() && snapshot.items.isNotEmpty()) {
+            _uiState.value = RecommendationsUiState.Unavailable
+            return
+        }
         _uiState.value = RecommendationsUiState.Ready(
-            items = sessionSample(snapshot.items.filterNot { judged.isJudged(it) }, snapshot).toImmutableList(),
+            items = sessionSample(allowed.filterNot { judged.isJudged(it) }, snapshot).toImmutableList(),
             confidence = snapshot.confidence,
             isColdStart = snapshot.isColdStart,
             addedKeys = previousAdded,

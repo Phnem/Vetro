@@ -79,6 +79,7 @@ val appModule = module {
             images = get(),
             notifier = get(),
             seasons = get(),
+            sections = get(),
         )
     }
     single {
@@ -184,7 +185,11 @@ val appModule = module {
             localDataSource = get(),
             observations = get(),
             availabilityGate = get(),
-            mutedTitles = { get<com.example.myapplication.data.local.MutedTitlesStore>().current() },
+            mutedTitles = {
+                // Выключенные колокольчиком и записи выключенных разделов: о них не уведомляем.
+                get<com.example.myapplication.data.local.MutedTitlesStore>().current() +
+                    get<com.example.myapplication.data.local.ContentSections>().switchedOffIds(get<com.example.myapplication.data.local.AnimeLocalDataSource>().getAllAnimeList())
+            },
             watchedByPlayer = { anime, franchise ->
                 com.example.myapplication.updates.playerWatchedCount(anime, franchise, get(), get())
             },
@@ -206,7 +211,11 @@ val appModule = module {
             localDataSource = get(),
             seasonsStore = get(),
             tvMaze = get(),
-            mutedTitles = { get<com.example.myapplication.data.local.MutedTitlesStore>().current() },
+            mutedTitles = {
+                // Выключенные колокольчиком и записи выключенных разделов: о них не уведомляем.
+                get<com.example.myapplication.data.local.MutedTitlesStore>().current() +
+                    get<com.example.myapplication.data.local.ContentSections>().switchedOffIds(get<com.example.myapplication.data.local.AnimeLocalDataSource>().getAllAnimeList())
+            },
         )
     }
     single {
@@ -710,6 +719,7 @@ val appModule = module {
             autoStatus = get(),
             store = get(),
             notifier = get(),
+            visible = { get<com.example.myapplication.data.local.ContentSections>().isEnabled(it.mediaType) },
             catalog = { anilistIds, malIds ->
                 val repository = get<com.example.myapplication.data.repository.AnimeRepository>()
                 val byAnilist = if (anilistIds.isEmpty()) {
@@ -746,6 +756,7 @@ val appModule = module {
             animeSeasons = get(),
             seriesSeasons = get(),
             observations = get(),
+            visible = { get<com.example.myapplication.data.local.ContentSections>().isEnabled(it.mediaType) },
         )
     }
     single { StatsCardExplanationUseCase(router = get(), genreRepository = get()) }
@@ -765,6 +776,7 @@ val appModule = module {
             cacheStore = get(),
             settingsDataStore = get(named("settings")),
             appScope = get<com.example.myapplication.AppScope>(),
+            sections = get(),
         )
     }
     single { RecommendationFlagsStore(get(named("settings"))) }

@@ -32,6 +32,7 @@ class AnimeUpdateWorker(
     private val seasonCatchUp: com.example.myapplication.domain.seasons.SeasonCatchUp by inject()
     private val seasonEpisodeLocator: com.example.myapplication.domain.seasons.SeasonEpisodeLocator by inject()
     private val mangaNotifier: MangaNotifier by inject()
+    private val contentSections: com.example.myapplication.data.local.ContentSections by inject()
     private val mangaUpdateCheck: MangaUpdateCheckUseCase by inject()
     private val abandonedReminder: com.example.myapplication.reminders.AbandonedTitleReminder by inject()
     private val settingsDataStore: DataStore<Preferences> by inject(named("settings"))
@@ -73,7 +74,7 @@ class AnimeUpdateWorker(
             // обновления, выпавшие на открытое приложение, пропадали бы молча и насовсем.
             // Пользователю в этот момент ничего не теряется — вкладка «Главы» у него перед
             // глазами и грузит оглавление сама.
-            if (!watchlistOnly && !isAppInForeground()) {
+            if (!watchlistOnly && !isAppInForeground() && contentSections.isEnabled(com.example.myapplication.data.models.MediaType.MANGA)) {
                 runSuspendCatching {
                     val chapters = mangaUpdateCheck.detect().filterNot { it.animeId in hidden }
                     if (chapters.isNotEmpty()) {

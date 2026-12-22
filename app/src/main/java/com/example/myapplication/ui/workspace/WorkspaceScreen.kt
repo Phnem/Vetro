@@ -377,14 +377,18 @@ fun WorkspaceScreen(
             origin = menuOrigin,
             backdrop = backdrop,
             onDismiss = { menuOpen = false },
-            items = remember(language, availableAgent != null) { ttmMenuItems(
+            items = remember(language, availableAgent != null, sections) { ttmMenuItems(
                 language = language,
                 onStats = { showStats = true },
                 onCalendar = { showCalendar = true },
-                onFrame = {
-                    menuWindowKey = MENU_WINDOW_INSPECT
-                    navController.navigateToInspect()
-                },
+                onFrame = if (
+                    sections.any { it == ContentSection.ANIME || it == ContentSection.MOVIES || it == ContentSection.SERIES }
+                ) {
+                    {
+                        menuWindowKey = MENU_WINDOW_INSPECT
+                        navController.navigateToInspect()
+                    }
+                } else null,
                 onSync = { showSyncPanel = true },
                 onAdd = {
                     menuWindowKey = MENU_WINDOW_ADD

@@ -1,5 +1,7 @@
 package com.example.myapplication.domain.stats
 
+import com.example.myapplication.data.local.allows
+import com.example.myapplication.data.local.ContentSections
 import com.example.myapplication.data.local.AppLanguagePrefs
 import android.util.Log
 import androidx.datastore.core.DataStore
@@ -53,6 +55,7 @@ class StatsExplanationCoordinator(
     private val settingsDataStore: DataStore<Preferences>,
     /** Общая область процесса (AppScope); объяснения — это сетевые вызовы ИИ, так что IO. */
     private val appScope: CoroutineScope,
+    private val sections: ContentSections,
 ) {
     private val _state = MutableStateFlow<Map<StatsCardKind, StatsCardExplanationState>>(emptyMap())
     val state: StateFlow<Map<StatsCardKind, StatsCardExplanationState>> = _state.asStateFlow()
@@ -69,7 +72,9 @@ class StatsExplanationCoordinator(
         appScope.launch {
             combine(
                 // debounce: массовый импорт не должен долбить AI-запросами на каждую запись
-                localDataSource.observeAllAnime().debounce(1_000),
+                combine(localDataSource.observeAllAnime().debounce(1_000), sections.enabled) { list, enabled ->
+                    list.filter { enabled.allows(it.mediaType) }
+                },
                 languageFlow,
                 // подключение/отключение ключа ИИ — тоже повод пересчитать
                 credentialsStore.connectedProviders,

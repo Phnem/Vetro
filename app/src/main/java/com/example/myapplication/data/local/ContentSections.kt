@@ -1,5 +1,6 @@
 package com.example.myapplication.data.local
 
+import com.example.myapplication.data.models.Anime
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -67,6 +68,10 @@ class ContentSections(private val store: DataStore<Preferences>, scope: Coroutin
         )
 
     fun isEnabled(type: MediaType): Boolean = enabled.value.allows(type)
+
+    /** Записи выключенных разделов: о них не присылают уведомлений. */
+    fun switchedOffIds(library: List<Anime>): Set<String> =
+        library.filterNot { isEnabled(it.mediaType) }.mapTo(HashSet()) { it.id }
 }
 
 /** Последний раздел коллекции выключить нельзя: главной было бы нечего показывать. */

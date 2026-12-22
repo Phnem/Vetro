@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.secret
 
+import com.example.myapplication.data.local.allows
+import com.example.myapplication.data.local.ContentSections
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,6 +29,7 @@ class SecretFolderViewModel(
     localDataSource: AnimeLocalDataSource,
     settingsDataStore: DataStore<Preferences>,
     private val imageStorage: ImageStorageRepository,
+    sections: ContentSections,
 ) : ViewModel() {
 
     private val store = SecretFolderStore(settingsDataStore)
@@ -43,8 +46,8 @@ class SecretFolderViewModel(
      * Тайтлы папки. Подписка начинается только вместе с показом содержимого, то есть после
      * засова: пока папка закрыта, список даже не читается.
      */
-    val titles: StateFlow<List<Anime>> = combine(localDataSource.observeAllAnime(null), store.ids) { all, ids ->
-        all.filter { it.id in ids }
+    val titles: StateFlow<List<Anime>> = combine(localDataSource.observeAllAnime(null), store.ids, sections.enabled) { all, ids, enabled ->
+        all.filter { it.id in ids && enabled.allows(it.mediaType) }
             .sortedWith(compareByDescending<Anime> { it.isFavorite }.thenByDescending { it.dateAdded })
     }
         .flowOn(Dispatchers.Default)
