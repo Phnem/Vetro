@@ -1,5 +1,32 @@
 # Vetro changelog
 
+## v3.8.10-Alpha — December 22, 2026
+
+App version: `v3.8.10-Alpha`. Android version code: `390`.
+
+### New
+
+- Every content type can be switched off in Settings: anime, manga, films, series, books and games. A switched-off section disappears from the collection, type filter, search, genre tiles, image search, calendar, recommendations, statistics explanations, notifications and the AI chat. With books off, their dock button and player are hidden too. Nothing is deleted, and at least one section other than books stays on.
+- Films and series are now two separate categories, each with its own filter, search and icon. A film or series added by hand is saved with its own type.
+- Tapping a game in search opens its page with the catalogue details.
+
+### Changed
+
+- Books without a cover look like cloth-bound volumes with gilded rings, and the other book models got a fold line and finer texture.
+- The book player on the home screen hides after 24 hours without playback.
+- The support reminder shows one of four new mascot animations, never the same twice in a row.
+
+### Fixed
+
+- AI Connect: tapping a model now saves the key and closes the sheet.
+- Books without a cover no longer flicker on a fast swipe from the home screen.
+- The reader panel no longer breaks its corners when collapsing, and its page slider turns pages.
+- The alpha update channel now stays on after installing an alpha build, until you switch it yourself.
+
+### Known limits
+
+- Items saved earlier as series that are really films now appear only under Series and All.
+
 ## v3.8.9-Alpha — December 17, 2026
 
 App version: `v3.8.9-Alpha`. Android version code: `389`.
