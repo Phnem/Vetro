@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.data.models.GenreCategory
 import com.example.myapplication.data.models.UiStrings
+import com.example.myapplication.data.models.typeManga
 import com.example.myapplication.data.repository.GenreRepository
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.network.AppLanguage
@@ -100,7 +101,12 @@ fun FormatCategoryTilesWithGenres(
     )
 
     val tileLabels = mapOf(
-        "Anime" to strings.genreAnime,
+        // Жанры у аниме и манги общие: выключенный раздел не должен оставаться в подписи тайла.
+        "Anime" to when {
+            ContentSection.MANGA !in sections -> strings.typeAnime
+            ContentSection.ANIME !in sections -> strings.typeManga
+            else -> strings.genreAnime
+        },
         "Movies" to strings.genreMovies,
         "Series" to strings.genreSeries,
         "Games" to if (currentLanguage == AppLanguage.RU) "Игры" else "Games"
