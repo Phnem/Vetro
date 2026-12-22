@@ -48,7 +48,7 @@ class CloudMediaSearch(
     fun kindsOf(contentType: AppContentType): List<String> = when (contentType) {
         AppContentType.ANIME -> listOf("anime")
         AppContentType.MOVIE -> listOf("movie")
-        AppContentType.SERIES -> listOf("tv", "movie")
+        AppContentType.SERIES -> listOf("tv")
         else -> emptyList()
     }
 

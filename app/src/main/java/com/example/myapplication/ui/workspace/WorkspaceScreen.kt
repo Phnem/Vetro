@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.workspace
 
+import androidx.compose.runtime.rememberUpdatedState
+import com.example.myapplication.data.local.ContentSections
+import com.example.myapplication.data.local.ContentSection
 import com.example.myapplication.ui.shared.PlacedCoordinates
 import com.example.myapplication.agent.AgentPreferences
 import com.example.myapplication.agent.AgentResult
@@ -156,9 +159,15 @@ fun WorkspaceScreen(
     // Страницы резервируют место под док сами — ровно под капсулу, без запаса на всякий случай.
     val dockInset = CapsuleDockInset
 
+    // «Книги» — последняя страница, поэтому выключенный раздел просто укорачивает пейджер: индексы остальных не едут.
+    val sections by koinInject<ContentSections>().enabled.collectAsStateWithLifecycle()
+    val pages = remember(sections) {
+        WorkspacePage.Ordered.filter { it != WorkspacePage.BOOKS || ContentSection.BOOKS in sections }
+    }
+    val pageCount by rememberUpdatedState(pages.size)
     val pagerState = rememberPagerState(
         initialPage = WorkspacePage.Start.index,
-        pageCount = { WorkspacePage.PageCount },
+        pageCount = { pageCount },
     )
     val pageDockVisible = when (WorkspacePage.ofIndex(pagerState.currentPage)) {
         WorkspacePage.HOME -> homeDockVisible
@@ -403,6 +412,7 @@ fun WorkspaceScreen(
         )
 
         WorkspaceDock(
+            pages = pages,
             backdrop = backdrop,
             hidden = dockHidden,
             menuOpen = menuOpen,

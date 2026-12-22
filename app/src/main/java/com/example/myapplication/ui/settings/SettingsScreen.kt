@@ -1,5 +1,11 @@
 package com.example.myapplication.ui.settings
 
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AutoAwesome
+import com.example.myapplication.data.local.ContentSection
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.glassControl
@@ -290,6 +296,7 @@ fun SettingsScreen(
     val ruUi = uiState.language == AppLanguage.RU
     // Карточка сверху: у кого подключён ИИ. Читается с фонового потока (ключи лежат в зашифрованном хранилище) и обновляется,
     // когда мастер AI Connect добавил, заменил или убрал подключение.
+    val audiobookPlayer: com.example.myapplication.audiobooks.ui.AudiobookPlayerState = koinInject()
     val byokConnector: ByokConnector = koinInject()
     val aiCardStrings = remember(ruUi) { AiCardStrings(ruUi) }
     val aiSummary by remember(byokConnector) {
@@ -729,28 +736,32 @@ fun SettingsScreen(
                         )
                     }
 
-                    // ГРУППА: Категория «Игры» — вкладка в поиске, тип контента и игровые жанры в сортировке.
-                    item(key = "group_games") {
+                    // ГРУППА: разделы приложения. Выключенный раздел пропадает везде, записи не удаляются.
+                    item(key = "group_sections") {
                         IosListGroup(
                             isDark = isDark,
-                            rows = listOf({
-                                IosRow(
-                                    title = if (ruUi) "Игры" else "Games",
-                                    subtitle = if (ruUi) "Поиск, тип контента и жанры игр" else "Game search, content type and genres",
-                                    isDark = isDark,
-                                    icon = Icons.Filled.SportsEsports,
-                                    iconWell = false,
-                                    trailing = {
-                                        IosSwitch(
-                                            checked = uiState.gamesCategory,
-                                            onCheckedChange = {
-                                                performHaptic(view, Haptic.Light)
-                                                viewModel.setGamesCategory(it)
-                                            },
-                                        )
-                                    },
-                                )
-                            }),
+                            rows = contentSectionRows(ruUi).map { row ->
+                                {
+                                    IosRow(
+                                        title = row.title,
+                                        subtitle = row.subtitle,
+                                        isDark = isDark,
+                                        icon = row.icon,
+                                        iconWell = false,
+                                        trailing = {
+                                            IosSwitch(
+                                                checked = row.section in uiState.sections,
+                                                onCheckedChange = {
+                                                    performHaptic(view, Haptic.Light)
+                                                    // Плеер выключенных книг убирается вместе с разделом: звучать ему нечем управлять.
+                                                    if (row.section == ContentSection.BOOKS && !it) audiobookPlayer.controller?.pause()
+                                                    viewModel.setSection(row.section, it)
+                                                },
+                                            )
+                                        },
+                                    )
+                                }
+                            },
                         )
                     }
 
@@ -1538,3 +1549,19 @@ fun CapsuleChipRow(
 
 /** Радиус размытия фона под листами настроек. */
 private val SETTINGS_SHEET_BLUR = 16.dp
+
+private data class ContentSectionRow(
+    val section: ContentSection,
+    val title: String,
+    val subtitle: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+)
+
+private fun contentSectionRows(ru: Boolean): List<ContentSectionRow> = listOf(
+    ContentSectionRow(ContentSection.ANIME, if (ru) "Аниме" else "Anime", if (ru) "Коллекция, поиск и жанры аниме" else "Anime collection, search and genres", Icons.Filled.AutoAwesome),
+    ContentSectionRow(ContentSection.MANGA, if (ru) "Манга" else "Manga", if (ru) "Коллекция и поиск манги" else "Manga collection and search", Icons.AutoMirrored.Filled.MenuBook),
+    ContentSectionRow(ContentSection.MOVIES, if (ru) "Фильмы" else "Movies", if (ru) "Коллекция, поиск и жанры фильмов" else "Movie collection, search and genres", Icons.Filled.Movie),
+    ContentSectionRow(ContentSection.SERIES, if (ru) "Сериалы" else "Series", if (ru) "Коллекция, поиск и жанры сериалов" else "Series collection, search and genres", Icons.Filled.Tv),
+    ContentSectionRow(ContentSection.BOOKS, if (ru) "Книги" else "Books", if (ru) "Вкладка аудиокниг и поиск книг" else "Audiobooks tab and book search", Icons.Filled.Headphones),
+    ContentSectionRow(ContentSection.GAMES, if (ru) "Игры" else "Games", if (ru) "Поиск, тип контента и жанры игр" else "Game search, content type and genres", Icons.Filled.SportsEsports),
+)

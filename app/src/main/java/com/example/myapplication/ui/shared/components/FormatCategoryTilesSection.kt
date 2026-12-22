@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.data.local.ContentSection
+import com.example.myapplication.data.local.ContentSections
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -70,9 +72,10 @@ fun FormatCategoryTilesWithGenres(
     val movieGenres = remember { genreRepository.getGenresForCategory(GenreCategory.MOVIE) }
     val seriesGenres = remember { genreRepository.getGenresForCategory(GenreCategory.SERIES) }
     val gameGenres = remember { genreRepository.getGenresForCategory(GenreCategory.GAME) }
-    val gamesEnabled by koinInject<com.example.myapplication.data.local.GamesCategory>().enabled.collectAsStateWithLifecycle()
-    // У игры, добавленной раньше, плитка остаётся и при выключенной категории: иначе её жанры было бы не изменить.
-    val showGames = gamesEnabled || activeCategory.equals("Games", ignoreCase = true)
+    val sections by koinInject<ContentSections>().enabled.collectAsStateWithLifecycle()
+    // У записи, добавленной раньше, её плитка остаётся и при выключенном разделе: иначе жанры было бы не изменить.
+    fun shows(key: String, vararg of: ContentSection) =
+        activeCategory.equals(key, ignoreCase = true) || of.any { it in sections }
 
     var expandedCategory by rememberSaveable(saveableStateKey) { mutableStateOf<String?>(null) }
     // Сохраняется вместе с категорией: после пересоздания автооткрытие не должно затирать выбор.
@@ -106,10 +109,16 @@ fun FormatCategoryTilesWithGenres(
     val categories = listOfNotNull(
         // Разные насыщенные цвета вместо прежних «бренд + два нейтрала» (#8A8A8E серый,
         // #D9C3AB бежевый): рядом с брендовым оранжевым нейтралы читались как выключенные плитки.
-        GenreCategoryData("Anime", strings.genreAnime, animeGenres, OverlayThemeTokens.AccentOrange),
-        GenreCategoryData("Movies", strings.genreMovies, movieGenres, OverlayThemeTokens.AccentBlue),
-        GenreCategoryData("Series", strings.genreSeries, seriesGenres, OverlayThemeTokens.AccentGreen),
-        if (showGames) {
+        if (shows("Anime", ContentSection.ANIME, ContentSection.MANGA)) {
+            GenreCategoryData("Anime", strings.genreAnime, animeGenres, OverlayThemeTokens.AccentOrange)
+        } else null,
+        if (shows("Movies", ContentSection.MOVIES)) {
+            GenreCategoryData("Movies", strings.genreMovies, movieGenres, OverlayThemeTokens.AccentBlue)
+        } else null,
+        if (shows("Series", ContentSection.SERIES)) {
+            GenreCategoryData("Series", strings.genreSeries, seriesGenres, OverlayThemeTokens.AccentGreen)
+        } else null,
+        if (shows("Games", ContentSection.GAMES)) {
             GenreCategoryData("Games", tileLabels.getValue("Games"), gameGenres, com.example.myapplication.ui.shared.theme.BrandSand)
         } else null,
     )

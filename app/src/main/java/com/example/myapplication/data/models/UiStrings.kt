@@ -319,8 +319,15 @@ data class NotificationStrings(
 val UiStrings.typeManga: String
     get() = if (this.languageName == "RU") "Манга" else "Manga"
 
+/** Подпись записи: «Сериал». Для вкладок и фильтров — [typeSeriesPlural]. */
 val UiStrings.typeSeries: String
-    get() = if (this.languageName == "RU") "ТВ/сериалы" else "TV Series"
+    get() = if (this.languageName == "RU") "Сериал" else "Series"
+
+val UiStrings.typeSeriesPlural: String
+    get() = if (this.languageName == "RU") "Сериалы" else "Series"
+
+val UiStrings.typeMoviesPlural: String
+    get() = if (this.languageName == "RU") "Фильмы" else "Movies"
 
 /** MediaType.MOVIE — раньше схлопывался с сериалами в один TV_SERIES-тип. */
 val UiStrings.typeMovie: String

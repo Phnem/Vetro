@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.data.models.typeMoviesPlural
+import com.example.myapplication.data.models.typeSeriesPlural
+import com.example.myapplication.data.local.allows
 import com.example.myapplication.network.listKey
 import com.example.myapplication.ui.shared.components.SpringyBasicTextField
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
@@ -205,7 +208,7 @@ fun HomeScreen(
     val strings = getStrings(currentLanguage)
     val syncReport by viewModel.syncReport.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val gamesEnabled by koinInject<com.example.myapplication.data.local.GamesCategory>().enabled.collectAsStateWithLifecycle()
+    val sections by viewModel.sections.collectAsStateWithLifecycle()
     val list by viewModel.animeListFlow.collectAsStateWithLifecycle()
     val collectionEmpty by viewModel.collectionEmpty.collectAsStateWithLifecycle()
     val experimentalGrid by viewModel.experimentalGrid.collectAsStateWithLifecycle()
@@ -790,7 +793,7 @@ fun HomeScreen(
                         visibleState = mediaTypeFilterVisibleState,
                         strings = getStrings(currentLanguage),
                         selected = uiState.libraryMediaTypeFilter,
-                        gamesEnabled = gamesEnabled,
+                        sections = sections,
                         onSelect = { viewModel.setLibraryMediaTypeFilter(it) },
                         onDismiss = { showMediaTypeFilterOverlay = false },
                     )
@@ -1218,17 +1221,19 @@ fun HomeScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     val ru = currentLanguage == AppLanguage.RU
                     val searchChips = buildList {
-                        fun media(type: com.example.myapplication.data.models.MediaType, icon: Int, label: String) = add(
-                            SearchTypeChip(
-                                key = type.name, icon = icon, label = label,
-                                selected = !uiState.searchBooks && uiState.searchMediaTypeFilter == type,
-                                onClick = { performHaptic(view, Haptic.Light); viewModel.setSearchMediaTypeFilter(type) },
-                            ),
-                        )
+                        fun media(type: com.example.myapplication.data.models.MediaType, icon: Int, label: String) {
+                            if (!sections.allows(type)) return
+                            add(
+                                SearchTypeChip(
+                                    key = type.name, icon = icon, label = label,
+                                    selected = !uiState.searchBooks && uiState.searchMediaTypeFilter == type,
+                                    onClick = { performHaptic(view, Haptic.Light); viewModel.setSearchMediaTypeFilter(type) },
+                                ),
+                            )
+                        }
                         media(com.example.myapplication.data.models.MediaType.ANIME, R.drawable.ph_television_simple, strings.typeAnime)
-                        // Одна опция на MOVIE+SERIES (был единый TV_SERIES) — при выборе ищем
-                        // раздел SERIES (см. HomeViewModel), MOVIE-раздел отсюда пока не достижим.
-                        media(com.example.myapplication.data.models.MediaType.SERIES, R.drawable.ph_monitor_play, strings.typeSeries)
+                        media(com.example.myapplication.data.models.MediaType.MOVIE, R.drawable.ph_film_slate, strings.typeMoviesPlural)
+                        media(com.example.myapplication.data.models.MediaType.SERIES, R.drawable.ph_monitor_play, strings.typeSeriesPlural)
                         media(com.example.myapplication.data.models.MediaType.MANGA, R.drawable.ph_book_open, strings.typeManga)
                         // Аудиокниги: свой поиск по источникам и своя библиотека.
                         if (viewModel.canSearchBooks) add(
@@ -1238,20 +1243,7 @@ fun HomeScreen(
                                 onClick = { performHaptic(view, Haptic.Light); viewModel.setSearchBooks() },
                             ),
                         )
-                        // Игры включаются в настройках: пока выключены, плашка остаётся приглушённой.
-                        add(
-                            SearchTypeChip(
-                                key = "games", icon = R.drawable.ph_game_controller, label = if (ru) "Игры" else "Games",
-                                selected = !uiState.searchBooks && uiState.searchMediaTypeFilter == com.example.myapplication.data.models.MediaType.GAME,
-                                soon = !gamesEnabled,
-                                onClick = {
-                                    if (gamesEnabled) {
-                                        performHaptic(view, Haptic.Light)
-                                        viewModel.setSearchMediaTypeFilter(com.example.myapplication.data.models.MediaType.GAME)
-                                    }
-                                },
-                            ),
-                        )
+                        media(com.example.myapplication.data.models.MediaType.GAME, R.drawable.ph_game_controller, if (ru) "Игры" else "Games")
                     }
                     SearchTypeChips(
                         chips = searchChips,

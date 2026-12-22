@@ -67,7 +67,7 @@ class CloudMediaSearchTest {
     }
 
     @Test fun `the TV Series direction searches series and films, and each hit keeps the type of its own database`() {
-        assertEquals(listOf("tv", "movie"), search.kindsOf(AppContentType.SERIES))
+        assertEquals(listOf("tv"), search.kindsOf(AppContentType.SERIES))
         val mixed = """{"items":[
             {"kind":"tv","id":"S00000001","t":"tv_series","en":"Death Note","f":0,"cv":0,"ext":{"tmdb":13916}},
             {"kind":"movie","id":"M00000001","t":"movie","en":"Death Note: Light Up the New World","f":0,"cv":0,"ext":{"tmdb":415}}]}"""

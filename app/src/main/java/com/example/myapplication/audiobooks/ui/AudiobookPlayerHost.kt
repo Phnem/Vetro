@@ -154,6 +154,8 @@ import org.koin.compose.koinInject
 fun AudiobookPlayerHost(language: AppLanguage = AppLanguage.RU, modifier: Modifier = Modifier) {
     val gate: AudiobookFeatureGate = koinInject()
     if (!gate.enabled && !BuildConfig.DEBUG) return
+    val sections by koinInject<com.example.myapplication.data.local.ContentSections>().enabled.collectAsState()
+    if (com.example.myapplication.data.local.ContentSection.BOOKS !in sections) return
 
     val context = LocalContext.current.applicationContext
     val resolver: ManifestResolver = koinInject()

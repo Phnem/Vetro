@@ -52,13 +52,8 @@ class AnimeRepository(
         mediaTypeFilter: Flow<MediaType?>,
         libraryFilter: Flow<LibraryFilter> = kotlinx.coroutines.flow.flowOf(LibraryFilter()),
     ): Flow<List<Anime>> = mediaTypeFilter.flatMapLatest { filterType ->
-        // Плитка "Сериалы" исторически охватывала и фильмы, и сериалы одной строкой
-        // (MediaType.TV_SERIES до разделения на MOVIE/SERIES) — сохраняем это поведение: выбор
-        // SERIES матчит оба типа. DB-уровня фильтрация тут не годится (один exact match), поэтому
-        // при SERIES тянем всё и доотфильтровываем в памяти.
-        val dbFilterType = if (filterType == MediaType.SERIES) null else filterType
         combine(
-            localDataSource.observeAllAnime(dbFilterType).flatMapLatest { list ->
+            localDataSource.observeAllAnime(filterType).flatMapLatest { list ->
                 titleTracking?.observeTitles(list.map { it.id })?.map { tracking ->
                     list.map { anime ->
                         val score = tracking[anime.id]?.rating(anime.rating) ?: anime.rating
@@ -71,12 +66,7 @@ class AnimeRepository(
             sortAscending.distinctUntilChanged(),
             filterTags.distinctUntilChanged(),
         ) { list, q, sort, asc, tags ->
-            val scoped = if (filterType == MediaType.SERIES) {
-                list.filter { it.mediaType == MediaType.MOVIE || it.mediaType == MediaType.SERIES }
-            } else {
-                list
-            }
-            filterAndSortInMemory(scoped, q, sort, asc, tags)
+            filterAndSortInMemory(list, q, sort, asc, tags)
         }.combine(libraryFilter.distinctUntilChanged()) { sorted, filter ->
             // Фильтры шторки (год, рейтинг, серии; статус — во ViewModel, ему нужен прогресс) поверх отсортированного списка:
             // filter сохраняет порядок, а «избранное сверху» остаётся как было.

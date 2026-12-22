@@ -20,6 +20,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import com.example.myapplication.data.local.enabledSections
+import com.example.myapplication.data.local.setContentSection
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -94,7 +96,7 @@ private fun mergeSettingsUi(
         autoSkipSegments = prefs[PlayerSettingsKeys.AUTO_SKIP] ?: false,
         autoNextEpisode = prefs[PlayerSettingsKeys.AUTO_NEXT] ?: true,
         availabilityThreshold = prefs[com.example.myapplication.data.local.AvailabilityThresholdPrefs.ENABLED] ?: false,
-        gamesCategory = prefs[com.example.myapplication.data.local.GamesCategory.ENABLED] ?: false,
+        sections = prefs.enabledSections(),
         devFullBleedCards = prefs[DevPreferencesKeys.FULL_BLEED_CARDS] ?: true,
         devExperimentalGrid = prefs[DevPreferencesKeys.EXPERIMENTAL_GRID] ?: true,
         devNewBooks = prefs[DevPreferencesKeys.NEW_BOOKS] ?: false,
@@ -262,10 +264,8 @@ class SettingsViewModel(
         }
     }
 
-    fun setGamesCategory(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsDataStore.edit { it[com.example.myapplication.data.local.GamesCategory.ENABLED] = enabled }
-        }
+    fun setSection(section: com.example.myapplication.data.local.ContentSection, enabled: Boolean) {
+        viewModelScope.launch { settingsDataStore.setContentSection(section, enabled) }
     }
 
     fun setDevFpsOverlay(enabled: Boolean) {

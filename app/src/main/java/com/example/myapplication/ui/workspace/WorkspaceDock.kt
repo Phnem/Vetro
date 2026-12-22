@@ -62,6 +62,8 @@ fun WorkspaceDock(
     menuAnchor: PlacedCoordinates? = null,
     /** Окно, открытое пунктом меню, вырастает из гнезда ТТМ и в него же схлопывается. */
     menuWindowMorph: MenuWindowMorph? = null,
+    /** Разделы рабочей области: книги выключаются в настройках, тогда их гнезда в доке нет. */
+    pages: List<WorkspacePage> = WorkspacePage.Ordered,
 ) {
     val dimAlpha by animateFloatAsState(
         targetValue = if (dimmed) 0.35f else 1f,
@@ -82,7 +84,7 @@ fun WorkspaceDock(
     val menuLabel = if (ru) "Ещё" else "More"
     CapsuleGlassDock(
         backdrop = backdrop,
-        items = WorkspacePage.Ordered.map { page ->
+        items = pages.map { page ->
             val label = page.label(language)
             CapsuleDockItem(
                 contentDescription = label,
@@ -99,7 +101,7 @@ fun WorkspaceDock(
         ) { tint ->
             MenuSlotIcon(morph = menuWindowMorph, tint = tint, contentDescription = menuLabel)
         },
-        selectedIndex = if (menuOpen) WorkspacePage.PageCount else selected.index,
+        selectedIndex = if (menuOpen) pages.size else selected.index,
         // Кнопка поиска видна ВСЕГДА, а не только на коллекции: иначе капсула меняла бы
         // ширину при каждом свайпе, а вместе с ней прыгал бы шаг подсветки. Нажатие с
         // другого раздела сначала возвращает на коллекцию — искать всё равно можно только там.

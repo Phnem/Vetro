@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.data.local.mediaTypes
+import com.example.myapplication.data.local.allows
+import com.example.myapplication.data.local.ContentSection
 import com.example.myapplication.utils.runSuspendCatching
 import com.example.myapplication.domain.search.isInCollection
 import com.example.myapplication.network.listKey
@@ -98,8 +101,12 @@ class HomeViewModel(
     /** Облачный каталог аниме, фильмов и сериалов: ищет только в базе выбранного направления; null — как раньше, только прежние источники. */
     private val cloudMedia: com.example.myapplication.mediacatalog.CloudMediaSearch? = null,
     private val gameCatalog: com.example.myapplication.mediacatalog.GameCatalog? = null,
-    private val gamesCategory: com.example.myapplication.data.local.GamesCategory? = null,
+    contentSections: com.example.myapplication.data.local.ContentSections? = null,
 ) : ViewModel() {
+
+    /** Включённые разделы: всё, что вне их, на главной не показывается. */
+    val sections: StateFlow<Set<ContentSection>> =
+        contentSections?.enabled ?: MutableStateFlow(ContentSection.entries.toSet())
 
     /** Найденные прямые ссылки по одобренным сайтам (animeId → запись). Реактивно для карточек. */
     val webLinks: StateFlow<Map<String, com.example.myapplication.domain.enrichment.weblinks.WebLinksEntry>> =
@@ -335,6 +342,8 @@ class HomeViewModel(
         }
     }.combine(secretIds) { list, hidden ->
         if (hidden.isEmpty()) list else list.filterNot { it.id in hidden }
+    }.combine(sections) { list, enabled ->
+        list.filter { enabled.allows(it.mediaType) }
     }.combine(airingOrder.filterNotNull()) { list, airing ->
         // Порядок групп: избранное → выходящие сейчас → остальное. Сортировка стабильна, так что
         // внутри групп сохраняется выбранная пользователем сортировка; избранное репозиторий уже
@@ -389,15 +398,18 @@ class HomeViewModel(
     private var hasCheckedForUpdatesThisSession = false
 
     init {
-        // Категорию игр выключили: фильтр и вкладка поиска не должны остаться на том, чего больше не выбрать.
+        // Раздел выключили: фильтр и вкладка поиска не должны остаться на том, чего больше не выбрать.
         viewModelScope.launch {
-            gamesCategory?.enabled?.collect { enabled -> if (!enabled) leaveGames() }
+            sections.collect { leaveDisabled(it) }
         }
         viewModelScope.launch {
             // Стопка, центр и счётчик колокольчика берут записи отсюда: у тайтлов с выключенными
             // уведомлениями (колокольчик на Details) они не показываются, даже если запись уже лежала в ленте.
-            combine(localDataSource.observeUpdates(), secretIds, mutedTitles.ids) { list, hidden, muted ->
-                list.filterNot { it.animeId in hidden || it.animeId in muted }
+            val switchedOff = combine(localDataSource.observeAllAnime(), sections) { list, enabled ->
+                list.filterNot { enabled.allows(it.mediaType) }.mapTo(HashSet()) { it.id }
+            }
+            combine(localDataSource.observeUpdates(), secretIds, mutedTitles.ids, switchedOff) { list, hidden, muted, off ->
+                list.filterNot { it.animeId in hidden || it.animeId in muted || it.animeId in off }
             }.collect { list ->
                 _uiState.update { it.copy(updates = list.toImmutableList()) }
             }
@@ -703,24 +715,34 @@ class HomeViewModel(
         updateSearchQuery(_uiState.value.searchQuery)
     }
 
-    private fun leaveGames() {
+    private fun leaveDisabled(enabled: Set<ContentSection>) {
         val state = _uiState.value
-        val searching = state.searchMediaTypeFilter == com.example.myapplication.data.models.MediaType.GAME
-        val gameTags = state.filterCategory == "Games"
-        if (state.libraryMediaTypeFilter == com.example.myapplication.data.models.MediaType.GAME || gameTags) {
+        val categoryOff = when (state.filterCategory) {
+            "Anime" -> ContentSection.ANIME !in enabled && ContentSection.MANGA !in enabled
+            "Movies" -> ContentSection.MOVIES !in enabled
+            "Series" -> ContentSection.SERIES !in enabled
+            "Games" -> ContentSection.GAMES !in enabled
+            else -> false
+        }
+        val filterOff = state.libraryMediaTypeFilter?.let { !enabled.allows(it) } == true
+        if (filterOff || categoryOff) {
             _uiState.update {
                 it.copy(
-                    libraryMediaTypeFilter = it.libraryMediaTypeFilter?.takeIf { type -> type != com.example.myapplication.data.models.MediaType.GAME },
-                    filterTags = if (gameTags) persistentListOf() else it.filterTags,
-                    filterCategory = if (gameTags) "" else it.filterCategory,
+                    libraryMediaTypeFilter = it.libraryMediaTypeFilter?.takeIf(enabled::allows),
+                    filterTags = if (categoryOff) persistentListOf() else it.filterTags,
+                    filterCategory = if (categoryOff) "" else it.filterCategory,
                 )
             }
         }
-        if (searching) setSearchMediaTypeFilter(com.example.myapplication.data.models.MediaType.ANIME)
+        val booksOff = state.searchBooks && ContentSection.BOOKS !in enabled
+        if (booksOff || (!state.searchBooks && !enabled.allows(state.searchMediaTypeFilter))) {
+            val next = enabled.mediaTypes().firstOrNull() ?: return
+            setSearchMediaTypeFilter(next)
+        }
     }
 
     /** Вкладка «Книги» есть, только если раздел аудиокниг включён в сборке. */
-    val canSearchBooks: Boolean get() = bookSearch != null
+    val canSearchBooks: Boolean get() = bookSearch != null && ContentSection.BOOKS in sections.value
 
     fun setSearchBooks() {
         if (bookSearch == null) return
@@ -868,6 +890,7 @@ class HomeViewModel(
             val hidden = secretIds.first()
             val list = withContext(Dispatchers.IO) { localDataSource.getAllAnimeList() }
                 .filterNot { it.id in hidden }
+                .filter { sections.value.allows(it.mediaType) }
                 .toImmutableList()
             val avgRating = if (list.isEmpty()) {
                 0.0

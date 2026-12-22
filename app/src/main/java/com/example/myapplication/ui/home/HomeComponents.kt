@@ -45,7 +45,11 @@ import com.example.myapplication.network.AppLanguage
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.data.models.MediaType
 import com.example.myapplication.data.models.typeManga
-import com.example.myapplication.data.models.typeSeries
+import com.example.myapplication.data.models.typeSeriesPlural
+import com.example.myapplication.data.models.typeMoviesPlural
+import com.example.myapplication.data.local.ContentSection
+import com.example.myapplication.data.local.allows
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.example.myapplication.ui.shared.components.FormatCategoryTile
@@ -63,86 +67,12 @@ import com.example.myapplication.ui.shared.rememberInertialCollisionState
 import com.example.myapplication.ui.shared.theme.*
 import androidx.compose.ui.graphics.vector.ImageVector
 
-// ==========================================
-// LibraryMediaTypeFilterRow — плитки фильтра коллекции в нижней зоне
-// ==========================================
-@Composable
-fun LibraryMediaTypeFilterRow(
-    strings: UiStrings,
-    selected: MediaType?,
-    onSelect: (MediaType?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isDark = isAppInDarkTheme()
-    val scheme = MaterialTheme.colorScheme
-    val tileShape = RoundedCornerShape(14.dp)
-    val tileBg =
-        if (isDark) scheme.surfaceContainerHigh.copy(alpha = 0.42f)
-        else scheme.surfaceVariant
-    val allLabel = if (strings.languageName == "RU") "Все" else "All"
-
-    data class FilterTile(
-        val filter: MediaType?,
-        val label: String,
-        val icon: ImageVector,
-        val accent: Color,
-    )
-
-    val tiles = listOf(
-        FilterTile(null, allLabel, Icons.Outlined.GridView, BrandLightGray),
-        FilterTile(MediaType.ANIME, strings.typeAnime, Icons.Outlined.AutoAwesome, BrandOrange),
-        FilterTile(MediaType.MANGA, strings.typeManga, Icons.AutoMirrored.Outlined.MenuBook, BrandSand),
-        // Одна плитка на MOVIE+SERIES (был единый TV_SERIES) — комбинированное сопоставление
-        // живёт в AnimeRepository.observeAnimeList, не здесь.
-        FilterTile(MediaType.SERIES, strings.typeSeries, Icons.Outlined.Tv, Color(0xFFFFB067)),
-    )
-
-    @Composable
-    fun FilterTileItem(tile: FilterTile, modifier: Modifier = Modifier) {
-        val isSelected = selected == tile.filter
-        FormatCategoryTile(
-            icon = tile.icon,
-            accentColor = tile.accent,
-            label = tile.label,
-            showAccentBorder = isSelected,
-            useAccentIcon = isSelected,
-            selectedCount = if (isSelected) 1 else 0,
-            isDark = isDark,
-            tileShape = tileShape,
-            tileBg = tileBg,
-            onClick = { onSelect(tile.filter) },
-            modifier = modifier,
-            alwaysAccentIcon = true,
-        )
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            FilterTileItem(tiles[0], Modifier.weight(1f))
-            FilterTileItem(tiles[1], Modifier.weight(1f))
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            FilterTileItem(tiles[2], Modifier.weight(1f))
-            FilterTileItem(tiles[3], Modifier.weight(1f))
-        }
-    }
-}
-
 @Composable
 fun MediaTypeFilterOverlay(
     visibleState: MutableTransitionState<Boolean>,
     strings: UiStrings,
     selected: MediaType?,
-    gamesEnabled: Boolean,
+    sections: Set<ContentSection>,
     onSelect: (MediaType?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -153,17 +83,14 @@ fun MediaTypeFilterOverlay(
     val ru = strings.languageName == "RU"
     data class TypeOption(val filter: MediaType?, val label: String, val icon: ImageVector, val accent: Color, val subtitle: String)
     val allLabel = if (ru) "Все" else "All"
-    val options = listOfNotNull(
+    val options = listOf(
         TypeOption(null, allLabel, Icons.Outlined.GridView, BrandOrange, if (ru) "Вся коллекция" else "Whole collection"),
         TypeOption(MediaType.ANIME, strings.typeAnime, Icons.Outlined.AutoAwesome, BrandOrange, if (ru) "Только аниме" else "Anime only"),
         TypeOption(MediaType.MANGA, strings.typeManga, Icons.AutoMirrored.Outlined.MenuBook, BrandOrange, if (ru) "Только манга" else "Manga only"),
-        // MOVIE+SERIES под одной опцией (см. HomeComponents.tiles выше) — комбинированное
-        // сопоставление в AnimeRepository.observeAnimeList.
-        TypeOption(MediaType.SERIES, strings.typeSeries, Icons.Outlined.Tv, BrandOrange, if (ru) "Фильмы и сериалы" else "Movies & series"),
-        if (gamesEnabled) {
-            TypeOption(MediaType.GAME, if (ru) "Игры" else "Games", Icons.Outlined.SportsEsports, BrandOrange, if (ru) "Только игры" else "Games only")
-        } else null,
-    )
+        TypeOption(MediaType.MOVIE, strings.typeMoviesPlural, Icons.Outlined.Movie, BrandOrange, if (ru) "Только фильмы" else "Movies only"),
+        TypeOption(MediaType.SERIES, strings.typeSeriesPlural, Icons.Outlined.Tv, BrandOrange, if (ru) "Только сериалы" else "Series only"),
+        TypeOption(MediaType.GAME, if (ru) "Игры" else "Games", Icons.Outlined.SportsEsports, BrandOrange, if (ru) "Только игры" else "Games only"),
+    ).filter { option -> option.filter == null || sections.allows(option.filter) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Шторка выезжает снизу и уходит вниз; физика и хореография — в MotionBottomSheet.

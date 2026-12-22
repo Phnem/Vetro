@@ -158,7 +158,7 @@ val appModule = module {
     single { AiLlmFallbackRouter(get(), get(), get(), get()) }
     single { InspectImageUseCase(get(), get(), get(), get()) }
     single { AddFromApiUseCase(get(), get(), get(), get(), get(), get()) }
-    single { com.example.myapplication.data.local.GamesCategory(get(named("settings")), get<com.example.myapplication.AppScope>()) }
+    single { com.example.myapplication.data.local.ContentSections(get(named("settings")), get<com.example.myapplication.AppScope>()) }
     // «Порог доступности»: придерживает пуш о серии, пока у неё мало озвучек и она вышла только что.
     single { com.example.myapplication.updates.availability.HeldUpdateStore(androidContext()) }
     single {

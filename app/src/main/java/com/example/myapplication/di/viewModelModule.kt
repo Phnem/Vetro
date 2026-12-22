@@ -30,7 +30,7 @@ val viewModelModule = module {
         HomeViewModel(
             cloudMedia = get(),
             gameCatalog = get(),
-            gamesCategory = get(),
+            contentSections = get(),
             repository = get(),
             localDataSource = get(),
             notifier = get(),
