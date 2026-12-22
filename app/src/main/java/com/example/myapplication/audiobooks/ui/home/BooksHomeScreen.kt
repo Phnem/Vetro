@@ -275,6 +275,9 @@ fun BooksHomeScreen(
 
 // ---------- Список дома ----------
 
+/** Сколько мини-плеер «Продолжить» остаётся на доме без воспроизведения. */
+private const val NOW_PLAYING_TTL_MS = 24 * 60 * 60 * 1000L
+
 @Composable
 private fun HomeList(
     strings: BooksHomeStrings,
@@ -294,6 +297,7 @@ private fun HomeList(
 ) {
     val ink = if (isDark) Color.White else Color(0xFF111111)
     val now = remember(shelves) { System.currentTimeMillis() }
+    val freshAfter = remember(continueItems) { System.currentTimeMillis() - NOW_PLAYING_TTL_MS }
     LazyColumn(
         flingBehavior = IosScroll.flingBehavior(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomInset + 24.dp),
@@ -329,7 +333,8 @@ private fun HomeList(
                 Text(subtitle, color = ink.copy(alpha = 0.55f), fontFamily = SnProFamily, fontSize = 15.sp)
             }
         }
-        continueItems.firstOrNull()?.let { first ->
+        // Мини-плеер живёт сутки после последнего воспроизведения: брошенная книга не висит на доме вечно.
+        continueItems.firstOrNull()?.takeIf { it.updatedAtMs >= freshAfter }?.let { first ->
             item(key = "continue") {
                 NowPlayingCard(
                     first,

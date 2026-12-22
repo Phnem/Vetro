@@ -293,6 +293,7 @@ class AudiobookRepository(
                     totalMs = r.total_ms,
                     chapterIndex = r.chapter_idx.toInt(),
                     speed = r.speed.toFloat(),
+                    updatedAtMs = r.updated_at,
                 )
             }
         }
@@ -682,6 +683,8 @@ data class ContinueItem(
     val totalMs: Long?,
     val chapterIndex: Int,
     val speed: Float,
+    /** Когда прогресс сохранялся в последний раз (мс): по нему мини-плеер на доме «Книги» устаревает. */
+    val updatedAtMs: Long,
 )
 
 /** Что известно о произведении для поиска другой обложки. */
