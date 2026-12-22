@@ -448,7 +448,6 @@ internal fun FlatBook(
     if (mesh != null) {
         val art = shared?.art?.takeIf { it.value != null } ?: rememberHardcoverArt(book, index)
         val projection = remember(mesh) { HardcoverProjection(mesh) }
-        val fallback = remember(book.title) { placeholderStyleFor(book.title).palette.card }
         Box(
             modifier.fillMaxWidth().aspectRatio(2f / 3f).then(coverModifier)
                 .semantics { contentDescription = book.title }
@@ -456,9 +455,8 @@ internal fun FlatBook(
                     val hw = size.width / 2f
                     val hh = size.height / 2f
                     drawSoftCoverShadow(0f, 0f, size.width, size.height, 1f)
-                    val bitmap = art.value
-                    if (bitmap == null) drawRect(fallback)
-                    else projection.draw(drawContext.canvas.nativeCanvas, bitmap, hw, hh, hw, hh, hh / 6f, 0f)
+                    val bitmap = art.value ?: atlasFallback(book)
+                    projection.draw(drawContext.canvas.nativeCanvas, bitmap, hw, hh, hw, hh, hh / 6f, 0f)
                 },
         )
         return

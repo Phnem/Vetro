@@ -1,6 +1,7 @@
 package com.example.myapplication.audiobooks.ui.home
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorSpace
@@ -58,26 +59,56 @@ class HardcoverDeviceTest {
     }
 
     @Test
-    fun centerCropAndLeftSpineUseDifferentPartsOfSquareCover() {
+    fun centerCropKeepsTheBoardAndTheSpineDoesNotRepeatThePrint() {
         val cover = Bitmap.createBitmap(480, 480, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(cover)
         canvas.drawColor(Color.RED)
         canvas.clipRect(80, 0, 400, 480)
         canvas.drawColor(Color.BLUE)
         val art = hardcoverAtlas("Тест", 0, cover)
-        assertEquals(Color.BLUE, art.getPixel(0, 200))
+        assertEquals(Color.BLUE, art.getPixel(25, 200))
         assertEquals(Color.BLUE, art.getPixel(319, 200))
-        assertTrue(Color.red(art.getPixel(330, 200)) > 50)
-        assertEquals(0, Color.blue(art.getPixel(330, 200)))
+        assertTrue(Color.blue(art.getPixel(330, 200)) > Color.red(art.getPixel(330, 200)))
+        assertEquals(art.getPixel(321, 10), art.getPixel(321, 280))
+        assertEquals(art.getPixel(321, 10), art.getPixel(330, 200))
+        assertTrue(Color.blue(art.getPixel(12, 200)) < Color.blue(art.getPixel(25, 200)) - 50)
     }
 
     @Test
     fun gpuRendersBoardSpineAndRotation() {
+        val source = Bitmap.createBitmap(320, 480, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
+        val result = render(hardcoverAtlas("Книга", 0, source))
+        for (i in 0..2) {
+            val center = result.getPixel(i * 300 + 170, 270)
+            assertTrue("Missing blue cover at $i: $center", Color.blue(center) - Color.red(center) > 100)
+        }
+        assertTrue("Missing spine", Color.red(result.getPixel(1032, 270)) < 160)
+        assertEquals(Color.WHITE, result.getPixel(1100, 270))
+        // The narrow strip beside the front shows cloth only, never portions of the vertical title.
+        for (y in 100..440 step 4) {
+            assertTrue("Leaking spine lettering", Color.red(result.getPixel(24, y)) < 80)
+        }
+        val edge = (10..110).first { result.getPixel(350, it) != Color.WHITE }
+        val farEdge = (10..130).first { result.getPixel(550, it) != Color.WHITE }
+        assertTrue("The far edge must recede", farEdge > edge + 5)
+    }
+
+    @Test
+    fun optionalDevicePreview() {
+        val args = InstrumentationRegistry.getArguments()
+        org.junit.Assume.assumeTrue(args.getString("bookPreview") == "true")
+        val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val cover = requireNotNull(BitmapFactory.decodeFile(cache.resolve("book-preview.avif").path))
+        val result = render(hardcoverAtlas("Мы — Легион", 0, cover))
+        cache.resolve("book-preview.png").outputStream().use {
+            assertTrue(result.compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+    }
+
+    private fun render(atlas: Bitmap): Bitmap {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val mesh = context.resources.openRawResource(R.raw.book_hardcover).use { HardcoverMesh(it.readBytes()) }
         val projection = HardcoverProjection(mesh)
-        val source = Bitmap.createBitmap(320, 480, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
-        val atlas = hardcoverAtlas("Книга", 0, source)
         val node = RenderNode("books")
         node.setPosition(0, 0, 1200, 540)
         val canvas = node.beginRecording()
@@ -101,12 +132,7 @@ class HardcoverDeviceTest {
                         .copy(Bitmap.Config.ARGB_8888, false)
                 }
             }
-            for (i in 0..2) {
-                val center = result.getPixel(i * 300 + 170, 270)
-                assertTrue("Missing blue cover at $i: $center", Color.blue(center) - Color.red(center) > 100)
-            }
-            assertTrue("Missing spine", Color.red(result.getPixel(1032, 270)) < 160)
-            assertEquals(Color.WHITE, result.getPixel(1100, 270))
+            return result
         } finally {
             renderer.destroy()
             reader.close()

@@ -17,14 +17,17 @@ import com.example.myapplication.audiobooks.data.LibraryBook
 import com.example.myapplication.audiobooks.data.OpenedBook
 import com.example.myapplication.audiobooks.data.local.LocalLibraryImporter
 import com.example.myapplication.audiobooks.playback.AudiobookLauncher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /** Дом «Книги»: «Продолжить» из БД, витрина и полки из кэша каталога с обновлением в фоне. */
 @UnstableApi
@@ -37,8 +40,14 @@ class BooksHomeViewModel(
     settings: DataStore<Preferences>,
 ) : ViewModel() {
 
+    // The first value is read before the page is drawn. Starting from `false` showed the old flat books
+    // for a moment and then swapped them for the new ones as soon as DataStore answered.
     val newBooks = settings.data.map { it[DevPreferencesKeys.NEW_BOOKS] ?: false }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            runBlocking(Dispatchers.IO) { settings.data.first()[DevPreferencesKeys.NEW_BOOKS] ?: false },
+        )
 
     init {
         // Книги из каталога, добавленные без озвучки: пока раздел открыт, ищем им озвучку у источников.

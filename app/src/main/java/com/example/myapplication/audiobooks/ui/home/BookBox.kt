@@ -184,12 +184,10 @@ internal fun BookBox(
             drawSoftCoverShadow(cx - hw, cy - hh, widthPx, heightPx, coverShadow())
 
             if (projection != null) {
-                val bitmap = art?.value
+                // Until the print is ready the same 3D shape is drawn in a flat colour: no jump in geometry.
+                val bitmap = art?.value ?: book?.let(::atlasFallback)
                 if (bitmap != null) {
                     projection.draw(drawContext.canvas.nativeCanvas, bitmap, cx, cy, hw, hh, ht, degrees)
-                } else {
-                    val half = hw * c + ht * s
-                    drawRect(style.palette.card, Offset(cx - half, cy - hh), Size(2f * half, heightPx))
                 }
                 return@drawWithContent
             }

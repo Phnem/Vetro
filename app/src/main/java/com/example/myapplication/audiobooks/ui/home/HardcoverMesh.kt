@@ -9,28 +9,29 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.phnem.vetro.R
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal val LocalBookMesh = compositionLocalOf<HardcoverMesh?> { null }
+
+private var loadedMesh: HardcoverMesh? = null
 
 @Composable
 internal fun rememberBookMesh(enabled: Boolean): HardcoverMesh? {
     // Hardware Canvas supports indexed triangles from Android 10.
     if (!enabled || Build.VERSION.SDK_INT < 29) return null
     val resources = LocalContext.current.resources
-    return produceState<HardcoverMesh?>(null, resources) {
-        value = withContext(Dispatchers.IO) {
-            resources.openRawResource(R.raw.book_hardcover).use { HardcoverMesh(it.readBytes()) }
-        }
-    }.value
+    // The mesh is a few kilobytes. Loading it asynchronously showed the flat books for a few frames
+    // when the page opened, and they visibly jumped into 3D. Read it at once and keep it.
+    return remember(resources) {
+        loadedMesh ?: resources.openRawResource(R.raw.book_hardcover).use { HardcoverMesh(it.readBytes()) }
+            .also { loadedMesh = it }
+    }
 }
 
 /**
@@ -44,6 +45,8 @@ internal class HardcoverMesh(bytes: ByteArray) {
     val indices = ShortArray(data.int)
     val vertices = FloatArray(count * 8)
     val uv = FloatArray(count * 2)
+    val unletteredUv = FloatArray(count * 2)
+    val spine = BooleanArray(count)
 
     init {
         data.asFloatBuffer().get(vertices)
@@ -52,6 +55,9 @@ internal class HardcoverMesh(bytes: ByteArray) {
         for (i in 0 until count) {
             uv[2 * i] = vertices[8 * i + 6]
             uv[2 * i + 1] = vertices[8 * i + 7]
+            spine[i] = uv[2 * i] >= FACE + GAP
+            unletteredUv[2 * i] = if (spine[i]) FACE + GAP * .5f else uv[2 * i]
+            unletteredUv[2 * i + 1] = uv[2 * i + 1]
         }
     }
 }
@@ -61,6 +67,7 @@ internal class HardcoverProjection(private val mesh: HardcoverMesh) {
     private val xy = FloatArray(mesh.count * 2)
     private val colors = IntArray(xy.size)
     private val visible = ShortArray(mesh.indices.size)
+    private val titleIndices = ShortArray(mesh.indices.size)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var texture: Bitmap? = null
 
@@ -76,52 +83,72 @@ internal class HardcoverProjection(private val mesh: HardcoverMesh) {
         val c = cos(a).toFloat()
         val s = sin(a).toFloat()
         val v = mesh.vertices
-        // Orthographic projection keeps the spines inside the space measured by ShelfStage.
+        // Keep the measured footprint and baseline. Only the far edge recedes in height.
+        val camera = hh * 7.5f
+        val title = ((degrees - 16f) / 32f).coerceIn(0f, 1f)
+        val fading = title > 0f && title < 1f
         for (i in 0 until mesh.count) {
             val k = i * 8
             xy[2 * i] = cx + hw * v[k] * c + ht * v[k + 2] * s
-            xy[2 * i + 1] = cy - hh * v[k + 1]
+            val depth = hw * (v[k] + 1f) * s + ht * (1f - v[k + 2]) * c
+            xy[2 * i + 1] = cy + hh - hh * (1f + v[k + 1]) * camera / (camera + depth)
             val nx = v[k + 3] * c + v[k + 5] * s
             val nz = v[k + 5] * c - v[k + 3] * s
             val light = (-.42f * nx + .47f * v[k + 4] + .79f * nz).coerceAtLeast(0f)
-            val l = (146f + 133f * light).toInt().coerceAtMost(255)
+            // Broad diffuse light on the curved cloth. The rolled edge darkens at the board.
+            val l = if (mesh.spine[i]) {
+                val facing = nz.coerceIn(0f, 1f)
+                val seam = v[k + 2].coerceAtLeast(0f)
+                (116f + 86f * facing + 52f * light - 83f * seam * seam * seam * seam).toInt()
+            } else {
+                (143f + 132f * light).toInt()
+            }.coerceIn(0, 255)
             colors[i] = Color.rgb(l, l, l)
         }
         // Canvas has no depth buffer. Cull the rear arc of the spine before submitting.
         val ix = mesh.indices
         var n = 0
+        var letters = 0
         for (i in ix.indices step 3) {
             val a0 = 2 * ix[i]
             val b = 2 * ix[i + 1]
             val d = 2 * ix[i + 2]
             if ((xy[b] - xy[a0]) * (xy[d + 1] - xy[a0 + 1]) >=
                 (xy[b + 1] - xy[a0 + 1]) * (xy[d] - xy[a0])) continue
+            if (fading && mesh.spine[ix[i].toInt()]) {
+                titleIndices[letters++] = ix[i]
+                titleIndices[letters++] = ix[i + 1]
+                titleIndices[letters++] = ix[i + 2]
+            }
             visible[n++] = ix[i]
             visible[n++] = ix[i + 1]
             visible[n++] = ix[i + 2]
         }
         if (n > 0) canvas.drawVertices(
-            Canvas.VertexMode.TRIANGLES, xy.size, xy, 0, mesh.uv, 0, colors, 0, visible, 0, n, paint,
+            Canvas.VertexMode.TRIANGLES, xy.size, xy, 0,
+            if (title == 1f) mesh.uv else mesh.unletteredUv, 0, colors, 0, visible, 0, n, paint,
         )
+        // Don't show slivers of letters when viewing the board head-on. Only blend during rotation.
+        if (letters > 0) {
+            paint.alpha = (255f * title * title * (3f - 2f * title)).toInt()
+            canvas.drawVertices(
+                Canvas.VertexMode.TRIANGLES, xy.size, xy, 0, mesh.uv, 0, colors, 0, titleIndices, 0, letters, paint,
+            )
+            paint.alpha = 255
+        }
     }
 }
 
 @androidx.annotation.RequiresApi(33)
 private object HardcoverLighting {
-    // Tangent-space gradient of the neutral binding. No baked lettering from the example cover.
+    // Matte cloth: subtle woven diffuse variation, no specular lobe.
     private const val SOURCE = """
         uniform shader atlas;
         half4 main(float2 p) {
             half4 color = atlas.eval(p);
-            float u = (p.x / 320.0 - 0.052) / 0.011;
-            float groove = exp(-u*u);
             float2 grain = sin(p*float2(2.68, 2.31));
-            float2 slope = float2(-0.77*u*groove, 0.0) + grain*0.043;
-            float3 n = normalize(float3(slope, 1.0));
-            float diffuse = max(dot(n, float3(-0.42,0.47,0.79)),0.0);
-            float shine = pow(max(dot(n,float3(-0.22,0.25,0.94)),0.0),24.0);
-            float ao = 1.0 - 0.23*groove;
-            return half4(color.rgb * ((0.63+0.45*diffuse)*ao) + 0.055*shine, color.a);
+            float weave = dot(grain, float2(0.009,0.007));
+            return half4(color.rgb * (0.96 + weave) + 0.009, color.a);
         }
     """
 
