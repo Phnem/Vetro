@@ -226,6 +226,18 @@ test("tiers gate routes: basic has no covers or index, pro no index, ultra every
   assert.equal((await authorize(req("/v1/search?q=a", bearer(basic.plain)), e, T0)).response, undefined);
 });
 
+test("facts obey the tier's row ceiling, whatever limit is asked for", async () => {
+  const e = env();
+  const basic = await addKey(e, "basic"); // limit до 20
+  const limitFor = async (query, t) =>
+    new URL((await authorize(req(`/v1/facts/A00000001${query}`, bearer(basic.plain)), e, T0 + t)).request.url).searchParams.get("limit");
+  assert.equal(await limitFor("", 0), "20");
+  assert.equal(await limitFor("?limit=500", 1000), "20");
+  assert.equal(await limitFor("?limit=0", 2000), "20");
+  assert.equal(await limitFor("?limit=-1", 3000), "20");
+  assert.equal(await limitFor("?limit=5", 4000), "5");
+});
+
 test("limits: per second and per minute, each with Retry-After and a reset", async () => {
   const e = env();
   const basic = await addKey(e, "basic"); // 2/s, 30/min, 2000/day

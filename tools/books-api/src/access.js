@@ -246,9 +246,10 @@ export async function authorize(request, env, now = Date.now()) {
   }
 
   // потолки тарифа: лишнее обрезается, а не отклоняется (клиент получает меньше, но ответ рабочий)
-  if (route === "search") {
+  if (route === "search" || route === "facts") {
     const asked = parseInt(url.searchParams.get("limit") ?? "", 10);
-    if (key.max_limit && !(asked <= key.max_limit)) {
+    // фактам нужна и нижняя граница: limit=0 и отрицательный маршрут заменил бы своим значением по умолчанию, выше потолка тарифа
+    if (key.max_limit && !(asked <= key.max_limit && (route === "search" || asked >= 1))) {
       url.searchParams.set("limit", String(key.max_limit));
       req = new Request(url, req);
     }

@@ -134,8 +134,13 @@ async function handle(request, env, ctx, principal) {
       res = await mediaBatch(helpers, env, request, url);
     } else if (path === "/v1/facts/search" || FACTS_ID_PATH.test(path)) {
       if (await throttled(env, request)) res = json({ error: "rate_limited" }, 429, 0);
-      else if (path === "/v1/facts/search") res = json(await factsSearch(env, url), 200, SEARCH_TTL);
-      else res = json(await factsById(env, path.match(FACTS_ID_PATH)[1], url), 200, FILES_TTL);
+      else {
+        const isSearch = path === "/v1/facts/search";
+        res = json(isSearch ? await factsSearch(env, url) : await factsById(env, path.match(FACTS_ID_PATH)[1], url));
+        // answered only to a key or an install token: the caller may keep it, a shared cache may not
+        res.headers.set("cache-control", `private, max-age=${isSearch ? SEARCH_TTL : FILES_TTL}`);
+        res.headers.set("vary", "authorization, x-api-key");
+      }
     } else if (path === "/v1/search") {
       res = await search(env, ctx, request, url);
     } else if (BOOK_FILES_PATH.test(path)) {

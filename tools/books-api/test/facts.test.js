@@ -34,7 +34,7 @@ function env() {
 async function get(e, path, auth = true) {
   const headers = auth ? { authorization: `Bearer ${await issueAppToken(SECRET, "install-1", 60)}` } : {};
   const res = await worker.fetch(new Request("https://api.vetrostudio.bid" + path, { headers }), e, ctx);
-  return { status: res.status, body: await res.json() };
+  return { status: res.status, headers: res.headers, body: await res.json() };
 }
 
 test("facts are never anonymous, even in open mode", async () => {
@@ -46,6 +46,8 @@ test("one work: its facts in order, with the source link, paged", async () => {
   const e = env();
   const all = await get(e, "/v1/facts/A00000001");
   assert.equal(all.status, 200);
+  assert.match(all.headers.get("cache-control"), /^private,/); // a shared cache must not serve this to a caller without a key
+  assert.equal(all.headers.get("vary"), "authorization, x-api-key");
   assert.deepEqual(all.body.facts.map((f) => f.name), ["Маяк", "Аки"]);
   assert.equal(all.body.facts[0].url, "https://example.org/a");
   assert.equal("url" in all.body.facts[1], false);
