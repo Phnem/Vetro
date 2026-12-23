@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.redesign.SheetChevron
+import com.example.myapplication.ui.redesign.SheetIconTile
+import com.example.myapplication.ui.redesign.SheetRowCard
+import com.example.myapplication.ui.redesign.SheetHeader
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.components.SpringyOutlinedField
 import com.example.myapplication.media.subtitles.whisper.ModelState
 import com.example.myapplication.media.subtitles.whisper.WhisperModel
@@ -99,7 +104,16 @@ fun PlaybackSourcesSettingsSheet(
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val panelTitle = type?.title?.pick(ru) ?: if (ru) "Дополнительные источники" else "Additional sources"
+        if (LocalNewDesign.current) {
+            SheetHeader(
+                title = panelTitle,
+                closeLabel = if (ru) "Готово" else "Done",
+                onClose = { viewModel.closeEditor(); onDismiss() },
+                backLabel = if (ru) "Назад" else "Back",
+                onBack = goBack.takeIf { editor != null || type != null },
+            )
+        } else Row(verticalAlignment = Alignment.CenterVertically) {
             if (editor != null || type != null) {
                 TextButton(onClick = goBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
@@ -107,7 +121,7 @@ fun PlaybackSourcesSettingsSheet(
                 }
             }
             Text(
-                text = type?.title?.pick(ru) ?: if (ru) "Дополнительные источники" else "Additional sources",
+                text = panelTitle,
                 style = MaterialTheme.typography.headlineSmall,
                 fontFamily = SnProFamily,
                 fontWeight = FontWeight.SemiBold,
@@ -182,6 +196,17 @@ private fun ConnectionTypeCard(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val status = type.status(state, ru)
+    if (LocalNewDesign.current) {
+        SheetRowCard(
+            title = type.title.pick(ru),
+            summary = type.summary.pick(ru),
+            status = status,
+            onClick = onClick,
+            leading = { SheetIconTile(androidx.compose.ui.graphics.vector.rememberVectorPainter(type.icon)) },
+            trailing = { SheetChevron() },
+        )
+        return
+    }
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = SquircleShape(22.dp),
@@ -230,6 +255,17 @@ internal fun SourceSummaryRow(
     ru: Boolean,
     onClick: () -> Unit,
 ) {
+    if (LocalNewDesign.current) {
+        SheetRowCard(
+            title = source.kind.title,
+            summary = if (source.configured) null else if (ru) "Не настроено" else "Not configured",
+            status = if (source.configured) (if (ru) "Подключено" else "Configured") else null,
+            statusColor = com.example.myapplication.ui.shared.theme.StatusSuccess,
+            onClick = onClick,
+            trailing = { SheetChevron() },
+        )
+        return
+    }
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = SquircleShape(18.dp),

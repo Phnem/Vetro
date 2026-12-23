@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.redesign.softSurface
+import com.example.myapplication.ui.redesign.SheetRowCard
+import com.example.myapplication.ui.redesign.SheetHeader
+import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -93,6 +97,10 @@ internal fun SettingsPanelColumn(
 
 @Composable
 internal fun SettingsPanelHeader(title: String, doneLabel: String, onDone: () -> Unit) {
+    if (LocalNewDesign.current) {
+        SheetHeader(title = title, closeLabel = doneLabel, onClose = onDone)
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = title,
@@ -139,6 +147,14 @@ internal fun PanelCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalNewDesign.current) {
+        Column(
+            modifier = modifier.fillMaxWidth().softSurface(isAppInDarkTheme()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
+        return
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = SquircleShape(22.dp),
@@ -187,6 +203,10 @@ internal fun PanelRowCard(
     leading: @Composable () -> Unit,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    if (LocalNewDesign.current) {
+        SheetRowCard(title, modifier, summary, status, statusColor, onClick, leading, trailing)
+        return
+    }
     val base = modifier.fillMaxWidth()
     Surface(
         modifier = if (onClick != null) base.clickable(onClick = onClick) else base,

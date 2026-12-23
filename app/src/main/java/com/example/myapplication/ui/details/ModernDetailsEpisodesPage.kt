@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.shared.theme.LightPalette
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -260,7 +261,7 @@ fun ModernDetailsEpisodesPage(
     }
 
     // Общий с настройками и меню глав градиент — значение живёт в теме, а не копией на экран.
-    val episodeBackground = remember(isDark) { IosDesign.screenGradient(isDark) }
+    val episodeBackground = remember(isDark, LightPalette.warm) { IosDesign.screenGradient(isDark) }
     val listState = rememberLazyListState()
     val reveals = normalizedSeasons.associate { season ->
         key(season.seasonNumber) {
@@ -860,41 +861,6 @@ private fun EpisodeRow(
         isDark -> Color.Black.copy(alpha = 0.18f)
         else -> Color.White.copy(alpha = 0.72f)
     }
-    if (com.example.myapplication.ui.shared.LocalNewDesign.current) {
-        com.example.myapplication.ui.redesign.RedesignEpisodeRow(
-            number = episodeNumber,
-            title = visual?.title?.takeIf { it.isNotBlank() },
-            watched = watched,
-            positionMs = progress?.positionMs ?: 0L,
-            durationMs = progress?.durationMs ?: 0L,
-            fraction = progress?.fraction ?: 0f,
-            streaming = streaming,
-            rating = rating,
-            selected = selection == true,
-            ru = ru,
-            isDark = isDark,
-            modifier = Modifier
-                .then(if (selection != null) Modifier.semantics { selected = selection } else Modifier)
-                .onGloballyPositioned { bounds.coordinates = it }
-                .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    enabled = selection != null || !streaming,
-                    onLongClick = onLongPress?.let { open -> { bounds.boundsOrNull()?.let(open) } },
-                    onClick = onClick,
-                ),
-            artwork = { artModifier ->
-                Artwork(
-                    model = visual?.imageUrl ?: fallbackImage,
-                    modifier = artModifier,
-                    cornerRadius = com.example.myapplication.ui.redesign.EpisodeThumbRadius,
-                    isDark = isDark,
-                )
-            },
-            trailing = { EpisodeRowTrailing(selection, action, onAction, ru, downloads) },
-        )
-        return
-    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1025,43 +991,31 @@ private fun EpisodeRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        EpisodeRowTrailing(selection, action, onAction, ru, downloads)
-    }
-}
-
-/** Правый край серии: кружок выбора в режиме выделения, иначе кнопка загрузки. */
-@Composable
-private fun EpisodeRowTrailing(
-    selection: Boolean?,
-    action: EpisodeActionState,
-    onAction: () -> Unit,
-    ru: Boolean,
-    downloads: DownloadCallbacks,
-) {
-    if (selection != null) {
-        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.size(24.dp)
-                    .background(if (selection) StatusSuccess else Color.Transparent, CircleShape)
-                    .border(2.dp, if (selection) StatusSuccess else MaterialTheme.colorScheme.outline, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selection) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        if (selection != null) {
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(24.dp)
+                        .background(if (selection) StatusSuccess else Color.Transparent, CircleShape)
+                        .border(2.dp, if (selection) StatusSuccess else MaterialTheme.colorScheme.outline, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selection) {
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
-        }
-    } else DownloadAction(
-        state = action,
-        contentDescription = when (action) {
-            is EpisodeActionState.Downloaded, is EpisodeActionState.Completed ->
-                if (ru) "Удалить локальную копию" else "Delete local copy"
-            else -> if (ru) "Скачать серию" else "Download episode"
-        },
-        onClick = onAction,
-        ru = ru,
-        downloads = downloads,
-    )
+        } else DownloadAction(
+            state = action,
+            contentDescription = when (action) {
+                is EpisodeActionState.Downloaded, is EpisodeActionState.Completed ->
+                    if (ru) "Удалить локальную копию" else "Delete local copy"
+                else -> if (ru) "Скачать серию" else "Download episode"
+            },
+            onClick = onAction,
+            ru = ru,
+            downloads = downloads,
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

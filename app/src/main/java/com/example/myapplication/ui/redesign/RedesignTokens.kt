@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.shared.theme.BrandOrange
+import com.example.myapplication.ui.shared.theme.BrandSand
 
 /**
  * Токены нового дизайна (dev-флаг `DevPreferencesKeys.NEW_DESIGN`).
@@ -37,21 +38,21 @@ object Redesign {
 
     /** Вложенная в группу плитка или невыбранная пилюля. */
     fun inset(isDark: Boolean): Color =
-        if (isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.05f)
+        if (isDark) Color.White.copy(alpha = 0.09f) else BrandSand.copy(alpha = 0.42f)
 
     /** Блик сверху вниз: край поверхности виден, а рамкой не читается. */
     fun edge(isDark: Boolean): Brush =
         if (isDark) {
             Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.03f)))
         } else {
-            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.03f), Color.Black.copy(alpha = 0.07f)))
+            Brush.verticalGradient(listOf(BrandSand.copy(alpha = 0.25f), BrandSand.copy(alpha = 0.55f)))
         }
 
     fun divider(isDark: Boolean): Color =
-        if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
+        if (isDark) Color.White.copy(alpha = 0.08f) else BrandSand.copy(alpha = 0.55f)
 
     fun track(isDark: Boolean): Color =
-        if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.09f)
+        if (isDark) Color.White.copy(alpha = 0.14f) else BrandSand.copy(alpha = 0.60f)
 
     /** Тёплая засветка под шапкой главной: фирменный оранжевый, растворяющийся в фоне. */
     fun ambient(isDark: Boolean): Brush = Brush.verticalGradient(

@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.redesign.RedesignContactSheet
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.theme.BrandDeepRed
 import com.example.myapplication.ui.shared.theme.IosScroll
 import android.content.Intent
@@ -88,6 +90,15 @@ fun ContactSheet(
     val context = LocalContext.current
     val view = LocalView.current
     val sheetInDark = isAppInDarkTheme()
+    val open: (String) -> Unit = { url ->
+        performHaptic(view, Haptic.Light)
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        onDismiss()
+    }
+    if (LocalNewDesign.current) {
+        RedesignContactSheet(strings.contactTitle, strings.contactSupportSubtitle, sheetInDark, open, sharedModifier)
+        return
+    }
 
     Column(
         modifier = sharedModifier

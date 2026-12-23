@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.shared.theme.LightPalette
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -212,7 +213,7 @@ fun IosSheetScaffold(
             // Режим extera: поля вокруг вдавленного фона — тот же градиент экрана, сжатый вместе с
             // контентом (строка в строку, поэтому шва нет), а полоса под ним — нижний цвет градиента.
             if (extera && edgeLayer == null) {
-                val marginBrush = backdropBrush ?: remember(isDark) { IosDesign.screenGradient(isDark) }
+                val marginBrush = backdropBrush ?: remember(isDark, LightPalette.warm) { IosDesign.screenGradient(isDark) }
                 val marginBottom = IosDesign.groupedBackground(isDark)
                 Box(
                     Modifier.fillMaxSize().drawBehind {

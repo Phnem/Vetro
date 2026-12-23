@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.shared.theme
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
@@ -79,12 +82,25 @@ val DarkTextPrimary = Color(0xFFF9F9F9)
 val DarkTextSecondary = BrandLightGray
 val DarkBorder = Color.White.copy(alpha = 0.08f)
 /** Нейтральная «чистая» светлая палитра (без тёплого крема). */
-val LightBackground = Color(0xFFF9F9F9)
+val LightBackground: Color get() = if (LightPalette.warm) LightPalette.Background else Color(0xFFF9F9F9)
 val LightSurface = Color.White
-val LightSurfaceVariant = Color(0xFFF0F0F0)
+val LightSurfaceVariant: Color get() = if (LightPalette.warm) LightPalette.Fill else Color(0xFFF0F0F0)
 val LightTextPrimary = Color(0xFF1A1A1A)
 val LightTextSecondary = BrandGray
-val LightBorder = Color(0xFFE2E2E2)
+val LightBorder: Color get() = if (LightPalette.warm) LightPalette.Border else Color(0xFFE2E2E2)
+
+/**
+ * Светлая тема нового дизайна (`DevPreferencesKeys.NEW_DESIGN`): второй цвет — фирменный песочный
+ * [BrandSand]. Фон экрана песочный, карточки белые, плитки и пилюли — плотнее фона. Флаг общий на
+ * процесс: эти цвета читают и обычные функции [IosDesign], где composition local недоступен.
+ */
+object LightPalette {
+    var warm by mutableStateOf(false)
+
+    val Background = Color(0xFFF4EDE6)
+    val Fill = Color(0xFFE9DDD0)
+    val Border = Color(0xFFE0D0BE)
+}
 
 /** Пастельная подложка иконки + tint с достаточным контрастом на светлой теме. */
 data class IconWellColors(

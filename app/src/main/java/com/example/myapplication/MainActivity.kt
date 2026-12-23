@@ -69,6 +69,7 @@ import com.example.myapplication.ui.shared.back.LocalExteraBackEnabled
 import com.example.myapplication.ui.shared.back.ProvideExteraBack
 import com.example.myapplication.ui.shared.LocalWorkspaceSearch
 import com.example.myapplication.ui.shared.WorkspaceSearchState
+import com.example.myapplication.ui.shared.theme.LightPalette
 import com.example.myapplication.ui.shared.theme.OneUiTheme
 import com.example.myapplication.ui.settings.SettingsViewModel
 import org.koin.androidx.compose.koinViewModel
@@ -127,6 +128,7 @@ class MainActivity : FragmentActivity() {
                 AppTheme.SYSTEM -> isSystemDark
             }
 
+            if (LightPalette.warm != settingsState.devNewDesign) LightPalette.warm = settingsState.devNewDesign
             OneUiTheme(darkTheme = useDarkTheme) {
                 val view = LocalView.current
                 SideEffect {

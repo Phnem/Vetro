@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.redesign.ThemeSheet
+import com.example.myapplication.ui.redesign.LanguageSheet
+import com.example.myapplication.ui.shared.LocalNewDesign
+import com.example.myapplication.ui.shared.theme.LightPalette
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Movie
@@ -270,7 +274,8 @@ fun SettingsScreen(
     val bg = IosDesign.groupedBackground(isDark)
     // Общий с меню серий и меню глав градиент — значение живёт в теме, а не тремя копиями по
     // экранам (две из них уже успели разъехаться в светлой теме).
-    val settingsBackground = remember(isDark) { IosDesign.screenGradient(isDark) }
+    val newDesign = LocalNewDesign.current
+    val settingsBackground = remember(isDark, LightPalette.warm) { IosDesign.screenGradient(isDark) }
     val textC = MaterialTheme.colorScheme.onBackground
     val view = LocalView.current
     val context = LocalContext.current
@@ -980,6 +985,24 @@ fun SettingsScreen(
                             )
                         }
                     }
+                    newDesign && activeSheet == SettingsOverlaySheet.Picker("lang") -> LanguageSheet(
+                        title = strings.languageCardTitle,
+                        russian = uiState.language == AppLanguage.RU,
+                        isDark = isDark,
+                        onSelect = { russian ->
+                            performHaptic(view, Haptic.Light)
+                            viewModel.setLanguage(if (russian) AppLanguage.RU else AppLanguage.EN)
+                            activeSheet = null
+                        },
+                    )
+                    newDesign && activeSheet == SettingsOverlaySheet.Picker("theme") -> ThemeSheet(
+                        title = strings.themeTitle,
+                        labels = listOf(strings.themeLight, strings.themeDark, strings.themeSystem),
+                        selected = uiState.theme,
+                        isDark = isDark,
+                        // Шторка остаётся открытой: тема видна сразу, её можно сравнить с соседней.
+                        onSelect = { performHaptic(view, Haptic.Light); viewModel.setTheme(it) },
+                    )
                     activeSheet == SettingsOverlaySheet.Picker("lang") -> IosSelectionSheet(
                         title = strings.languageCardTitle,
                         options = listOf(

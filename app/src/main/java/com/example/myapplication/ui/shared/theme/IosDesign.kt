@@ -133,7 +133,11 @@ object IosDesign {
      * контейнера, а не сливаться с ним.
      */
     fun groupBackground(isDark: Boolean): Color =
-        if (isDark) Color.White.copy(alpha = 0.045f) else Color.Black.copy(alpha = 0.035f)
+        when {
+            isDark -> Color.White.copy(alpha = 0.045f)
+            LightPalette.warm -> BrandSand.copy(alpha = 0.34f)
+            else -> Color.Black.copy(alpha = 0.035f)
+        }
 
     /**
      * Заливка карточки строки ВНУТРИ хаба. Намеренно полупрозрачная, а не [rowBackground]:
@@ -142,7 +146,11 @@ object IosDesign {
      * Кладётся поверх [groupBackground], поэтому суммарно карточка на ступень светлее хаба.
      */
     fun groupRowBackground(isDark: Boolean): Color =
-        if (isDark) Color.White.copy(alpha = 0.055f) else Color.White.copy(alpha = 0.55f)
+        when {
+            isDark -> Color.White.copy(alpha = 0.055f)
+            LightPalette.warm -> Color.White.copy(alpha = 0.92f)
+            else -> Color.White.copy(alpha = 0.55f)
+        }
 
     /** Скругление контейнера группы: на ступень крупнее карточки строки ([RadiusMd]). */
     val GroupRadius = 24.dp
@@ -175,11 +183,19 @@ object IosDesign {
 
     /** Плитка под значок внутри карточки: нейтральная, как в листе статуса; значок на ней белый. */
     fun iconTile(isDark: Boolean): Color =
-        if (isDark) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.05f)
+        when {
+            isDark -> Color.Black.copy(alpha = 0.28f)
+            LightPalette.warm -> LightPalette.Fill
+            else -> Color.Black.copy(alpha = 0.05f)
+        }
 
     /** Заливка вложенной карточки-опции поверх [rowBackground] (ещё на тон светлее). */
     fun elevatedCard(isDark: Boolean): Color =
-        if (isDark) DarkSurfaceVariant else Color(0xFFF0F0F0)
+        when {
+            isDark -> DarkSurfaceVariant
+            LightPalette.warm -> LightSurface
+            else -> Color(0xFFF0F0F0)
+        }
 
     /**
      * Разделитель. Android-поправка (§3.3): 1dp сплошная линия с alpha ~0.15–0.2 вместо

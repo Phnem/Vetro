@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.shared.theme.LightPalette
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import androidx.compose.ui.unit.toSize
 import androidx.activity.compose.BackHandler
@@ -190,7 +191,7 @@ fun BooksHomeScreen(
 
     // Свой фон обязателен: без него сквозь страницу просвечивала «вдавленная» соседняя страница
     // рабочей области. Тот же тёплый градиент, что у настроек и страницы серий.
-    val background = remember(isDark) { IosDesign.screenGradient(isDark) }
+    val background = remember(isDark, LightPalette.warm) { IosDesign.screenGradient(isDark) }
     // «Глава 8 · 37%» на обложках начатых книг — по сохранённому месту (source:key → прогресс).
     val progressLabels = remember(continueItems, strings) {
         continueItems.mapNotNull { item ->

@@ -59,8 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import com.example.myapplication.ui.redesign.softSurface
-import com.example.myapplication.ui.redesign.topDivider
+import com.example.myapplication.ui.redesign.RedesignSelectionSheet
 import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.MotionTokens
@@ -160,14 +159,7 @@ fun IosListGroup(
             .padding(horizontal = IosDesign.ListHorizontalInset),
     ) {
         if (header != null) IosSectionHeader(header, isDark)
-        if (LocalNewDesign.current) {
-            // Одна мягкая карточка на группу, строки разделены тонкой линией.
-            Column(Modifier.fillMaxWidth().softSurface(isDark)) {
-                rows.forEachIndexed { index, row ->
-                    Box(Modifier.fillMaxWidth().topDivider(index > 0, isDark, startInset = IosDesign.SeparatorInset)) { row() }
-                }
-            }
-        } else Column(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(SquircleShape(IosDesign.GroupRadius))
@@ -528,6 +520,10 @@ fun IosSelectionSheet(
     onSelect: (Int) -> Unit,
     onDone: (() -> Unit)? = null,
 ) {
+    if (LocalNewDesign.current) {
+        RedesignSelectionSheet(title, options, selectedIndex, isDark, modifier, doneLabel, onSelect, onDone)
+        return
+    }
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Text(
             text = title,

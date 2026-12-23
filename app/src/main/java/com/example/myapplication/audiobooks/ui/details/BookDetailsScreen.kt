@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui.details
 
+import com.example.myapplication.ui.shared.theme.LightPalette
 import androidx.compose.animation.animateColorAsState
 import com.example.myapplication.audiobooks.data.CATALOG_SOURCE
 import com.example.myapplication.audiobooks.catalog.BookNorm
@@ -146,7 +147,7 @@ fun BookDetailsScreen(
     val scope = rememberCoroutineScope()
     // У книги каталога без озвучки глав нет: одна страница и без дока.
     val pager = rememberPagerState(pageCount = { if (state.source == CATALOG_SOURCE.value) 1 else 2 })
-    val background = remember(isDark) { IosDesign.screenGradient(isDark) }
+    val background = remember(isDark, LightPalette.warm) { IosDesign.screenGradient(isDark) }
     val backdrop = rememberLayerBackdrop()
     var heroUnderStatusBar by remember { mutableStateOf(true) }
     val overArt by remember { derivedStateOf { pager.currentPage == 0 && heroUnderStatusBar } }

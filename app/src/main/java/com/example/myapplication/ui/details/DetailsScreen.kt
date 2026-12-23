@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -10,9 +11,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.Velocity
 import com.phnem.vetro.R
-import com.example.myapplication.ui.redesign.CollapsedTitleBar
-import com.example.myapplication.ui.redesign.RedesignDetailsPage
-import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.theme.iosOverscrollFactory
@@ -231,9 +229,6 @@ fun DetailsScreen(
     // Значки статус-бара белые, пока под ним арт страницы «Детали»; на странице серий и когда
     // лист наехал на арт — по теме.
     var heroUnderStatusBar by remember { mutableStateOf(true) }
-    // Новый дизайн: крупное название уехало под кнопки, его место занимает компактная шапка.
-    val newDesign = LocalNewDesign.current
-    var titleCollapsed by remember(newDesign) { mutableStateOf(false) }
     // Шторка, открытая внутри страницы пейджера (расширения Mihon), лежит слоем ниже кнопок и дока
     // этого экрана: на время её показа они прячутся.
     var pageSheetOpen by remember { mutableStateOf(false) }
@@ -363,7 +358,6 @@ fun DetailsScreen(
                                 reviewsState = reviewsState,
                                 onLoadMoreReviews = viewModel::loadMoreReviews,
                                 onHeroUnderStatusBar = { heroUnderStatusBar = it },
-                                onTitleCollapsed = { titleCollapsed = it },
                                 onFindTitle = onFindTitle,
                             )
 
@@ -445,25 +439,10 @@ fun DetailsScreen(
                             showAnimeCatalogActions = current.mediaType == MediaType.ANIME,
                         )
 
-                        if (newDesign) CollapsedTitleBar(
-                            visible = titleCollapsed && pagerState.targetPage == 0,
-                            title = displayTitle,
-                            subtitle = watchStatus?.label(language == AppLanguage.RU, isManga, isGame),
-                            imgPath = viewModel.getImgPath(current.imageFileName),
-                            backdrop = backdrop,
-                            isDark = isDark,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .statusBarsPadding()
-                                // Между «назад» и «⋯»: 16 отступ + 48 кнопка + 8 зазор с каждой стороны.
-                                .padding(top = 12.dp, start = 72.dp, end = 72.dp)
-                                .zIndex(4f),
-                        )
-
                         // «Поделиться» и комментарий — действия самого тайтла: на странице глав и серий им
                         // нечего отправлять и комментировать, там остаются «назад» и «⋯».
                         AnimatedVisibility(
-                            visible = pagerState.targetPage == 0 && !titleCollapsed,
+                            visible = pagerState.targetPage == 0,
                             enter = fadeIn(),
                             exit = fadeOut(),
                             modifier = Modifier.fillMaxSize().zIndex(4f),
@@ -814,46 +793,8 @@ private fun DetailsInfoPage(
     reviewsState: ReviewsUiState,
     onLoadMoreReviews: () -> Unit,
     onHeroUnderStatusBar: (Boolean) -> Unit,
-    /** Только новый дизайн: крупное название ушло под верхние кнопки. */
-    onTitleCollapsed: (Boolean) -> Unit = {},
     onFindTitle: (() -> Unit)? = null,
 ) {
-    if (LocalNewDesign.current) {
-        RedesignDetailsPage(
-            anime = anime,
-            displayTitle = displayTitle,
-            uiState = uiState,
-            language = language,
-            isDark = isDark,
-            imgPath = imgPath,
-            webLinks = webLinks,
-            seasons = seasons,
-            enrichment = enrichment,
-            onReleaseElapsed = onReleaseElapsed,
-            onWatch = onWatch,
-            onDownload = onDownload,
-            onToggleFavorite = onToggleFavorite,
-            onOpenSeason = onOpenSeason,
-            onOpenStatus = onOpenStatus,
-            watchStatus = watchStatus,
-            tracking = tracking,
-            onOpenRatingMode = onOpenRatingMode,
-            onOpenDateMode = onOpenDateMode,
-            notificationsOn = notificationsOn,
-            onNotificationsChange = onNotificationsChange,
-            cardComment = cardComment,
-            cardCommentLeaving = cardCommentLeaving,
-            onEditCardComment = onEditCardComment,
-            onAskDeleteCardComment = onAskDeleteCardComment,
-            onCardCommentLeft = onCardCommentLeft,
-            reviewsState = reviewsState,
-            onLoadMoreReviews = onLoadMoreReviews,
-            onHeroUnderStatusBar = onHeroUnderStatusBar,
-            onTitleCollapsed = onTitleCollapsed,
-            onFindTitle = onFindTitle,
-        )
-        return
-    }
     val context = LocalContext.current
     val details = (uiState as? DetailsUiState.Success)?.details
     var descriptionExpanded by remember { mutableStateOf(false) }
@@ -864,6 +805,9 @@ private fun DetailsInfoPage(
     val chipBg = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
     val ru = language == AppLanguage.RU
     val posterAccent = rememberPosterAccent(imgPath)
+    // Новый дизайн: у листа нет кромки, арт растворяется в тоне его верхнего края.
+    val softHero = LocalNewDesign.current
+    val sheetTone = if (isDark) lerp(posterAccent, Color.Black, 0.48f) else lerp(posterAccent, Color.White, 0.68f)
     // Лист непрозрачный на всей высоте. Раньше верхние стопы шли с alpha < 1, из-за чего сквозь
     // начало листа просвечивал hero и была видна граница обложки. Переход к фону экрана делаем
     // смешиванием цветов, а не прозрачностью.
@@ -964,6 +908,15 @@ private fun DetailsInfoPage(
                     .height(heroHeight - sheetOverlap),
                 contentAlignment = Alignment.Center,
             ) {
+                if (softHero) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(HeroFadeHeight)
+                            .background(remember(sheetTone) { heroFade(sheetTone) }),
+                    )
+                }
                 enrichment?.trailer?.let { trailer -> TrailerPlayButton(trailer = trailer, ru = ru) }
             }
 
@@ -973,12 +926,15 @@ private fun DetailsInfoPage(
                     // Лист не короче вьюпорта: даже при пустом описании он может
                     // полностью наехать на hero при прокрутке.
                     .heightIn(min = viewportHeight)
-                    .clip(RoundedCornerShape(topStart = sheetCorner, topEnd = sheetCorner))
+                    .then(
+                        if (softHero) Modifier
+                        else Modifier.clip(RoundedCornerShape(topStart = sheetCorner, topEnd = sheetCorner)),
+                    )
                     .background(detailsBackground)
                     .padding(horizontal = 20.dp),
             ) {
             // Grab-индикатор как у обычной шторки: сразу читается, что лист «наезжает» на арт.
-            GrabberHandle(isDark)
+            if (!softHero) GrabberHandle(isDark)
             Spacer(Modifier.height(6.dp))
             // Прозрачный логотип тайтла (TMDb / Fanart.tv) вместо текста, если он есть и загрузился.
             DetailsTitle(
@@ -1487,7 +1443,7 @@ private fun SeasonChip(
  * be removed without touching the image repository or the shared theme.
  */
 @Composable
-internal fun rememberPosterAccent(imgPath: String?): Color {
+private fun rememberPosterAccent(imgPath: String?): Color {
     val fallback = MaterialTheme.colorScheme.primary
     var accent by remember(imgPath) { mutableStateOf(fallback) }
 
@@ -1779,11 +1735,7 @@ internal fun MiniDockItem(
     val contentColor = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
     val pillBg by animateColorAsState(
         targetValue = if (selected) {
-            when {
-                LocalNewDesign.current -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.26f else 0.16f)
-                isDark -> Color.White.copy(alpha = 0.14f)
-                else -> Color.Black.copy(alpha = 0.07f)
-            }
+            if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.07f)
         } else {
             Color.Transparent
         },
@@ -1837,3 +1789,15 @@ internal fun MiniDockItem(
         }
     }
 }
+
+/** Высота, на которой арт растворяется в листе (новый дизайн). */
+private val HeroFadeHeight = 190.dp
+
+/** Спад с пологими концами: ни начала затемнения, ни стыка с листом не видно. */
+private fun heroFade(tone: Color): Brush = Brush.verticalGradient(
+    0f to tone.copy(alpha = 0f),
+    0.25f to tone.copy(alpha = 0.10f),
+    0.50f to tone.copy(alpha = 0.42f),
+    0.75f to tone.copy(alpha = 0.82f),
+    1f to tone,
+)

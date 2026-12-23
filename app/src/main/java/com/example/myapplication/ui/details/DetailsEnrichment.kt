@@ -65,7 +65,6 @@ import com.example.myapplication.network.enrichment.ArtworkImage
 import com.example.myapplication.ui.shared.components.WebLinkChipStack
 import com.example.myapplication.network.enrichment.VideoClip
 import com.example.myapplication.ui.shared.theme.BrandOrange
-import com.example.myapplication.ui.redesign.softSurface
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import java.time.Duration
@@ -124,9 +123,6 @@ internal fun DetailsTitle(
 /** Подложка блока Details (описание, «где смотреть»): мягкая плашка с тонкой рамкой, как в референсе. */
 @Composable
 internal fun Modifier.detailsCard(): Modifier {
-    if (com.example.myapplication.ui.shared.LocalNewDesign.current) {
-        return softSurface(com.example.myapplication.ui.shared.theme.isAppInDarkTheme())
-    }
     val onBg = MaterialTheme.colorScheme.onBackground
     val shape = RoundedCornerShape(28.dp)
     return this
