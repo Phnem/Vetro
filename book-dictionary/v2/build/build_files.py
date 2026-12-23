@@ -317,6 +317,46 @@ def ia_verdict(item, meta):
     return None
 
 
+def ia_items(cache, items):
+    """Whole archive.org records (metadata + downloadable files): needed where the file name in the link is only a guess."""
+    todo = [i for i in items if i not in cache.data]
+
+    def get(item):
+        url = f"https://archive.org/metadata/{urllib.parse.quote(item)}"
+        for attempt in range(3):
+            out = subprocess.run(["curl", "-s", "-m", "60", "-A", UA, url], capture_output=True).stdout
+            try:
+                rec = json.loads(out.decode("utf-8"))
+                if "error" in rec:
+                    raise ValueError(rec["error"])
+                files = {f["name"]: int(f.get("size") or 0) or None for f in rec.get("files", [])
+                         if not f.get("private") and f.get("name", "").rsplit(".", 1)[-1] in ("epub", "pdf", "txt")}
+                return item, {"meta": rec.get("metadata"), "files": files}
+            except Exception:
+                time.sleep(3 * (attempt + 1))
+        return item, None
+
+    with cf.ThreadPoolExecutor(6) as ex:
+        for n, fu in enumerate(cf.as_completed([ex.submit(get, i) for i in todo]), 1):
+            item, rec = fu.result()
+            if rec is not None:
+                cache.put(item, rec)
+            if n % 200 == 0:
+                print(f"  archive.org items: {n}/{len(todo)}", flush=True)
+
+
+def ia_item_verdict(item, rec, name):
+    """For a guessed link: the item must exist, be open to everyone, pass the rights rules and really hold the file."""
+    if rec is None:
+        return "ia_no_metadata"
+    meta = rec["meta"]
+    if not meta:
+        return "ia_item_missing"
+    if str(meta.get("access-restricted-item", "")).lower() == "true":
+        return "ia_restricted_lending"
+    return ia_verdict(item, meta) or (None if name in rec["files"] else "ia_file_missing")
+
+
 # --- output -------------------------------------------------------------------------------------------------------------
 
 def write_files_sql(rows, out):
@@ -433,6 +473,25 @@ def main():
         meta = ia_cache.data[item]
         r["title"] = str(as_list(meta.get("title"))[0]) if meta.get("title") else None
         r["src"], r["lic"] = "archive", "PD-US"
+        kept_ia.append(r)
+
+    # Open Library editions point at archive.org by identifier only: {id}/{id}.{fmt} has to be confirmed item by item.
+    print("== Open Library -> Internet Archive", flush=True)
+    ol = [r for r in rows if r["source"] == "openlibrary_ia"]
+    for r in ol:
+        r["item"], r["file"] = (urllib.parse.unquote(p) for p in r["url"].split("/download/", 1)[1].split("/", 1))
+    item_cache = Cache(os.path.join(out, "ia_items.jsonl"))
+    ia_items(item_cache, sorted({r["item"] for r in ol}))
+    for r in ol:
+        rec = item_cache.data.get(r["item"])
+        reason = ia_item_verdict(r["item"], rec, r["file"])
+        if reason:
+            reject(r, reason)
+            continue
+        title = as_list(rec["meta"].get("title"))
+        r["title"] = str(title[0]) if title else None
+        r["src"], r["lic"], r["size"] = "archive", "PD-US", rec["files"][r["file"]]
+        r["page"] = f"https://archive.org/details/{r['item']}"  # where the file comes from, for attribution
         kept_ia.append(r)
 
     # VETRO-TAIL[book-file-source]: a new library is its own check here (return rows with `src` set) added to `final`.
