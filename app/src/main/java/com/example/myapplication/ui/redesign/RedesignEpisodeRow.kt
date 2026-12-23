@@ -96,13 +96,14 @@ internal fun RedesignEpisodeRow(
             if (watched) {
                 Box(
                     Modifier
-                        .align(Alignment.Center)
-                        .size(28.dp)
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp)
+                        .size(20.dp)
                         .background(StatusSuccess, CircleShape)
                         .semantics { contentDescription = if (ru) "Просмотрено" else "Watched" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painterResource(R.drawable.ph_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(painterResource(R.drawable.ph_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
                 }
             }
             if (streaming) {

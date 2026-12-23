@@ -1779,7 +1779,11 @@ internal fun MiniDockItem(
     val contentColor = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
     val pillBg by animateColorAsState(
         targetValue = if (selected) {
-            if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.07f)
+            when {
+                LocalNewDesign.current -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.26f else 0.16f)
+                isDark -> Color.White.copy(alpha = 0.14f)
+                else -> Color.Black.copy(alpha = 0.07f)
+            }
         } else {
             Color.Transparent
         },

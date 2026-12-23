@@ -183,6 +183,8 @@ internal fun RedesignDetailsPage(
     CompositionLocalProvider(LocalOverscrollFactory provides overscroll) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val viewport = maxHeight
+            // На широком экране название стоит по левому краю той же колонки, что и группы ниже.
+            val titleInset = ((maxWidth - Redesign.ScreenInset * 2 - ContentMaxWidth) / 2).coerceAtLeast(0.dp)
             // Доля экрана, но не выше ширины листа: на планшете и в альбоме главное действие остаётся видно.
             val heroHeight = (viewport * 0.62f).coerceIn(260.dp, 560.dp)
             var titleBlockPx by remember { mutableIntStateOf(0) }
@@ -239,7 +241,7 @@ internal fun RedesignDetailsPage(
                             .onSizeChanged { titleBlockPx = it.height }
                             .background(titleScrim(tone))
                             .padding(top = ScrimLead)
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = titleInset + 20.dp),
                     ) {
                         Box(Modifier.revealOnce(0)) {
                             DetailsTitle(
@@ -272,7 +274,7 @@ internal fun RedesignDetailsPage(
                         .padding(horizontal = Redesign.ScreenInset),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+                    Column(Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()) {
                         // Игру не запустить и не скачать: главная кнопка меняет статус прохождения.
                         Row(Modifier.fillMaxWidth().revealOnce(2), horizontalArrangement = Arrangement.spacedBy(Redesign.Gap)) {
                             PrimaryPill(
@@ -391,6 +393,8 @@ internal fun RedesignDetailsPage(
 
 /** На сколько арт длиннее своей зоны: столько же его можно оттянуть вниз. */
 private val HeroStretch = 72.dp
+/** Шире этого группы не растягиваются. */
+private val ContentMaxWidth = 720.dp
 /** Разбег затемнения над названием. */
 private val ScrimLead = 110.dp
 
@@ -427,7 +431,11 @@ private fun HeroPills(
 ) {
     val scroll = rememberScrollState()
     Row(
-        modifier.nestedScroll(rememberRowSwipeGuard(scroll)).horizontalScroll(scroll),
+        modifier
+            .bleedHorizontally(20.dp)
+            .nestedScroll(rememberRowSwipeGuard(scroll))
+            .horizontalScroll(scroll)
+            .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (anime.rating > 0f) {
@@ -697,9 +705,10 @@ private fun SeasonCarousel(
     val scroll = rememberScrollState()
     Row(
         Modifier
-            .fillMaxWidth()
+            .bleedHorizontally(Redesign.ScreenInset)
             .nestedScroll(rememberRowSwipeGuard(scroll))
-            .horizontalScroll(scroll),
+            .horizontalScroll(scroll)
+            .padding(horizontal = Redesign.ScreenInset),
         horizontalArrangement = Arrangement.spacedBy(Redesign.Gap),
     ) {
         seasons.forEach { season ->

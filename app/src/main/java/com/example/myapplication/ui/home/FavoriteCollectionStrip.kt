@@ -156,7 +156,7 @@ internal fun FavoriteCollectionCard(
             Text(
                 text = state.title,
                 color = Color.White,
-                style = MaterialTheme.typography.titleLarge,
+                style = if (LocalNewDesign.current) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,

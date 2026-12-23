@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -154,6 +155,14 @@ fun rememberRowSwipeGuard(canScroll: () -> Boolean): NestedScrollConnection = re
 
 @Composable
 fun rememberRowSwipeGuard(state: ScrollState): NestedScrollConnection = rememberRowSwipeGuard { state.maxValue > 0 }
+
+/** Ряд прокручивается от края до края экрана, хотя лежит в колонке с полем [inset]. */
+fun Modifier.bleedHorizontally(inset: Dp): Modifier = layout { measurable, constraints ->
+    val extra = inset.roundToPx()
+    val width = constraints.maxWidth + extra * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
+}
 
 /** Компактная подпись-пилюля: тип, число серий, статус. Не нажимается. */
 @Composable

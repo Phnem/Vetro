@@ -23,7 +23,7 @@ class RedesignStrings(private val ru: Boolean) {
     val less get() = if (ru) "Свернуть" else "Show less"
     val addFavorite get() = if (ru) "В избранное" else "Add to favorites"
     val removeFavorite get() = if (ru) "Убрать из избранного" else "Remove from favorites"
-    val alerts get() = if (ru) "Уведомления" else "Alerts"
+    val alerts get() = if (ru) "Пуши" else "Alerts"
     val alertsOn get() = if (ru) "Уведомления включены" else "Notifications on"
     val alertsOff get() = if (ru) "Уведомления выключены" else "Notifications off"
     val loadFailed get() = if (ru) "Не удалось загрузить" else "Could not load details"

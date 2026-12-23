@@ -182,7 +182,7 @@ internal fun RedesignAnimeCardBody(
                     links = state.webLinks,
                     language = state.language,
                     chipSize = 24.dp,
-                    maxVisible = 3,
+                    maxVisible = 2,
                     ringColor = if (isDark) Color(0xFF262422) else Color.White,
                 )
             }

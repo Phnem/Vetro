@@ -51,6 +51,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
@@ -356,7 +357,7 @@ fun IosRow(
                 // Заголовок на карточке — полужирный: он якорь строки, подпись под ним приглушена.
                 fontWeight = FontWeight.Bold,
                 fontSize = 17.sp,
-                maxLines = 1,
+                maxLines = if (LocalNewDesign.current) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
@@ -366,7 +367,8 @@ fun IosRow(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                     fontFamily = SnProFamily,
                     fontSize = 13.sp,
-                    maxLines = 1,
+                    lineHeight = if (LocalNewDesign.current) 17.sp else TextUnit.Unspecified,
+                    maxLines = if (LocalNewDesign.current) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
