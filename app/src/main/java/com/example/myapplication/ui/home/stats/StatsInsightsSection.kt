@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.home.stats
 
+import com.example.myapplication.ui.redesign.sentenceCase
+import com.example.myapplication.ui.redesign.SoftSectionTitle
+import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -90,7 +93,8 @@ fun StatsInsightsSection(
     fun genreName(tagId: String) = genreRepository.getLabel(tagId, appLanguage)
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
+        if (LocalNewDesign.current) SoftSectionTitle(strings.sectionTitle.sentenceCase())
+        else Text(
             text = strings.sectionTitle,
             style = OverlayThemeTokens.SectionLabel,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = OverlayThemeTokens.LabelMutedAlpha),

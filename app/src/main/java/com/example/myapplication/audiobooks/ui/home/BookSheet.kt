@@ -1,5 +1,7 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.redesign.SoftPill
+import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -73,7 +75,17 @@ internal fun BookSheet(
                         Spacer(Modifier.height(10.dp))
                         Text(current.narrators.joinToString(", "), color = ink.copy(alpha = 0.55f), fontFamily = SnProFamily, fontSize = 13.sp)
                     }
-                    val meta = listOfNotNull(
+                    if (LocalNewDesign.current) {
+                        Column(Modifier.padding(top = 12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                            current.durationSec?.let {
+                                SoftPill(strings.duration(it), isDark, icon = androidx.compose.ui.res.painterResource(com.phnem.vetro.R.drawable.ph_clock))
+                            }
+                            current.narrations.takeIf { it > 1 }?.let {
+                                SoftPill(strings.narrations(it), isDark, icon = androidx.compose.ui.res.painterResource(com.phnem.vetro.R.drawable.ph_microphone))
+                            }
+                        }
+                    }
+                    val meta = if (LocalNewDesign.current) "" else listOfNotNull(
                         current.durationSec?.let { strings.duration(it) },
                         current.narrations.takeIf { it > 1 }?.let { strings.narrations(it) },
                     ).joinToString(" · ")

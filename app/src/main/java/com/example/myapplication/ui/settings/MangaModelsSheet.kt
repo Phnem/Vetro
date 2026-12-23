@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
+import com.example.myapplication.ui.redesign.Redesign
+import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -370,7 +373,7 @@ private fun StepsCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+            .background(if (LocalNewDesign.current) Redesign.surface(isAppInDarkTheme()) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
             .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
         StepRow(
@@ -491,7 +494,7 @@ private fun PrimaryButton(text: String, color: Color, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = if (LocalNewDesign.current) CircleShape else RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
     ) {
         Text(text, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold)

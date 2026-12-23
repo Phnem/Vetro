@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.shared.theme.LightPalette
 import com.example.myapplication.data.local.ContentSection
 import com.example.myapplication.data.local.ContentSections
 import androidx.compose.animation.AnimatedVisibility
@@ -134,6 +135,7 @@ fun FormatCategoryTilesWithGenres(
     val tileShape = RoundedCornerShape(14.dp)
     val tileBg =
         if (isDark) scheme.surfaceContainerHigh.copy(alpha = 0.42f)
+        else if (LightPalette.warm) scheme.surfaceVariant.copy(alpha = 0.7f)
         else scheme.surfaceVariant
 
     Column(modifier = modifier.fillMaxWidth()) {

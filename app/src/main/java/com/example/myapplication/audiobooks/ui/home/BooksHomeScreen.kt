@@ -1,5 +1,8 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.redesign.tactile
+import com.example.myapplication.ui.redesign.Redesign
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.theme.LightPalette
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import androidx.compose.ui.unit.toSize
@@ -316,7 +319,7 @@ private fun HomeList(
         item(key = "header") {
             Column(Modifier.statusBarsPadding().padding(top = 16.dp, start = 4.dp, end = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(strings.title, color = ink, fontFamily = SnProFamily, fontWeight = FontWeight.Bold, fontSize = 34.sp)
+                    Text(strings.title, color = ink, fontFamily = SnProFamily, fontWeight = if (LocalNewDesign.current) FontWeight.Black else FontWeight.Bold, fontSize = 34.sp)
                     Spacer(Modifier.weight(1f))
                     RoundIconButton(
                         icon = R.drawable.ph_folder_plus,
@@ -594,12 +597,14 @@ internal fun authorShelves(books: List<com.example.myapplication.audiobooks.data
 
 @Composable
 internal fun OrangeButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val newDesign = LocalNewDesign.current
     Box(
         modifier
-            .height(40.dp)
+            .height(if (newDesign) 54.dp else 40.dp)
+            .then(if (newDesign) Modifier.tactile(enabled = enabled, onClick = onClick) else Modifier)
             .clip(CircleShape)
             .background(if (enabled) BrandOrange else BrandOrange.copy(alpha = 0.4f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .then(if (newDesign) Modifier else Modifier.clickable(enabled = enabled, onClick = onClick))
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -616,12 +621,14 @@ internal fun RoundIconButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val newDesign = LocalNewDesign.current
     Box(
         modifier
             .size(44.dp)
+            .then(if (newDesign) Modifier.tactile(0.90f, onClickLabel = description, onClick = onClick) else Modifier)
             .clip(CircleShape)
-            .background(IosDesign.groupRowBackground(isDark))
-            .clickable(onClickLabel = description, onClick = onClick)
+            .background(if (newDesign) Redesign.inset(isDark) else IosDesign.groupRowBackground(isDark))
+            .then(if (newDesign) Modifier else Modifier.clickable(onClickLabel = description, onClick = onClick))
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {

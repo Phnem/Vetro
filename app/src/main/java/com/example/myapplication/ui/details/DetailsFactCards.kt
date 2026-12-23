@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.shared.theme.LightPalette
 import com.example.myapplication.ui.shared.components.RollingNumberText
 
 import androidx.compose.material.icons.rounded.Leaderboard
@@ -213,8 +214,10 @@ private fun DetailFactCard(
     isDark: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val cardBg = if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f)
-    val wellBg = if (isDark) Color.Black.copy(alpha = 0.55f) else Color.White
+    // Светлая тема нового дизайна: белая карточка и песочный кружок вместо серого на сером.
+    val warm = !isDark && LightPalette.warm
+    val cardBg = if (isDark) Color.White.copy(alpha = 0.07f) else if (warm) Color.White else Color.Black.copy(alpha = 0.05f)
+    val wellBg = if (isDark) Color.Black.copy(alpha = 0.55f) else if (warm) LightPalette.Fill else Color.White
     Row(
         modifier = modifier
             .heightIn(min = FactCardHeight)

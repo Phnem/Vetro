@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.shared.theme.BrandSand
+import com.example.myapplication.ui.shared.theme.LightPalette
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,17 +43,21 @@ import com.example.myapplication.ui.shared.theme.SnProFamily
 internal class ByokColors(private val dark: Boolean) {
     private fun ink(alpha: Float) = (if (dark) Color.White else Color.Black).copy(alpha = alpha)
 
+    /** Светлая тема нового дизайна: серые подложки заменяет песочный. */
+    private val warm get() = !dark && LightPalette.warm
+    private fun sand(alpha: Float) = BrandSand.copy(alpha = alpha)
+
     /** Карточка настроек поверх тёплого градиента — полупрозрачная. */
     val glass get() = if (dark) ink(0.055f) else Color.White.copy(alpha = 0.82f)
 
     /** Карточка и строка внутри шторки. */
     val surface get() = if (dark) Color(0xFF171717) else Color.White
-    val field get() = if (dark) Color(0xFF252525) else Color(0xFFF0F0F0)
-    val group get() = ink(0.04f)
-    val tile get() = if (dark) Color.Black.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.05f)
-    val border get() = ink(if (dark) 0.09f else 0.07f)
-    val borderStrong get() = ink(if (dark) 0.12f else 0.10f)
-    val quiet get() = ink(if (dark) 0.08f else 0.05f)
+    val field get() = if (dark) Color(0xFF252525) else if (LightPalette.warm) sand(0.32f) else Color(0xFFF0F0F0)
+    val group get() = if (warm) sand(0.30f) else ink(0.04f)
+    val tile get() = if (dark) Color.Black.copy(alpha = 0.35f) else if (LightPalette.warm) sand(0.42f) else Color.Black.copy(alpha = 0.05f)
+    val border get() = if (warm) sand(0.55f) else ink(if (dark) 0.09f else 0.07f)
+    val borderStrong get() = if (warm) sand(0.70f) else ink(if (dark) 0.12f else 0.10f)
+    val quiet get() = if (warm) sand(0.42f) else ink(if (dark) 0.08f else 0.05f)
     val text get() = if (dark) Color(0xFFF9F9F9) else Color(0xFF141211)
     val soft get() = if (dark) Color(0xFFB8B8B8) else Color(0xFF4A4A4A)
     val muted get() = if (dark) Color(0xFFA7A7A7) else Color(0xFF6B6B6B)

@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.update
 
+import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
+import androidx.compose.foundation.shape.CircleShape
+import com.example.myapplication.ui.redesign.Redesign
+import com.example.myapplication.ui.shared.LocalNewDesign
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -310,7 +314,7 @@ private fun VersionsCard(strings: UpdateStrings, installed: String, latest: Stri
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+            .background(if (LocalNewDesign.current) Redesign.surface(isAppInDarkTheme()) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -385,7 +389,7 @@ private fun WhatsNew(strings: UpdateStrings, markdown: String?) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+            .background(if (LocalNewDesign.current) Redesign.surface(isAppInDarkTheme()) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
             .animateContentSize(MotionTokens.tweenStandard()),
     ) {
         Row(
@@ -438,7 +442,7 @@ private fun SecurityCard(strings: UpdateStrings, fingerprint: String?) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+            .background(if (LocalNewDesign.current) Redesign.surface(isAppInDarkTheme()) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -535,7 +539,7 @@ private fun PrimaryButton(text: String, color: Color, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = if (LocalNewDesign.current) CircleShape else RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
     ) {
         Text(text, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold)

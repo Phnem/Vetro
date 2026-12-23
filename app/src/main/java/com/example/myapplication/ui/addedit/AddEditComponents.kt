@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.addedit
 
+import com.example.myapplication.ui.shared.theme.LightPalette
+import com.example.myapplication.ui.redesign.ChoiceChip
+import com.example.myapplication.ui.redesign.Redesign
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.components.SpringyBasicTextField
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -83,9 +87,11 @@ fun SharedTransitionScope.AddEditCoverPhotoSlot(
     animeId: String?,
     animatedVisibilityScope: AnimatedVisibilityScope,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    widthFraction: Float = 0.5f,
 ) {
     val ctx = LocalContext.current
+    val newDesign = LocalNewDesign.current
     val hasImage = imageUri != null || imageFilePath != null
     val isDark = isAppInDarkTheme()
     val scheme = MaterialTheme.colorScheme
@@ -110,7 +116,7 @@ fun SharedTransitionScope.AddEditCoverPhotoSlot(
     val shape = RoundedCornerShape(corner)
     val dashColor = scheme.outline.copy(alpha = if (isDark) 0.45f else 0.55f)
     val slotModifier = modifier
-        .fillMaxWidth(0.5f)
+        .fillMaxWidth(widthFraction)
         .aspectRatio(9f / 16f)
         .addEditMenuTileShadow(isDark, shape)
         .clip(shape)
@@ -199,7 +205,8 @@ fun SharedTransitionScope.AddEditCoverPhotoSlot(
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(8.dp))
-                Text(
+                // Рядом с названием обложка уже: пояснению в ней тесно.
+                if (!newDesign) Text(
                     text = placeholderSubtitle,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = SnProFamily,
@@ -220,16 +227,17 @@ fun SharedTransitionScope.AddEditCoverPhotoSlot(
                     Surface(
                         shape = addCoverShape,
                         color = if (isDark) scheme.surfaceContainerHigh
+                        else if (LightPalette.warm) Color.White
                         else scheme.surfaceContainerHighest,
                         shadowElevation = 0.dp,
                         tonalElevation = 0.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = if (newDesign) 10.dp else 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
+                            if (!newDesign) Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = null,
                                 tint = scheme.onSurface,
@@ -239,6 +247,7 @@ fun SharedTransitionScope.AddEditCoverPhotoSlot(
                                 text = placeholderButtonLabel,
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontFamily = SnProFamily,
+                                    fontSize = if (newDesign) 13.sp else MaterialTheme.typography.labelLarge.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 ),
                                 color = scheme.onSurface,
@@ -294,7 +303,14 @@ fun PillTextField(
 ) {
     val isDark = isAppInDarkTheme()
     var isFocused by remember { mutableStateOf(false) }
-    val bgColor = if (isDark) AddEditColors.PillBackground else AddEditColors.PillBackgroundLight
+    val newDesign = LocalNewDesign.current
+    val bgColor = when {
+        newDesign -> Redesign.inset(isDark)
+        isDark -> AddEditColors.PillBackground
+        else -> AddEditColors.PillBackgroundLight
+    }
+    // Название бывает в четыре строки: у полного скругления углы резали бы текст.
+    val shape = if (newDesign) RoundedCornerShape(18.dp) else RoundedCornerShape(50)
     val borderColor by animateColorAsState(
         targetValue = if (isFocused) BrandOrange.copy(alpha = 0.5f) else Color.Transparent,
         label = "pillBorder"
@@ -319,15 +335,15 @@ fun PillTextField(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .addEditMenuTileShadow(isDark, RoundedCornerShape(50))
-                    .clip(RoundedCornerShape(50))
+                    .then(if (newDesign) Modifier else Modifier.addEditMenuTileShadow(isDark, shape))
+                    .clip(shape)
                     .background(bgColor)
                     .then(
                         if (borderColor != Color.Transparent)
-                            Modifier.border(1.dp, borderColor, RoundedCornerShape(50))
+                            Modifier.border(1.dp, borderColor, shape)
                         else Modifier
                     )
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(horizontal = if (newDesign) 16.dp else 20.dp, vertical = if (newDesign) 14.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(modifier = Modifier.weight(1f)) {
@@ -403,6 +419,17 @@ fun AddEditEpisodeQuickSelect(
     val isDark = isAppInDarkTheme()
     val scheme = MaterialTheme.colorScheme
     val suggestions = listOf("12", "13", "24", "36", "48")
+    if (LocalNewDesign.current) {
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            suggestions.forEach { ep ->
+                ChoiceChip(
+                    ep, ep == selectedEpisodes, { onSelect(ep) }, Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 9.dp),
+                )
+            }
+        }
+        return
+    }
 
     Row(
         modifier = modifier.fillMaxWidth(),

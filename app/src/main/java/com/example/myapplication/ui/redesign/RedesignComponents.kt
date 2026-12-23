@@ -1,12 +1,11 @@
 package com.example.myapplication.ui.redesign
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,13 +14,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,7 +51,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
@@ -225,41 +220,6 @@ fun SoftSectionTitle(text: String, modifier: Modifier = Modifier, count: Int? = 
     }
 }
 
-/** Главное действие экрана: контрастная пилюля. Рядом с ней стоят [CircleAction] той же высоты. */
-@Composable
-fun PrimaryPill(
-    label: String,
-    icon: Painter,
-    isDark: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val fill = if (isDark) Color.White else Color.Black
-    val content = if (isDark) Color.Black else Color.White
-    Row(
-        modifier = modifier
-            .heightIn(min = Redesign.ActionSize)
-            .tactile(onClick = onClick)
-            .clip(CircleShape)
-            .background(fill)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(9.dp))
-        Text(
-            text = label,
-            color = content,
-            fontFamily = SnProFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 17.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 /** Круглое действие. [active] заливает круг фирменным оранжевым. */
 @Composable
 fun CircleAction(
@@ -294,50 +254,6 @@ fun CircleAction(
     }
 }
 
-/** Круг с подписью под ним: ряд быстрых настроек тайтла. Круг рисует вызывающий через [circle]. */
-@Composable
-fun RowScope.LabeledAction(
-    label: String,
-    description: String,
-    onClick: (() -> Unit)?,
-    circle: @Composable () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .then(if (onClick != null) Modifier.tactile(pressedScale = 0.93f, onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = onClick != null) { if (onClick != null) contentDescription = description },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        circle()
-        Spacer(Modifier.height(7.dp))
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-            fontFamily = SnProFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 12.sp,
-            lineHeight = 15.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/** Тонкая линия между строками группы. Рисуется, а не верстается: у скрытой строки не остаётся полосы. */
-fun Modifier.topDivider(visible: Boolean, isDark: Boolean, startInset: Dp = 0.dp): Modifier =
-    if (!visible) this else drawBehind {
-        if (size.height > 1f) {
-            drawLine(
-                color = Redesign.divider(isDark),
-                start = Offset(startInset.toPx(), 0f),
-                end = Offset(size.width, 0f),
-                strokeWidth = 1.dp.toPx(),
-            )
-        }
-    }
-
 /** Полоса прогресса: доля читается в отрисовке. */
 @Composable
 fun SoftProgress(fraction: Float, isDark: Boolean, color: Color, modifier: Modifier = Modifier, height: Dp = 5.dp) {
@@ -362,28 +278,26 @@ fun SoftProgress(fraction: Float, isDark: Boolean, color: Color, modifier: Modif
     )
 }
 
-/** Заготовка текста на время загрузки: место не прыгает, когда приходит описание. */
+/**
+ * Растворение арта в листе под ним: к верхнему краю листа цвет уже сплошной, поэтому ни кромки, ни
+ * начала затемнения не видно. [covered] — нижняя часть арта, на которую лист уже заехал.
+ */
 @Composable
-fun TextSkeleton(isDark: Boolean, modifier: Modifier = Modifier, lines: Int = 4) {
-    val reduced = rememberReducedMotion()
-    val pulse = if (reduced) null else rememberInfiniteTransition(label = "skeleton").animateFloat(
-        initialValue = 1f,
-        targetValue = 0.45f,
-        animationSpec = infiniteRepeatable(MotionTokens.skeletonPulse(), RepeatMode.Reverse),
-        label = "skeletonAlpha",
-    )
-    Column(
-        modifier.fillMaxWidth().graphicsLayer { alpha = pulse?.value ?: 0.7f },
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        repeat(lines) { i ->
-            Box(
-                Modifier
-                    .fillMaxWidth(if (i == lines - 1) 0.55f else 1f)
-                    .height(12.dp)
-                    .clip(CircleShape)
-                    .background(Redesign.inset(isDark)),
-            )
-        }
+fun BoxScope.HeroFade(tone: Color, covered: Dp) {
+    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        Box(
+            Modifier.fillMaxWidth().height(190.dp).background(
+                remember(tone) {
+                    Brush.verticalGradient(
+                        0f to tone.copy(alpha = 0f),
+                        0.25f to tone.copy(alpha = 0.10f),
+                        0.50f to tone.copy(alpha = 0.42f),
+                        0.75f to tone.copy(alpha = 0.82f),
+                        1f to tone,
+                    )
+                },
+            ),
+        )
+        Box(Modifier.fillMaxWidth().height(covered).background(tone))
     }
 }

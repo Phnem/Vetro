@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.addedit
 
+import com.example.myapplication.ui.shared.theme.LightPalette
 import com.example.myapplication.ui.shared.components.SpringyBasicTextField
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -91,7 +92,7 @@ fun SharedTransitionScope.CommentMorphingContainer(
                         .addEditMenuTileShadow(isDark, RoundedCornerShape(50))
                         .clip(RoundedCornerShape(50))
                         .clickable { onModeChange(CommentMode.Editing) }
-                        .background(Color.White)
+                        .background(if (!isDark && LightPalette.warm) LightPalette.Fill else Color.White)
                 ) {
                     Text(
                         text = addCommentLabel,
@@ -117,7 +118,7 @@ fun SharedTransitionScope.CommentMorphingContainer(
                         .fillMaxWidth()
                         .addEditMenuTileShadow(isDark, RoundedCornerShape(24.dp))
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color.White, RoundedCornerShape(24.dp))
+                        .background(if (!isDark && LightPalette.warm) LightPalette.Background else Color.White, RoundedCornerShape(24.dp))
                         .border(0.5.dp, Color.Black.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
                         .padding(8.dp)
                 ) {

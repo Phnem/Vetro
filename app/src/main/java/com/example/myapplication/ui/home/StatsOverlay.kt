@@ -1,6 +1,9 @@
 package com.example.myapplication.ui.home
 
 
+import com.example.myapplication.ui.redesign.sentenceCase
+import com.example.myapplication.ui.redesign.SheetHeader
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.components.extendUnderGrabber
 import com.example.myapplication.ui.shared.theme.IosScroll
 import androidx.activity.compose.BackHandler
@@ -201,19 +204,29 @@ private fun StatsContent(
     onDismiss: () -> Unit
 ) {
     val scroll = rememberScrollState()
+    val newDesign = LocalNewDesign.current
     Column(
         modifier = Modifier
             .extendUnderGrabber()
             .fillMaxWidth()
             .verticalScroll(scroll, flingBehavior = IosScroll.flingBehavior())
             .padding(top = com.example.myapplication.ui.shared.components.GrabberReservedTop)
-            .padding(horizontal = 28.dp, vertical = 20.dp),
+            .padding(horizontal = if (newDesign) 16.dp else 28.dp, vertical = if (newDesign) 10.dp else 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (newDesign) {
+                SheetHeader(
+                    title = strings.statsTitle,
+                    subtitle = strings.statsSubtitle.sentenceCase(),
+                    closeLabel = strings.statsOk,
+                    onClose = onDismiss,
+                    modifier = Modifier.inertialCollision(state = collisionState, index = 0, baseMultiplier = 3f),
+                )
+            } else {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -244,6 +257,7 @@ private fun StatsContent(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = OverlayThemeTokens.LabelMutedAlpha)
                 )
             }
+            }
 
             Spacer(Modifier.height(12.dp))
 
@@ -270,7 +284,8 @@ private fun StatsContent(
 
             Spacer(Modifier.height(20.dp))
 
-            Box(
+            // Закрывает крестик в шапке: до кнопки в конце длинной прокрутки было не дотянуться.
+            if (!newDesign) Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .inertialCollision(state = collisionState, index = 3, baseMultiplier = 3f),

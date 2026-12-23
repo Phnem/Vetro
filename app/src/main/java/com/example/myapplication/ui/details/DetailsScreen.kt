@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.redesign.HeroFade
 import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.geometry.Offset
@@ -908,15 +909,7 @@ private fun DetailsInfoPage(
                     .height(heroHeight - sheetOverlap),
                 contentAlignment = Alignment.Center,
             ) {
-                if (softHero) {
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(HeroFadeHeight)
-                            .background(remember(sheetTone) { heroFade(sheetTone) }),
-                    )
-                }
+                if (softHero) HeroFade(sheetTone, covered = sheetOverlap + sheetCorner)
                 enrichment?.trailer?.let { trailer -> TrailerPlayButton(trailer = trailer, ru = ru) }
             }
 
@@ -1789,15 +1782,3 @@ internal fun MiniDockItem(
         }
     }
 }
-
-/** Высота, на которой арт растворяется в листе (новый дизайн). */
-private val HeroFadeHeight = 190.dp
-
-/** Спад с пологими концами: ни начала затемнения, ни стыка с листом не видно. */
-private fun heroFade(tone: Color): Brush = Brush.verticalGradient(
-    0f to tone.copy(alpha = 0f),
-    0.25f to tone.copy(alpha = 0.10f),
-    0.50f to tone.copy(alpha = 0.42f),
-    0.75f to tone.copy(alpha = 0.82f),
-    1f to tone,
-)

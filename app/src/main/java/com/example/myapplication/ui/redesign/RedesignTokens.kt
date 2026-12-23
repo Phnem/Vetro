@@ -18,7 +18,6 @@ import com.example.myapplication.ui.shared.theme.BrandSand
 object Redesign {
     val ScreenInset = 16.dp
     val Gap = 10.dp
-    val SectionGap = 26.dp
 
     /** Совпадает со скруглением, по которому карточка клипается в переходе главная → Details. */
     val RadiusCard = 24.dp
@@ -47,9 +46,6 @@ object Redesign {
         } else {
             Brush.verticalGradient(listOf(BrandSand.copy(alpha = 0.25f), BrandSand.copy(alpha = 0.55f)))
         }
-
-    fun divider(isDark: Boolean): Color =
-        if (isDark) Color.White.copy(alpha = 0.08f) else BrandSand.copy(alpha = 0.55f)
 
     fun track(isDark: Boolean): Color =
         if (isDark) Color.White.copy(alpha = 0.14f) else BrandSand.copy(alpha = 0.60f)

@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.redesign.RedesignSearchResultCard
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.theme.BrandLightGray
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -123,6 +125,25 @@ fun ApiSearchResultCard(
 
     val isBook = result.categoryType == "BOOK"
     val isDark = forceDarkCardStyle || isAppInDarkTheme()
+    if (LocalNewDesign.current) {
+        RedesignSearchResultCard(
+            title = state.title,
+            posterUrl = state.posterUrl,
+            typeLabel = state.mediaTypeLabel,
+            rating = state.rating?.let { RatingScale.format(it) },
+            genres = state.genres,
+            details = state.episodesText,
+            isDark = isDark,
+            isAdded = state.isAdded,
+            isLoading = state.isLoading,
+            addLabel = addLabel,
+            addedLabel = addedLabel,
+            onAdd = onAddClick,
+            onClick = onClick,
+            modifier = modifier,
+        )
+        return
+    }
     val cardBg = if (isDark) Color(0xFF1C1C1C) else MaterialTheme.colorScheme.surface
     val borderStroke = if (isDark) Color.White.copy(alpha = 0.15f) else LightBorder
     val cardShadowColor = if (isDark) Color.Black.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.08f)

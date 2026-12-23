@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.addedit
 
+import com.example.myapplication.ui.redesign.ChoiceChip
+import com.example.myapplication.ui.redesign.sentenceCase
+import com.example.myapplication.ui.redesign.SavePill
+import com.example.myapplication.ui.redesign.RedesignFormBody
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.centeredContent
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.ui.shared.mininotif.MiniNotifKind
@@ -211,6 +216,7 @@ fun AddEditScreen(
                 if (isAppInDarkTheme()) Color.White
                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
             val isDark = isAppInDarkTheme()
+            val newDesign = LocalNewDesign.current
 
             val contentTopInset =
                 WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 80.dp
@@ -233,24 +239,9 @@ fun AddEditScreen(
                             .graphicsLayer { alpha = windowContentAlpha }
                     ) {
                         val scrollState = rememberScrollState()
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .imePadding()
-                                .navigationBarsPadding()
-                                .padding(horizontal = 24.dp)
-                                .verticalScroll(scrollState, flingBehavior = IosScroll.flingBehavior())
-                                .centeredContent(560.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Spacer(Modifier.height(contentTopInset))
-
-                    // ── Cover photo ──
-                    AnimatedFormRow(index = 0, collisionState = collisionState) {
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    AnimatedFormRow(index = 1, collisionState = collisionState) {
+                        val selectedTags = uiState.selectedTags
+                        val activeCategoryType = uiState.categoryType
+                        val coverField: @Composable () -> Unit = {
                         AddEditCoverPhotoSlot(
                             imageUri = uiState.imageUri,
                             imageFilePath = uiState.imageFilePath,
@@ -259,20 +250,14 @@ fun AddEditScreen(
                             placeholderButtonLabel = strings.addEditCoverPlaceholderButton,
                             animeId = animeId,
                             animatedVisibilityScope = animatedVisibilityScope,
+                            widthFraction = if (newDesign) 1f else 0.5f,
                             onClick = {
                                 performHaptic(view, Haptic.Light)
                                 launcher.launch("image/*")
                             }
                         )
-                    }
-
-                    Spacer(Modifier.height(28.dp))
-
-                    // ── Title ──
-                    AnimatedFormRow(index = 2, collisionState = collisionState) {
-                        AddEditSectionLabel(strings.addEditSectionTitle)
-                    }
-                    AnimatedFormRow(index = 3, collisionState = collisionState) {
+                        }
+                        val titleField: @Composable () -> Unit = {
                         PillTextFieldWithCopy(
                             value = uiState.title,
                             onValueChange = {
@@ -282,10 +267,8 @@ fun AddEditScreen(
                             singleLine = false,
                             maxLines = 4
                         )
-                    }
-
-                    // ── Вариация названия (английская версия) ──
-                    AnimatedFormRow(index = 3, collisionState = collisionState) {
+                        }
+                        val variationField: @Composable () -> Unit = {
                         if (uiState.showTitleEn) {
                             Column {
                                 Spacer(Modifier.height(12.dp))
@@ -304,22 +287,21 @@ fun AddEditScreen(
                                 )
                             }
                         } else {
-                            TextButton(onClick = { viewModel.onEvent(AddEditEvent.OnToggleTitleEn) }) {
+                            if (newDesign) {
+                                ChoiceChip(
+                                    if (currentLanguage == AppLanguage.RU) "+ Добавить вариацию" else "+ Add variation",
+                                    selected = false,
+                                    onClick = { viewModel.onEvent(AddEditEvent.OnToggleTitleEn) },
+                                )
+                            } else TextButton(onClick = { viewModel.onEvent(AddEditEvent.OnToggleTitleEn) }) {
                                 Text(
                                     text = if (currentLanguage == AppLanguage.RU)
                                         "+ Добавить вариацию" else "+ Add variation"
                                 )
                             }
                         }
-                    }
-
-                    Spacer(Modifier.height(24.dp))
-
-                    // ── Episodes ──
-                    AnimatedFormRow(index = 4, collisionState = collisionState) {
-                        AddEditSectionLabel(strings.addEditSectionEpisodes)
-                    }
-                    AnimatedFormRow(index = 5, collisionState = collisionState) {
+                        }
+                        val episodesField: @Composable () -> Unit = {
                         PillTextField(
                             value = uiState.episodes,
                             onValueChange = {
@@ -328,15 +310,8 @@ fun AddEditScreen(
                             placeholder = strings.addEditEpisodesPlaceholder,
                             keyboardType = KeyboardType.Number
                         )
-                    }
-
-                    Spacer(Modifier.height(20.dp))
-
-                    // ── Quick select ──
-                    AnimatedFormRow(index = 6, collisionState = collisionState) {
-                        AddEditSectionLabel(strings.addEditSectionQuickSelect)
-                    }
-                    AnimatedFormRow(index = 7, collisionState = collisionState) {
+                        }
+                        val quickSelectField: @Composable () -> Unit = {
                         AddEditEpisodeQuickSelect(
                             selectedEpisodes = uiState.episodes,
                             onSelect = { selectedEp ->
@@ -344,17 +319,8 @@ fun AddEditScreen(
                                 viewModel.onEvent(AddEditEvent.OnEpisodesChanged(selectedEp))
                             }
                         )
-                    }
-
-                    Spacer(Modifier.height(28.dp))
-
-                    // ── Format category ──
-                    AnimatedFormRow(index = 8, collisionState = collisionState) {
-                        AddEditSectionLabel(strings.addEditSectionFormat)
-                    }
-                    val selectedTags = uiState.selectedTags
-                    val activeCategoryType = uiState.categoryType
-                    AnimatedFormRow(index = 9, collisionState = collisionState) {
+                        }
+                        val formatField: @Composable () -> Unit = {
                         AddEditFormatCategorySection(
                             strings = strings,
                             currentLanguage = currentLanguage,
@@ -392,15 +358,8 @@ fun AddEditScreen(
                                 performHaptic(view, Haptic.Light)
                             }
                         )
-                    }
-
-                    Spacer(Modifier.height(28.dp))
-
-                    // ── Rating ──
-                    AnimatedFormRow(index = 10, collisionState = collisionState) {
-                        AddEditSectionLabel(strings.addEditSectionRating)
-                    }
-                    AnimatedFormRow(index = 11, collisionState = collisionState) {
+                        }
+                        val ratingField: @Composable () -> Unit = {
                         RatingTrackWidget(
                             state = ratingSliderState,
                             mode = RatingTrackMode.Compact,
@@ -414,15 +373,8 @@ fun AddEditScreen(
                                     ratingSliderState.anchorBoundsInRoot = it.boundsInRoot()
                                 },
                         )
-                    }
-
-                    Spacer(Modifier.height(24.dp))
-
-                    // ── Comment ──
-                    AnimatedFormRow(index = 12, collisionState = collisionState) {
-                        AddEditSectionLabel(strings.addEditSectionComment)
-                    }
-                    AnimatedFormRow(index = 13, collisionState = collisionState) {
+                        }
+                        val commentField: @Composable () -> Unit = {
                         CommentMorphingContainer(
                             comment = uiState.comment,
                             draft = uiState.commentDraft,
@@ -438,6 +390,94 @@ fun AddEditScreen(
                             },
                             modifier = Modifier.fillMaxWidth()
                         )
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .imePadding()
+                                .navigationBarsPadding()
+                                .padding(horizontal = if (newDesign) 16.dp else 24.dp)
+                                .verticalScroll(scrollState, flingBehavior = IosScroll.flingBehavior())
+                                .centeredContent(560.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Spacer(Modifier.height(contentTopInset))
+
+                    if (newDesign) {
+                        RedesignFormBody(
+                            titleLabel = strings.addEditSectionTitle.sentenceCase(),
+                            episodesLabel = strings.addEditSectionEpisodes.sentenceCase(),
+                            formatLabel = strings.addEditSectionFormat.sentenceCase(),
+                            ratingLabel = strings.addEditSectionRating.sentenceCase(),
+                            commentLabel = strings.addEditSectionComment.sentenceCase(),
+                            row = { index, content -> AnimatedFormRow(index, collisionState, content) },
+                            cover = coverField,
+                            title = titleField,
+                            variation = variationField,
+                            episodes = episodesField,
+                            quickSelect = quickSelectField,
+                            format = formatField,
+                            rating = ratingField,
+                            comment = commentField,
+                        )
+                    } else {
+                    // ── Cover photo ──
+                    AnimatedFormRow(index = 0, collisionState = collisionState) {
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    AnimatedFormRow(index = 1, collisionState = collisionState) { coverField() }
+
+                    Spacer(Modifier.height(28.dp))
+
+                    // ── Title ──
+                    AnimatedFormRow(index = 2, collisionState = collisionState) {
+                        AddEditSectionLabel(strings.addEditSectionTitle)
+                    }
+                    AnimatedFormRow(index = 3, collisionState = collisionState) { titleField() }
+
+                    // ── Вариация названия (английская версия) ──
+                    AnimatedFormRow(index = 3, collisionState = collisionState) { variationField() }
+
+                    Spacer(Modifier.height(24.dp))
+
+                    // ── Episodes ──
+                    AnimatedFormRow(index = 4, collisionState = collisionState) {
+                        AddEditSectionLabel(strings.addEditSectionEpisodes)
+                    }
+                    AnimatedFormRow(index = 5, collisionState = collisionState) { episodesField() }
+
+                    Spacer(Modifier.height(20.dp))
+
+                    // ── Quick select ──
+                    AnimatedFormRow(index = 6, collisionState = collisionState) {
+                        AddEditSectionLabel(strings.addEditSectionQuickSelect)
+                    }
+                    AnimatedFormRow(index = 7, collisionState = collisionState) { quickSelectField() }
+
+                    Spacer(Modifier.height(28.dp))
+
+                    // ── Format category ──
+                    AnimatedFormRow(index = 8, collisionState = collisionState) {
+                        AddEditSectionLabel(strings.addEditSectionFormat)
+                    }
+                    AnimatedFormRow(index = 9, collisionState = collisionState) { formatField() }
+
+                    Spacer(Modifier.height(28.dp))
+
+                    // ── Rating ──
+                    AnimatedFormRow(index = 10, collisionState = collisionState) {
+                        AddEditSectionLabel(strings.addEditSectionRating)
+                    }
+                    AnimatedFormRow(index = 11, collisionState = collisionState) { ratingField() }
+
+                    Spacer(Modifier.height(24.dp))
+
+                    // ── Comment ──
+                    AnimatedFormRow(index = 12, collisionState = collisionState) {
+                        AddEditSectionLabel(strings.addEditSectionComment)
+                    }
+                    AnimatedFormRow(index = 13, collisionState = collisionState) { commentField() }
                     }
 
                     Spacer(Modifier.height(120.dp))
@@ -531,7 +571,28 @@ fun AddEditScreen(
                     }
                 }
 
-                Box(
+                val save: () -> Unit = {
+                    if (!uiState.isLoading) {
+                        performHaptic(view, Haptic.Success)
+                        if (uiState.isValid) {
+                            viewModel.onEvent(AddEditEvent.OnSave)
+                        } else {
+                            MiniNotif.show(ctx, strings.enterTitleToast, MiniNotifKind.Warning)
+                        }
+                    }
+                }
+                if (newDesign) {
+                    SavePill(
+                        label = if (currentLanguage == AppLanguage.RU) "Сохранить" else "Save",
+                        ready = uiState.isValid,
+                        onClick = save,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .widthIn(max = 560.dp),
+                    )
+                } else Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
@@ -556,15 +617,7 @@ fun AddEditScreen(
                             }
                             .clip(CircleShape)
                             .border(0.5.dp, Color.White.copy(alpha = 0.2f), CircleShape)
-                            .clickable {
-                                if (uiState.isLoading) return@clickable
-                                performHaptic(view, Haptic.Success)
-                                if (uiState.isValid) {
-                                    viewModel.onEvent(AddEditEvent.OnSave)
-                                } else {
-                                    MiniNotif.show(ctx, strings.enterTitleToast, MiniNotifKind.Warning)
-                                }
-                            },
+                            .clickable(onClick = save),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

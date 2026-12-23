@@ -672,6 +672,7 @@ private fun FavoriteCircle(favorite: Boolean, isDark: Boolean, description: Stri
         targetValue = when {
             favorite -> MaterialTheme.colorScheme.primary
             isDark -> Color.White.copy(alpha = 0.08f)
+            LightPalette.warm -> LightPalette.Fill
             else -> Color.Black.copy(alpha = 0.06f)
         },
         animationSpec = MotionTokens.standard(),
@@ -701,7 +702,7 @@ private fun ListenCircle(isDark: Boolean, description: String, onClick: () -> Un
         Modifier
             .size(52.dp)
             .clip(CircleShape)
-            .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
+            .background(if (isDark) Color.White.copy(alpha = 0.08f) else if (LightPalette.warm) LightPalette.Fill else Color.Black.copy(alpha = 0.06f))
             .clickable(onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -719,7 +720,7 @@ private fun NarrationChip(text: String, selected: Boolean, isDark: Boolean, onCl
     Row(
         Modifier
             .clip(CircleShape)
-            .background(if (selected) BrandOrange else if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f))
+            .background(if (selected) BrandOrange else if (isDark) Color.White.copy(alpha = 0.08f) else if (LightPalette.warm) LightPalette.Fill else Color.Black.copy(alpha = 0.05f))
             .clickable(onClick = onClick)
             .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -739,7 +740,7 @@ private fun MetaPill(text: String, isDark: Boolean) {
         fontWeight = FontWeight.Medium, maxLines = 1,
         modifier = Modifier
             .clip(CircleShape)
-            .background(if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f))
+            .background(if (isDark) Color.White.copy(alpha = 0.07f) else if (LightPalette.warm) Color.White else Color.Black.copy(alpha = 0.05f))
             .padding(horizontal = 11.dp, vertical = 6.dp),
     )
 }

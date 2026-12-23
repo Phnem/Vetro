@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.redesign.sentenceCase
+import com.example.myapplication.ui.redesign.SoftSectionTitle
 import com.example.myapplication.data.models.typeMoviesPlural
 import com.example.myapplication.data.models.typeSeriesPlural
 import com.example.myapplication.data.local.allows
@@ -1836,6 +1838,14 @@ private fun LazyListScope.apiSearchResultsSection(
                 .fillMaxWidth()
                 .padding(top = topPadding, bottom = 12.dp, start = 16.dp, end = 16.dp)
         ) {
+            if (LocalNewDesign.current) {
+                SoftSectionTitle(
+                    strings.externalResults.sentenceCase(),
+                    Modifier.padding(horizontal = 4.dp),
+                    count = apiSearchModels.size.takeIf { it > 0 },
+                )
+                return@Column
+            }
             Text(
                 text = strings.externalResults,
                 style = MaterialTheme.typography.labelMedium.copy(

@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.settings.help
 
+import com.example.myapplication.ui.redesign.softSurface
+import com.example.myapplication.ui.redesign.Redesign
+import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +58,7 @@ fun SettingHelpSheet(
     extra: (@Composable () -> Unit)? = null,
 ) {
     val view = LocalView.current
+    val newDesign = LocalNewDesign.current
     val binding = request.binding
     val isToggle = binding.checked != null && binding.onToggle != null
     // Шторка остаётся открытой после переключения — значение держим локально, а не ждём перерисовки.
@@ -64,7 +68,7 @@ fun SettingHelpSheet(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 22.dp)
+            .padding(horizontal = if (newDesign) 16.dp else 22.dp)
             .padding(top = 4.dp, bottom = 12.dp),
     ) {
         Text(
@@ -87,7 +91,10 @@ fun SettingHelpSheet(
         Spacer(Modifier.height(20.dp))
 
         text.points.forEachIndexed { index, point ->
-            Row(verticalAlignment = Alignment.Top) {
+            Row(
+                modifier = if (newDesign) Modifier.fillMaxWidth().softSurface(isDark).padding(16.dp) else Modifier,
+                verticalAlignment = Alignment.Top,
+            ) {
                 Box(
                     modifier = Modifier
                         .size(26.dp)
@@ -122,7 +129,7 @@ fun SettingHelpSheet(
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (newDesign) 10.dp else 16.dp))
         }
 
         if (extra != null) {
@@ -156,7 +163,7 @@ fun SettingHelpSheet(
         ) {
             SheetCapsule(
                 label = if (ru) "Назад" else "Back",
-                container = if (isDark) Color(0xFF3A3A3C) else Color(0xFFE5E5EA),
+                container = if (newDesign) Redesign.inset(isDark) else if (isDark) Color(0xFF3A3A3C) else Color(0xFFE5E5EA),
                 content = onSurface,
                 modifier = Modifier.weight(1f),
                 onClick = {

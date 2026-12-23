@@ -1,5 +1,9 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.shared.theme.LightPalette
+import com.example.myapplication.ui.redesign.SoftPill
+import com.example.myapplication.ui.redesign.softSurface
+import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -301,6 +305,41 @@ internal fun ShelfCardV2(
 ) {
     val ink = if (isDark) Color.White else Color(0xFF111111)
     val shape = RoundedCornerShape(24.dp)
+    if (LocalNewDesign.current) {
+        // Сжатия под пальцем нет намеренно: масштаб сдвинул бы точку, из которой вылетают книги.
+        Column(modifier.fillMaxWidth().softSurface(isDark).padding(top = 16.dp, start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    color = ink,
+                    fontFamily = SnProFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    lineHeight = 24.sp,
+                    modifier = Modifier.weight(1f).padding(end = 12.dp),
+                )
+                if (topEnd.isNotEmpty()) SoftPill(topEnd, isDark)
+            }
+            // «Обновлено» и описание полки — одной строкой вторым планом.
+            val note = listOf(subtitle, topStart).filter { it.isNotBlank() }.joinToString(" · ")
+            if (note.isNotEmpty()) {
+                Text(
+                    note,
+                    color = ink.copy(alpha = 0.6f),
+                    fontFamily = SnProFamily,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Box(stageModifier.fillMaxWidth().heightIn(min = StageMinHeight), contentAlignment = Alignment.BottomCenter) {
+                ShelfStage(books, bookModifier, onFaces)
+            }
+            ShelfBaseline(isDark)
+        }
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -569,7 +608,7 @@ internal fun ShelfPageV2(
                             if (index >= ShelfMorph.TRACKED) translationY = rise * (1f - a)
                         }
                         .clip(cardShape)
-                        .background(ink.copy(alpha = 0.02f))
+                        .background(if (!isDark && LightPalette.warm) Color.White else ink.copy(alpha = 0.02f))
                         .clickable { onBook(book) }
                         .padding(10.dp),
                 ) {

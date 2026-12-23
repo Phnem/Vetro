@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.searchdetails
 
+import com.example.myapplication.ui.redesign.HeroFade
+import com.example.myapplication.ui.redesign.Redesign
+import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -181,13 +184,18 @@ private fun PreviewContent(
     val screenBg = MaterialTheme.colorScheme.background
     val onBg = MaterialTheme.colorScheme.onBackground
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val chipBg = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+    val chipBg = when {
+        LocalNewDesign.current -> Redesign.inset(isDark)
+        isDark -> Color.White.copy(alpha = 0.08f)
+        else -> Color.Black.copy(alpha = 0.05f)
+    }
     val backdrop = rememberLayerBackdrop {
         drawRect(screenBg)
         drawContent()
     }
 
     // Та же геометрия, что у настоящих «Деталей»: арт сверху, лист со скруглённым верхом наезжает на него.
+    val softHero = LocalNewDesign.current
     val heroHeight = 400.dp
     val sheetOverlap = 28.dp
     val sheetCorner = 30.dp
@@ -238,6 +246,7 @@ private fun PreviewContent(
                                 ),
                             ),
                     )
+                    if (softHero) HeroFade(screenBg, covered = sheetOverlap + sheetCorner)
                 }
 
                 Column(
@@ -250,11 +259,14 @@ private fun PreviewContent(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = viewportHeight)
-                            .clip(RoundedCornerShape(topStart = sheetCorner, topEnd = sheetCorner))
+                            .then(
+                                if (softHero) Modifier
+                                else Modifier.clip(RoundedCornerShape(topStart = sheetCorner, topEnd = sheetCorner)),
+                            )
                             .background(screenBg)
                             .padding(horizontal = 20.dp),
                     ) {
-                        GrabberHandle(isDark)
+                        if (!softHero) GrabberHandle(isDark)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = title,
@@ -383,7 +395,13 @@ private fun PreviewFactCard(label: String, value: String, isDark: Boolean, modif
     Column(
         modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f))
+            .background(
+                when {
+                    LocalNewDesign.current -> Redesign.surface(isDark)
+                    isDark -> Color.White.copy(alpha = 0.06f)
+                    else -> Color.Black.copy(alpha = 0.04f)
+                },
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Text(
