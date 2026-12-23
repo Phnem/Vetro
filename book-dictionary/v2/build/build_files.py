@@ -491,6 +491,10 @@ def main():
         title = as_list(rec["meta"].get("title"))
         r["title"] = str(title[0]) if title else None
         r["src"], r["lic"], r["size"] = "archive", "PD-US", rec["files"][r["file"]]
+        said = str(next(iter(as_list(rec["meta"].get("language"))), "")).strip().lower()
+        if r["lang"] == "unknown" and said:  # Open Library often has no language; the scan's record does ("eng", "German")
+            said = LANGS.get(said, {"english": "en", "russian": "ru"}.get(said, said))
+            r["lang"] = said if len(said) == 2 else "unknown"
         r["page"] = f"https://archive.org/details/{r['item']}"  # where the file comes from, for attribution
         kept_ia.append(r)
 
