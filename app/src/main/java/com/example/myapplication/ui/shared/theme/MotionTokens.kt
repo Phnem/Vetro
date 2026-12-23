@@ -255,6 +255,10 @@ object MotionTokens {
     fun <T> easeExit(durationMillis: Int = EaseExitMillis): FiniteAnimationSpec<T> =
         tween(durationMillis, easing = EaseExit)
 
+    /** Половина цикла «дыхания» заготовки текста на время загрузки. */
+    fun <T> skeletonPulse(): androidx.compose.animation.core.TweenSpec<T> =
+        tween(durationMillis = 900, easing = FastOutSlowInEasing)
+
     /** Переход, который ведёт палец (свайп «назад»): кривая должна быть линейной. */
     fun <T> gestureLinear(durationMillis: Int): FiniteAnimationSpec<T> =
         tween(durationMillis, easing = LinearEasing)

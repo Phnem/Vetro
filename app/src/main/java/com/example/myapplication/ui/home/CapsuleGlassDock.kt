@@ -234,7 +234,11 @@ private fun SlidingHighlight(
         label = "dockHighlightX",
     )
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val fill = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.82f)
+    val fill = when {
+        com.example.myapplication.ui.shared.LocalNewDesign.current -> BrandOrange.copy(alpha = if (isDark) 0.24f else 0.16f)
+        isDark -> Color.White.copy(alpha = 0.16f)
+        else -> Color.White.copy(alpha = 0.82f)
+    }
 
     Box(
         modifier = modifier

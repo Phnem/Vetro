@@ -849,6 +849,7 @@ fun SettingsScreen(
                                 strings = strings,
                                 uiState = uiState,
                                 isDark = isDark,
+                                onNewDesignToggle = { performHaptic(view, Haptic.Light); viewModel.setDevNewDesign(it) },
                                 onMirrorDbToggle = { performHaptic(view, Haptic.Light); viewModel.setDevMirrorDb(it) },
                                 onHideShareToggle = { performHaptic(view, Haptic.Light); viewModel.setDevHideShare(it) },
                                 onFpsOverlayToggle = { performHaptic(view, Haptic.Light); viewModel.setDevFpsOverlay(it) },
@@ -1134,6 +1135,7 @@ private fun DeveloperGroups(
     strings: UiStrings,
     uiState: SettingsUiState,
     isDark: Boolean,
+    onNewDesignToggle: (Boolean) -> Unit,
     onMirrorDbToggle: (Boolean) -> Unit,
     onHideShareToggle: (Boolean) -> Unit,
     onFpsOverlayToggle: (Boolean) -> Unit,
@@ -1152,6 +1154,18 @@ private fun DeveloperGroups(
             isDark = isDark,
             header = strings.devSectionTitle,
             rows = listOfNotNull<@Composable () -> Unit>(
+                {
+                    val ru = strings.languageName == "RU"
+                    IosRow(
+                        title = if (ru) "Новый дизайн" else "New UI redesign",
+                        subtitle = if (ru) "Переработанный интерфейс" else "Reworked interface",
+                        isDark = isDark,
+                        icon = Icons.Filled.AutoAwesome,
+                        iconBackground = devIcon,
+                        help = SettingHelpBinding(SettingHelpIds.DEV_NEW_DESIGN, checked = uiState.devNewDesign, onToggle = onNewDesignToggle),
+                        trailing = { IosSwitch(checked = uiState.devNewDesign, onCheckedChange = onNewDesignToggle) },
+                    )
+                },
                 {
                     IosRow(
                         title = strings.devMirrorDbTitle,

@@ -71,6 +71,8 @@ fun WorkspaceSortNotificationActions(
     showMiddleAction: Boolean = true,
     /** Фильтр по статусу, году, оценке или числу серий — кнопка подсвечивается и без жанров. */
     hasActiveFilter: Boolean = false,
+    /** false — тип контента уже выбирается пилюлями шапки (новый дизайн), кнопка была бы второй. */
+    showMediaTypeFilter: Boolean = true,
 ) {
     // Иконки дока — ярче/белее: чистый белый на полной непрозрачности в тёмной теме.
     val iconTint = if (isAppInDarkTheme()) Color.White else MaterialTheme.colorScheme.onSurface
@@ -153,7 +155,7 @@ fun WorkspaceSortNotificationActions(
         } else {
             Modifier
         }
-        IconButton(
+        if (showMediaTypeFilter) IconButton(
             onClick = onOpenMediaTypeFilter,
             modifier = settingsModifier,
         ) {

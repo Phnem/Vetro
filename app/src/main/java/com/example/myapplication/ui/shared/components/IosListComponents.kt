@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import com.example.myapplication.ui.redesign.softSurface
+import com.example.myapplication.ui.redesign.topDivider
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
@@ -77,6 +80,21 @@ import com.example.myapplication.ui.shared.theme.iosRowHighlight
 /** Заголовок-капс над группой (iOS grouped list header). */
 @Composable
 fun IosSectionHeader(text: String, isDark: Boolean, modifier: Modifier = Modifier) {
+    if (LocalNewDesign.current) {
+        Text(
+            text = text,
+            color = (if (isDark) Color.White else Color.Black).copy(alpha = 0.62f),
+            fontFamily = SnProFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 15.sp,
+            modifier = modifier.padding(
+                start = IosDesign.ListHorizontalInset + 2.dp,
+                end = IosDesign.ListHorizontalInset,
+                bottom = 9.dp,
+            ),
+        )
+        return
+    }
     Text(
         text = text.uppercase(),
         color = (if (isDark) Color.White else Color.Black).copy(alpha = 0.5f),
@@ -141,7 +159,14 @@ fun IosListGroup(
             .padding(horizontal = IosDesign.ListHorizontalInset),
     ) {
         if (header != null) IosSectionHeader(header, isDark)
-        Column(
+        if (LocalNewDesign.current) {
+            // Одна мягкая карточка на группу, строки разделены тонкой линией.
+            Column(Modifier.fillMaxWidth().softSurface(isDark)) {
+                rows.forEachIndexed { index, row ->
+                    Box(Modifier.fillMaxWidth().topDivider(index > 0, isDark, startInset = IosDesign.SeparatorInset)) { row() }
+                }
+            }
+        } else Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(SquircleShape(IosDesign.GroupRadius))

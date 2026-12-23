@@ -10,6 +10,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.Velocity
 import com.phnem.vetro.R
+import com.example.myapplication.ui.redesign.CollapsedTitleBar
+import com.example.myapplication.ui.redesign.RedesignDetailsPage
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.theme.iosOverscrollFactory
@@ -228,6 +231,9 @@ fun DetailsScreen(
     // Значки статус-бара белые, пока под ним арт страницы «Детали»; на странице серий и когда
     // лист наехал на арт — по теме.
     var heroUnderStatusBar by remember { mutableStateOf(true) }
+    // Новый дизайн: крупное название уехало под кнопки, его место занимает компактная шапка.
+    val newDesign = LocalNewDesign.current
+    var titleCollapsed by remember(newDesign) { mutableStateOf(false) }
     // Шторка, открытая внутри страницы пейджера (расширения Mihon), лежит слоем ниже кнопок и дока
     // этого экрана: на время её показа они прячутся.
     var pageSheetOpen by remember { mutableStateOf(false) }
@@ -357,6 +363,7 @@ fun DetailsScreen(
                                 reviewsState = reviewsState,
                                 onLoadMoreReviews = viewModel::loadMoreReviews,
                                 onHeroUnderStatusBar = { heroUnderStatusBar = it },
+                                onTitleCollapsed = { titleCollapsed = it },
                                 onFindTitle = onFindTitle,
                             )
 
@@ -438,10 +445,25 @@ fun DetailsScreen(
                             showAnimeCatalogActions = current.mediaType == MediaType.ANIME,
                         )
 
+                        if (newDesign) CollapsedTitleBar(
+                            visible = titleCollapsed && pagerState.targetPage == 0,
+                            title = displayTitle,
+                            subtitle = watchStatus?.label(language == AppLanguage.RU, isManga, isGame),
+                            imgPath = viewModel.getImgPath(current.imageFileName),
+                            backdrop = backdrop,
+                            isDark = isDark,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .statusBarsPadding()
+                                // Между «назад» и «⋯»: 16 отступ + 48 кнопка + 8 зазор с каждой стороны.
+                                .padding(top = 12.dp, start = 72.dp, end = 72.dp)
+                                .zIndex(4f),
+                        )
+
                         // «Поделиться» и комментарий — действия самого тайтла: на странице глав и серий им
                         // нечего отправлять и комментировать, там остаются «назад» и «⋯».
                         AnimatedVisibility(
-                            visible = pagerState.targetPage == 0,
+                            visible = pagerState.targetPage == 0 && !titleCollapsed,
                             enter = fadeIn(),
                             exit = fadeOut(),
                             modifier = Modifier.fillMaxSize().zIndex(4f),
@@ -792,8 +814,46 @@ private fun DetailsInfoPage(
     reviewsState: ReviewsUiState,
     onLoadMoreReviews: () -> Unit,
     onHeroUnderStatusBar: (Boolean) -> Unit,
+    /** Только новый дизайн: крупное название ушло под верхние кнопки. */
+    onTitleCollapsed: (Boolean) -> Unit = {},
     onFindTitle: (() -> Unit)? = null,
 ) {
+    if (LocalNewDesign.current) {
+        RedesignDetailsPage(
+            anime = anime,
+            displayTitle = displayTitle,
+            uiState = uiState,
+            language = language,
+            isDark = isDark,
+            imgPath = imgPath,
+            webLinks = webLinks,
+            seasons = seasons,
+            enrichment = enrichment,
+            onReleaseElapsed = onReleaseElapsed,
+            onWatch = onWatch,
+            onDownload = onDownload,
+            onToggleFavorite = onToggleFavorite,
+            onOpenSeason = onOpenSeason,
+            onOpenStatus = onOpenStatus,
+            watchStatus = watchStatus,
+            tracking = tracking,
+            onOpenRatingMode = onOpenRatingMode,
+            onOpenDateMode = onOpenDateMode,
+            notificationsOn = notificationsOn,
+            onNotificationsChange = onNotificationsChange,
+            cardComment = cardComment,
+            cardCommentLeaving = cardCommentLeaving,
+            onEditCardComment = onEditCardComment,
+            onAskDeleteCardComment = onAskDeleteCardComment,
+            onCardCommentLeft = onCardCommentLeft,
+            reviewsState = reviewsState,
+            onLoadMoreReviews = onLoadMoreReviews,
+            onHeroUnderStatusBar = onHeroUnderStatusBar,
+            onTitleCollapsed = onTitleCollapsed,
+            onFindTitle = onFindTitle,
+        )
+        return
+    }
     val context = LocalContext.current
     val details = (uiState as? DetailsUiState.Success)?.details
     var descriptionExpanded by remember { mutableStateOf(false) }
@@ -1427,7 +1487,7 @@ private fun SeasonChip(
  * be removed without touching the image repository or the shared theme.
  */
 @Composable
-private fun rememberPosterAccent(imgPath: String?): Color {
+internal fun rememberPosterAccent(imgPath: String?): Color {
     val fallback = MaterialTheme.colorScheme.primary
     var accent by remember(imgPath) { mutableStateOf(fallback) }
 

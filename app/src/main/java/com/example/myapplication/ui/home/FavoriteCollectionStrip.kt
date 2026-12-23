@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.example.myapplication.data.models.Anime
 import com.example.myapplication.network.AppLanguage
+import com.example.myapplication.ui.redesign.SoftSectionTitle
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.PlacedCoordinates
 import com.example.myapplication.ui.shared.trackPlacement
 import java.util.Locale
@@ -51,8 +53,13 @@ internal fun FavoriteCollectionStrip(
     cardContent: @Composable (Anime, Int, Modifier) -> Unit,
 ) {
     if (favorites.isEmpty()) return
+    val newDesign = LocalNewDesign.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(
+        if (newDesign) SoftSectionTitle(
+            text = if (language == AppLanguage.RU) "Избранное" else "Favorite",
+            count = favorites.size,
+            modifier = Modifier.padding(horizontal = 20.dp).testTag("favorite_collection_heading"),
+        ) else Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -72,7 +79,8 @@ internal fun FavoriteCollectionStrip(
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // On phones the next cover peeks out; tablets show more cards at the same size.
-            val cardWidth = (maxWidth * 0.55f).coerceIn(160.dp, 240.dp)
+            // В новом дизайне полка ниже: до самой коллекции меньше прокрутки.
+            val cardWidth = if (newDesign) (maxWidth * 0.42f).coerceIn(150.dp, 200.dp) else (maxWidth * 0.55f).coerceIn(160.dp, 240.dp)
             LazyRow(
                 flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(),
                 modifier = Modifier.fillMaxWidth().testTag("favorite_collection_strip"),

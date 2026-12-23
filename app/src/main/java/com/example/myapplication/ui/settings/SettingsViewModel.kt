@@ -98,6 +98,7 @@ private fun mergeSettingsUi(
         availabilityThreshold = prefs[com.example.myapplication.data.local.AvailabilityThresholdPrefs.ENABLED] ?: false,
         sections = prefs.enabledSections(),
         devFullBleedCards = prefs[DevPreferencesKeys.FULL_BLEED_CARDS] ?: true,
+        devNewDesign = prefs[DevPreferencesKeys.NEW_DESIGN] ?: false,
         devExperimentalGrid = prefs[DevPreferencesKeys.EXPERIMENTAL_GRID] ?: true,
         devNewBooks = prefs[DevPreferencesKeys.NEW_BOOKS] ?: false,
         devLegacySplash = prefs[DevPreferencesKeys.LEGACY_SPLASH] ?: false,
@@ -271,6 +272,12 @@ class SettingsViewModel(
     fun setDevFpsOverlay(enabled: Boolean) {
         viewModelScope.launch {
             settingsDataStore.edit { it[KEY_DEV_FPS_OVERLAY] = enabled }
+        }
+    }
+
+    fun setDevNewDesign(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsDataStore.edit { it[DevPreferencesKeys.NEW_DESIGN] = enabled }
         }
     }
 

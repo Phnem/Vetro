@@ -128,6 +128,19 @@ class HomeViewModel(
             .distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Сводка для шапки нового дизайна: вся видимая коллекция, без поиска и фильтров ленты. */
+    val collectionSummary: StateFlow<CollectionSummary> by lazy {
+        combine(localDataSource.observeAllAnime(), secretIds, sections, airingProgress) { all, hidden, enabled, airing ->
+            val visible = all.filter { it.id !in hidden && enabled.allows(it.mediaType) }
+            CollectionSummary(
+                counts = visible.groupingBy { it.mediaType }.eachCount(),
+                airing = visible.count { airing[it.id]?.isAiringNow() == true },
+            )
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CollectionSummary())
+    }
+
     /** Пути обложек для плашек обновлений: раньше это был запрос в базу прямо из композиции. */
     val coverPaths: StateFlow<Map<String, String>> = localDataSource.observeAllAnime()
         .map { list ->

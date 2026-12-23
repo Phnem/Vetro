@@ -68,7 +68,9 @@ import coil3.request.crossfade
 import coil3.size.Size
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.ui.shared.fluidClickable
+import com.example.myapplication.ui.redesign.RedesignAnimeCardBody
 import com.example.myapplication.ui.shared.LocalFullBleedCards
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.LightBorder
@@ -234,7 +236,7 @@ internal fun AiringProgressSection(
 }
 
 /** Оценка серий сезона по курам: ближайшее кратное 12 сверху (минимум 12). */
-private fun courEstimatedTotal(aired: Int): Int {
+internal fun courEstimatedTotal(aired: Int): Int {
     val cours = ((aired - 1).coerceAtLeast(0) / 12) + 1
     return cours * 12
 }
@@ -328,6 +330,10 @@ fun AnimeCardBody(
     onEditClick: (() -> Unit)? = null,
     onRatingClick: ((Rect) -> Unit)? = null,
 ) {
+    if (LocalNewDesign.current) {
+        RedesignAnimeCardBody(state, modifier, posterModifier, onClick, onLongClick, onEditClick, onRatingClick)
+        return
+    }
     if (LocalFullBleedCards.current) {
         FullBleedAnimeCardBody(state, modifier, posterModifier, onClick, onLongClick, onEditClick, onRatingClick)
         return

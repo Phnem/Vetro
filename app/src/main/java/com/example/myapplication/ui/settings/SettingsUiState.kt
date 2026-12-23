@@ -28,6 +28,8 @@ data class SettingsUiState(
         com.example.myapplication.data.local.ContentSection.defaults,
     /** Карточки с обложкой на всю площадь, см. `DevPreferencesKeys.FULL_BLEED_CARDS`. */
     val devFullBleedCards: Boolean = true,
+    /** Новый дизайн, см. `DevPreferencesKeys.NEW_DESIGN`. */
+    val devNewDesign: Boolean = false,
     val devExperimentalGrid: Boolean = true,
     val devNewBooks: Boolean = false,
     /** Старая заставка («переливание») вместо новой анимации логотипа, см. `DevPreferencesKeys.LEGACY_SPLASH`. */

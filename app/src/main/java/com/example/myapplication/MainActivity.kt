@@ -63,6 +63,7 @@ import com.example.myapplication.ui.debug.FpsOverlay
 import com.example.myapplication.ui.shared.LocalAdaptiveGlassEnabled
 import com.example.myapplication.ui.shared.LocalModernUi
 import com.example.myapplication.ui.shared.LocalFullBleedCards
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.mininotif.MiniNotifHost
 import com.example.myapplication.ui.shared.back.LocalExteraBackEnabled
 import com.example.myapplication.ui.shared.back.ProvideExteraBack
@@ -241,6 +242,7 @@ class MainActivity : FragmentActivity() {
                     LocalAdaptiveGlassEnabled provides false,
                     LocalModernUi provides settingsState.modernUi,
                     LocalFullBleedCards provides settingsState.devFullBleedCards,
+                    LocalNewDesign provides settingsState.devNewDesign,
                     LocalExteraBackEnabled provides settingsState.devExteraBack,
                     LocalWorkspaceSearch provides workspaceSearch,
                     // iOS-«резинка» на краю всех списков и скроллов приложения (IosScroll.kt).

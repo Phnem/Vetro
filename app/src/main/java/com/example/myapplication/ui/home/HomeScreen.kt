@@ -24,7 +24,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.animation.core.tween
 import com.example.myapplication.ui.shared.frostedGlass
 import com.example.myapplication.ui.shared.FrostedMaterials
+import com.example.myapplication.ui.redesign.CONTINUE_LIMIT
+import com.example.myapplication.ui.redesign.ContinueEntry
+import com.example.myapplication.ui.redesign.ContinueStrip
+import com.example.myapplication.ui.redesign.RedesignDiscoveryCard
+import com.example.myapplication.ui.redesign.RedesignHomeHeader
+import com.example.myapplication.ui.redesign.revealOnce
 import com.example.myapplication.ui.shared.LocalModernUi
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.home.cardmenu.ActionMenuGesture
 import com.example.myapplication.ui.home.cardmenu.collectionGestures
 import com.example.myapplication.ui.shared.LocalAdaptiveGlassEnabled
@@ -221,6 +228,7 @@ fun HomeScreen(
     val collection = remember(list, experimentalGrid) {
         if (experimentalGrid) list.filterNot { it.isFavorite } else list
     }
+    val newDesign = LocalNewDesign.current
     // Старт «полностью отрисован», когда коллекция на экране: система пишет это время в лог
     // (Fully drawn), и по нему считается холодный старт, а не по первому кадру сплэша.
     ReportDrawnWhen { uiState.isListLoaded }
@@ -229,6 +237,19 @@ fun HomeScreen(
     val watchedMap by viewModel.watchedMarks.collectAsStateWithLifecycle()
     val mangaReadingMap by viewModel.mangaReading.collectAsStateWithLifecycle()
     val seasonLayoutMap by viewModel.seasonLayouts.collectAsStateWithLifecycle()
+    // «Продолжить»: начатое и не законченное. Без известного конца тайтл считается начатым.
+    val continueList = remember(newDesign, list, watchedMap, mangaReadingMap, seasonLayoutMap) {
+        if (!newDesign) emptyList() else list.asSequence().mapNotNull { anime ->
+            val watched = watchedMap[anime.id]
+            val reading = mangaReadingMap[anime.id]
+            if (watched == null && reading == null) return@mapNotNull null
+            val progress = computeCardProgress(seasonLayoutMap[anime.id], anime.episodes, watched, null, reading)
+                ?: return@mapNotNull null
+            val total = progress.totalEpisodes
+            val unfinished = progress.airedEpisodes > 0 && (total == null || progress.airedEpisodes < total)
+            if (unfinished) ContinueEntry(anime, progress) else null
+        }.take(CONTINUE_LIMIT).toList()
+    }
     @Composable
     fun rememberCollectionCardState(anime: Anime): AnimeCardState {
         val webLinksEntry = webLinksMap[anime.id]
@@ -899,7 +920,7 @@ fun HomeScreen(
                                 flingBehavior = IosScroll.flingBehavior(),
                                 state = listState,
                                 contentPadding = PaddingValues(top = 0.dp, bottom = 0.dp, start = 0.dp, end = 0.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(if (newDesign) 12.dp else 16.dp),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     // Чтение в фазе отрисовки: инкремент перерисовывает этот узел,
@@ -910,24 +931,66 @@ fun HomeScreen(
                                     .testTag("home_collection_list")
                             ) {
                                 item {
-                                    VetroWorkspaceTopBar(
-                                        strings = getStrings(currentLanguage),
-                                    )
+                                    if (newDesign) {
+                                        val summary by viewModel.collectionSummary.collectAsStateWithLifecycle()
+                                        RedesignHomeHeader(
+                                            strings = strings,
+                                            ru = currentLanguage == AppLanguage.RU,
+                                            counts = summary.counts,
+                                            airingCount = summary.airing,
+                                            sections = sections,
+                                            selected = uiState.libraryMediaTypeFilter,
+                                            onSelect = { type ->
+                                                performHaptic(view, Haptic.Light)
+                                                viewModel.setLibraryMediaTypeFilter(type)
+                                            },
+                                        )
+                                    } else {
+                                        VetroWorkspaceTopBar(
+                                            strings = getStrings(currentLanguage),
+                                        )
+                                    }
+                                }
+
+                                if (newDesign && continueList.isNotEmpty() && uiState.searchQuery.isEmpty()) {
+                                    item(key = "redesign_continue", contentType = "redesign_continue") {
+                                        ContinueStrip(
+                                            items = continueList,
+                                            ru = currentLanguage == AppLanguage.RU,
+                                            cardState = { rememberCollectionCardState(it) },
+                                            onOpen = { anime ->
+                                                performHaptic(view, Haptic.Light)
+                                                collapseUpdatesToBell()
+                                                navController.navigateToDetails(anime.id)
+                                            },
+                                            modifier = Modifier.revealOnce(2),
+                                        )
+                                    }
                                 }
 
                                 val recsReady = recsState as? RecommendationsUiState.Ready
                                 if (recsReady != null && recsReady.items.isNotEmpty() && uiState.searchQuery.isEmpty()) {
                                     item(key = "discovery_card", contentType = "discovery_card") {
-                                        DiscoveryCard(
-                                            state = recsReady,
-                                            strings = recsStrings,
-                                            onClick = {
-                                                performHaptic(view, Haptic.Light)
-                                                recommendationsViewModel.onSheetOpened()
-                                                showRecsSheet = true
-                                            },
-                                            modifier = Modifier.padding(horizontal = 16.dp),
-                                        )
+                                        val openRecommendations = {
+                                            performHaptic(view, Haptic.Light)
+                                            recommendationsViewModel.onSheetOpened()
+                                            showRecsSheet = true
+                                        }
+                                        if (newDesign) {
+                                            RedesignDiscoveryCard(
+                                                state = recsReady,
+                                                strings = recsStrings,
+                                                onClick = openRecommendations,
+                                                modifier = Modifier.padding(horizontal = 16.dp).revealOnce(3),
+                                            )
+                                        } else {
+                                            DiscoveryCard(
+                                                state = recsReady,
+                                                strings = recsStrings,
+                                                onClick = openRecommendations,
+                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                            )
+                                        }
                                     }
                                 }
 
@@ -1477,11 +1540,12 @@ fun HomeScreen(
                                 size = 48.dp,
                                 modifier = Modifier
                                     .align(Alignment.CenterEnd)
-                                    .padding(end = 96.dp),
+                                    .padding(end = if (newDesign) 48.dp else 96.dp),
                             )
                         }
                         WorkspaceSortNotificationActions(
                             hasActiveFilter = uiState.libraryFilter.isActive,
+                            showMediaTypeFilter = !newDesign,
                             strings = strings,
                             filterSelectedTags = uiState.filterTags,
                             updatesCount = uiState.updates.size,

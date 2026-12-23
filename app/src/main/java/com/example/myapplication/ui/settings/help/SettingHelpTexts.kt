@@ -22,6 +22,7 @@ object SettingHelpIds {
     const val DEV_MIRROR_DB = "dev_mirror_db"
     const val DEV_HIDE_SHARE = "dev_hide_share"
     const val DEV_FULL_COVER = "dev_full_cover"
+    const val DEV_NEW_DESIGN = "dev_new_design"
     const val DEV_EXPERIMENTAL_GRID = "dev_experimental_grid"
     const val DEV_NEW_BOOKS = "dev_new_books"
     const val DEV_LEGACY_SPLASH = "dev_legacy_splash"
@@ -387,6 +388,24 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
             lead = "Removes the share action from the corner of the settings screen.",
             points = listOf(
                 HelpPoint("When to use", "When the button gets in the way of screenshots or screen recordings."),
+            ),
+        )
+    }
+
+    SettingHelpIds.DEV_NEW_DESIGN -> if (ru) {
+        SettingHelpText(
+            title = "Новый дизайн",
+            lead = "Переработанные главная, страница тайтла, серии и настройки.",
+            points = listOf(
+                HelpPoint("Если выключить", "Сразу вернётся прежний интерфейс. Данные и настройки не меняются."),
+            ),
+        )
+    } else {
+        SettingHelpText(
+            title = "New UI redesign",
+            lead = "Reworked home, title page, episodes and settings.",
+            points = listOf(
+                HelpPoint("If you turn it off", "The original interface comes back right away. Your data and settings stay the same."),
             ),
         )
     }
