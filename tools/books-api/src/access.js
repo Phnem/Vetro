@@ -20,6 +20,7 @@ function isGamesRequest(url) {
 export function routeOf(path) {
   if (path === "/v1/health") return "health";
   if (path === "/v1/search" || path === "/v1/media/search" || path === "/v1/find") return "search";
+  if (path.startsWith("/v1/facts/")) return "facts";
   if (path === "/v1/books" || /^\/v1\/books\/\d{9}(\/files)?$/.test(path)) return "books";
   if (path === "/v1/media" || path === "/v1/media/ext" || /^\/v1\/media\/[A-Z]\d{8}$/.test(path)) return "books";
   if (path === "/v1/games" || path === "/v1/games/ext" || /^\/v1\/games\/G\d{8}$/.test(path)) return "books";
@@ -36,6 +37,8 @@ export function routeOf(path) {
 
 /** Маршруты, где тратятся деньги на модель: нужен токен установки даже в режиме open, ключи сторонних клиентов не годятся. */
 const PAID_ROUTES = new Set(["subs", "agent", "admin", "reviews"]);
+/** Факты — весь собранный корпус: анонимно не отдаются даже в режиме open, но ключ стороннего клиента годится. */
+const KEY_ROUTES = new Set(["facts"]);
 
 // --- криптография ----------------------------------------------------------------------------------------------
 
@@ -207,7 +210,7 @@ export async function authorize(request, env, now = Date.now()) {
   const enforce = (env.ACCESS_MODE ?? "open") === "enforce";
   const cred = credentialOf(request, url, route);
   // Платные маршруты (перевод ИИ) закрыты и в режиме open: без токена установки расходуются деньги.
-  if (!cred) return enforce || PAID_ROUTES.has(route) ? deny(401, "missing_key") : { route };
+  if (!cred) return enforce || PAID_ROUTES.has(route) || KEY_ROUTES.has(route) ? deny(401, "missing_key") : { route };
 
   // ключ из адреса не должен попадать ни в кэш обложек, ни дальше по коду
   let req = request;

@@ -14,6 +14,7 @@
 //   GET /v1/subs/status, POST /v1/subs/translate   AI subtitle translation for subscribed installs (src/subs.js; install token only)
 //   GET/POST/DELETE /v1/reviews   public anonymous reviews under catalogue titles, AI-moderated, cached AI translation (src/reviews.js; install token + account for writes)
 //   GET /v1/agent/status, GET /v1/agent/tools, POST /v1/agent/chat   conversational agent with tool calls for subscribed installs (src/agent.js; install token only)
+//   GET /v1/facts/search?q=&kind=&limit=, /v1/facts/{id}   facts about works, full-text search (src/facts.js; key or install token always)
 //
 // Access: every route but /v1/health needs a key when ACCESS_MODE=enforce (src/access.js, docs/adr/0003-api-access-keys-and-tiers.md).
 // Bindings: BOOKS (R2), DB (D1), LIMITER (optional rate limit), METER (Durable Object KeyMeter: per-key limits and usage).
@@ -28,6 +29,7 @@ import { handleReviews, processPending } from "./reviews.js";
 import { norm } from "./norm.js";
 import { MEDIA_COVER_PATH, MEDIA_ID_PATH, find, mediaBatch, mediaByExt, mediaById, mediaSearch } from "./media.js";
 import { GAME_COVER_PATH, GAME_ID_PATH, findGames, gameBatch, gameByExt, gameById } from "./games.js";
+import { FACTS_ID_PATH, factsById, factsSearch } from "./facts.js";
 
 const COVER_PATH = /^\/covers\/(small|large)\/(\d{9})\.avif$/;
 const INDEX_PATH = /^\/v1\/index\/((?:base|delta)\/[A-Za-z0-9._-]+)$/;
@@ -130,6 +132,10 @@ async function handle(request, env, ctx, principal) {
       res = await mediaByExt(helpers, env, request, url);
     } else if (path === "/v1/media") {
       res = await mediaBatch(helpers, env, request, url);
+    } else if (path === "/v1/facts/search" || FACTS_ID_PATH.test(path)) {
+      if (await throttled(env, request)) res = json({ error: "rate_limited" }, 429, 0);
+      else if (path === "/v1/facts/search") res = json(await factsSearch(env, url), 200, SEARCH_TTL);
+      else res = json(await factsById(env, path.match(FACTS_ID_PATH)[1], url), 200, FILES_TTL);
     } else if (path === "/v1/search") {
       res = await search(env, ctx, request, url);
     } else if (BOOK_FILES_PATH.test(path)) {

@@ -50,7 +50,8 @@ if (-not $IndexOnly -and -not $SkipIndexAndData) {
     $id = ($list | Where-Object { $_.name -eq $Db }).uuid
     if (-not $id) { throw "database $Db not found" }
     $toml = Get-Content "wrangler.toml" -Raw
-    $toml = [regex]::Replace($toml, 'database_id\s*=\s*"[^"]*"', "database_id = `"$id`"")
+    # only the first one: the catalogue block; other databases (vetro-facts) keep their own ids
+    $toml = ([regex]'database_id\s*=\s*"[^"]*"').Replace($toml, "database_id = `"$id`"", 1)
     Set-Content "wrangler.toml" $toml -NoNewline -Encoding utf8
     Write-Host "wrangler.toml -> database_id $id"
 

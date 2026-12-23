@@ -24,6 +24,13 @@ binding = "DB"
 database_name = "vetro-books"
 database_id = "5574b392-dfb0-4ab6-9afc-336993d7947a"
 
+# Facts about works (src/facts.js): a database of its own, so a big upload never makes the catalogue unavailable.
+# Loaded by scripts/upload_facts.py. Keep this block after the catalogue one: deploy-data.ps1 rewrites the first database_id.
+[[d1_databases]]
+binding = "FACTS"
+database_name = "vetro-facts"
+database_id = "43c95593-1f32-4966-8af7-f0a5d7ed9b23"
+
 # Per-client throttle for the endpoints that hit D1. The binding keeps no IP history.
 [[ratelimits]]
 name = "LIMITER"

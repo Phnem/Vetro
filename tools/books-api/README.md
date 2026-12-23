@@ -11,6 +11,8 @@ Cloudflare Worker для `https://api.vetrostudio.bid`: каталог книг 
 | `GET /v1/search?q=&limit=` | FTS5 по всему серверному каталогу (268 840 произведений, D1): `{items:[{id,ru,en,ra,ea,y,f,cv}]}` |
 | `GET /v1/books/{id9}` | книга и карточка деталей `detail`: `orig`, `type`, `alts`, `authors`, `series`, `tr`, `ed`, `ext`, `cover` и (с 2026-11-13) `desc{t,l}` описание, `gen[]` ключи жанров, `ol` язык оригинала, `coll` сборник, `ch` главы, `dur` типичная длина (мин), `rate{v,n}` оценка FantLab. Все ключи необязательны; жанры — канонические ключи (`scifi`, `fantasy`…), названия на стороне клиента. Сборка: `book-dictionary/v2/build/details.py` |
 | `GET /v1/books/{id9}/files` | где взять текст книги: `{id, files:[{n,fmt,lang,url,page,src,lic,size?,t?}]}`; `fmt` = `epub`/`fb2`/`txt`/`pdf`, `src` = `wikisource`/`gutenberg`/`standardebooks`/`archive`; сами файлы Vetro не хранит, `page` нужен для атрибуции (CC BY-SA). У Standard Ebooks по `url` приходит HTML-страница с `meta refresh` на сам файл. В карточке `/v1/books/{id9}` есть сводка `read{fmt[],lang[]}`. Сборка и отбор ссылок: `book-dictionary/v2/build/build_files.py`, таблица D1 `book_files` |
+| `GET /v1/facts/search?q=&kind=&limit=` | поиск по фактам о произведениях (`src/facts.js`, отдельная D1 `vetro-facts`): `{items:[{id,facts:[{cat,type,name,text,lang,part?,url?}]}]}`, лучшие произведения первыми; `kind` = `anime`/`movie`/`tv`/`book`, `limit` до 30. Обычный FTS5 без векторов: сначала все слова, затем любые; длинные слова ищутся по префиксу без окончания. Всегда нужен ключ или токен приложения, даже в режиме `open` |
+| `GET /v1/facts/{id}?limit=&offset=` | все факты одного произведения (`A`/`M`/`S` + 8 цифр или 9 цифр книги): `{id, facts, next?}`, по умолчанию 100, до 500. Тот же доступ |
 | `GET /v1/books?ids=1,2,3` | до 40 строк без деталей |
 | `GET /covers/{small\|large}/{id9}.avif?v={cv}` | обложки из R2, `immutable` (версия `cv` лежит в индексе) |
 | `GET /v1/media/search?q=&type=&limit=` | аниме, фильмы и сериалы (`src/media.js`, таблицы D1 `media` + `media_fts`): `{items:[{id,t,ru,en,ro,orig,y,st,f,cv}]}`; `type` = `anime`/`movie`/`tv`; FTS5 + поправка на популярность (`pop`) |
@@ -159,6 +161,19 @@ npx wrangler d1 execute vetro-books --remote --yes --file ..\..\media-dictionary
 ```
 
 Не `-Publish`: у media нет телефонного индекса и манифеста. Идентификаторы стабильны (`A`/`M`/`S` + номер), числовой ключ FTS `n` = номер + 0 / 10 000 000 / 20 000 000.
+
+### Факты (facts)
+
+Источник — `media-dictionary/vetro_deep_facts.sqlite`, в облако идут только факты `supported`. Заливка дополняющая: локальный журнал
+`media-dictionary/facts_uploaded.sqlite` помнит, что уже лежит в D1, повторный запуск отправляет новое и удаляет то, что перестало быть
+`supported`. База фактов хранится на компьютере сжатой (`media-dictionary/vetro_deep_facts.7z`): сначала распаковать, потом
+
+```powershell
+python tools\books-api\scripts\upload_facts.py --dry-run   # сколько нового и сколько удалить
+python tools\books-api\scripts\upload_facts.py
+```
+
+Журнал не удалять: без него повторная заливка не знает, что уже в облаке.
 
 ### Игры (games)
 
