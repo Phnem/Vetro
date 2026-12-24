@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -84,7 +86,7 @@ import kotlinx.coroutines.launch
  * @param sheetHeightFraction доля высоты экрана; `null` — панель по высоте контента (medium-детент).
  * @param sheetContainerColor фон панели; `Color.Transparent` если контент рисует свой фон (Details).
  *
- * Панель поднимается над клавиатурой (`imePadding`), так что поля ввода внутри шторки не оказываются
+ * Панель поднимается над клавиатурой (инсет `ime`), так что поля ввода внутри шторки не оказываются
  * под ней; прокручиваемое содержимое шторки при этом само сжимается по высоте.
  */
 @Composable
@@ -340,7 +342,9 @@ fun IosSheetScaffold(
                     // Раньше всех размеров: панель встаёт на верх клавиатуры и сжимается, а не
                     // уходит под неё. Инсет при этом потребляется — navigationBarsPadding внутри
                     // шторки не добавит второй отступ поверх клавиатуры.
-                    .imePadding()
+                    // Закрытая панель за клавиатурой не следит: шторки соседних страниц и самой главной
+                    // переразмечались и перерисовывали свою страницу на каждом кадре её выезда.
+                    .windowInsetsPadding(if (sheetVisible || sheetShown) WindowInsets.ime else NoInsets)
                     .fillMaxWidth()
                     .then(heightMod)
                     .heightIn(max = maxHeight * 0.94f)
@@ -440,6 +444,8 @@ val LocalSheetStepBack = compositionLocalOf<SheetStepBack?> { null }
  * в содержимом шторки должен останавливаться при false. Вне шторки — всегда true.
  */
 val LocalSheetOnScreen = compositionLocalOf { true }
+
+private val NoInsets = WindowInsets(0, 0, 0, 0)
 
 /** Вызывается содержимым шторки: пока [enabled], все способы закрытия ведут в [onBack]. */
 @Composable
