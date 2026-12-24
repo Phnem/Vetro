@@ -17,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +27,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,39 +42,6 @@ import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.StatusSuccess
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.phnem.vetro.R
-
-/** Раздел формы или фильтра: мягкая карточка с заголовком и текущим значением справа. */
-@Composable
-fun FormCard(
-    title: String?,
-    modifier: Modifier = Modifier,
-    value: String? = null,
-    content: @Composable () -> Unit,
-) {
-    val isDark = isAppInDarkTheme()
-    Column(
-        modifier.fillMaxWidth().softSurface(isDark).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        if (title != null) FormCardHeader(title, value, isDark)
-        content()
-    }
-}
-
-@Composable
-fun FormCardHeader(title: String, value: String?, isDark: Boolean, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = title,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontFamily = SnProFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 17.sp,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        if (value != null) SoftPill(value, isDark)
-    }
-}
 
 /** Подписи разделов в строках набраны капсом; здесь они обычным регистром. */
 fun String.sentenceCase(): String = lowercase().replaceFirstChar { it.uppercase() }

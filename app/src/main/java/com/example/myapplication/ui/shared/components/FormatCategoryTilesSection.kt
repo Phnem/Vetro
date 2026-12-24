@@ -1,6 +1,5 @@
 package com.example.myapplication.ui.shared.components
 
-import androidx.compose.runtime.staticCompositionLocalOf
 import com.example.myapplication.data.local.ContentSection
 import com.example.myapplication.data.local.ContentSections
 import androidx.compose.animation.AnimatedVisibility
@@ -59,9 +58,6 @@ import org.koin.compose.koinInject
  * Shared tile row + expandable genre chips (same UI as Add/Edit format category).
  */
 @OptIn(ExperimentalLayoutApi::class)
-/** Плитки уже лежат на карточке: своя тень им не нужна. */
-val LocalFlatTiles = staticCompositionLocalOf { false }
-
 @Composable
 fun FormatCategoryTilesWithGenres(
     saveableStateKey: String,
@@ -138,7 +134,6 @@ fun FormatCategoryTilesWithGenres(
     val tileShape = RoundedCornerShape(14.dp)
     val tileBg =
         if (isDark) scheme.surfaceContainerHigh.copy(alpha = 0.42f)
-        else if (LocalFlatTiles.current) scheme.surfaceVariant.copy(alpha = 0.7f)
         else scheme.surfaceVariant
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -271,7 +266,7 @@ fun FormatCategoryGenreChip(
 
     Row(
         modifier = modifier
-            .then(if (LocalFlatTiles.current) Modifier else Modifier.lightTileShadowInLightTheme(isDark, shape))
+            .lightTileShadowInLightTheme(isDark, shape)
             .clip(shape)
             .background(bg)
             .border(1.dp, strokeColor, shape)
@@ -372,7 +367,7 @@ fun FormatCategoryTile(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (LocalFlatTiles.current) Modifier else Modifier.lightTileShadowInLightTheme(isDark, tileShape))
+                .lightTileShadowInLightTheme(isDark, tileShape)
                 .clip(tileShape)
                 .background(tileBg)
                 .border(1.5.dp, animatedBorderColor, tileShape)

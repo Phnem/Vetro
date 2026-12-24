@@ -1,17 +1,5 @@
 package com.example.myapplication.ui.home
 
-import com.example.myapplication.ui.shared.components.LocalFlatTiles
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.graphicsLayer
-import com.example.myapplication.ui.redesign.SheetIconTile
-import com.example.myapplication.ui.redesign.softSurface
-import com.example.myapplication.ui.redesign.tactile
-import com.example.myapplication.ui.redesign.FormCard
-import com.example.myapplication.ui.redesign.FormCardHeader
-import com.example.myapplication.ui.redesign.SheetPrimaryButton
-import com.example.myapplication.ui.redesign.ChoiceChip
-import com.example.myapplication.ui.redesign.SheetHeader
-import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.MutableTransitionState
@@ -171,11 +159,11 @@ fun SortFilterOverlay(
                     Spacer(Modifier.height(GrabberReservedTop))
                     SheetTitleRow(draft = draft, strings = strings, t = t, onSurface = onSurface)
                     SortRows(draft = draft, strings = strings, isDark = isDark)
-                    FilterCard { StatusSection(draft = draft, t = t, ru = ru, isDark = isDark, onSurface = onSurface) }
-                    FilterCard { GenresSection(draft = draft, strings = strings, currentLanguage = currentLanguage, t = t, isDark = isDark) }
-                    FilterCard { YearSection(draft = draft, t = t, yearMax = yearMax, yearUnknownCount = yearUnknownCount, isDark = isDark, onSurface = onSurface) }
-                    FilterCard { RatingSection(draft = draft, t = t, isDark = isDark) }
-                    FilterCard { EpisodesSection(draft = draft, t = t, isDark = isDark) }
+                    StatusSection(draft = draft, t = t, ru = ru, isDark = isDark, onSurface = onSurface)
+                    GenresSection(draft = draft, strings = strings, currentLanguage = currentLanguage, t = t, isDark = isDark)
+                    YearSection(draft = draft, t = t, yearMax = yearMax, yearUnknownCount = yearUnknownCount, isDark = isDark, onSurface = onSurface)
+                    RatingSection(draft = draft, t = t, isDark = isDark)
+                    EpisodesSection(draft = draft, t = t, isDark = isDark)
                     // Запас под плавающую кнопку: последняя секция должна выезжать выше неё.
                     Spacer(Modifier.height(FloatingButtonClearance))
                 }
@@ -242,22 +230,6 @@ private class SortFilterDraft(
 @Composable
 private fun SheetTitleRow(draft: SortFilterDraft, strings: UiStrings, t: SortFilterStrings, onSurface: Color) {
     val view = LocalView.current
-    if (LocalNewDesign.current) {
-        SheetHeader(
-            title = strings.sortSheetTitle,
-            subtitle = strings.sortSheetSubtitle,
-            modifier = Modifier.padding(bottom = 10.dp),
-            trailing = {
-                if (draft.hasFilters) {
-                    ChoiceChip(t.resetFilters, selected = false, onClick = {
-                        performHaptic(view, Haptic.Light)
-                        draft.resetFilters()
-                    })
-                }
-            },
-        )
-        return
-    }
     Row(verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             Text(
@@ -309,19 +281,6 @@ private fun SortRows(draft: SortFilterDraft, strings: UiStrings, isDark: Boolean
     }
     fun orderLabel(asc: Boolean) = if (asc) strings.sortOrderAscending else strings.sortOrderDescending
     val (current, ascending) = draft.sort
-    if (LocalNewDesign.current) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                SortOption.RATING to strings.ratingHigh,
-                SortOption.EPISODES to strings.sortTileEpisodesTitle,
-                SortOption.TITLE to strings.titleAZ,
-            ).forEach { (option, title) ->
-                val active = current == option
-                SortTile(option.getIcon(), title, orderLabel(ascending), active, ascending, isDark, Modifier.weight(1f)) { toggleSort(option) }
-            }
-        }
-        return
-    }
 
     SortOptionRow(
         icon = SortOption.RATING.getIcon(),
@@ -511,10 +470,6 @@ private fun EpisodesSection(draft: SortFilterDraft, t: SortFilterStrings, isDark
 
 @Composable
 private fun ApplyButton(draft: SortFilterDraft, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    if (LocalNewDesign.current) {
-        SheetPrimaryButton(label, onClick, modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp))
-        return
-    }
     val accent = draft.sort.first.getAccentColor()
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(27.dp)
     Box(
@@ -544,70 +499,8 @@ private fun ApplyButton(draft: SortFilterDraft, label: String, onClick: () -> Un
     }
 }
 
-/** Новый дизайн кладёт каждый фильтр в свою карточку; прежний — подряд, как был. */
-@Composable
-private fun FilterCard(content: @Composable () -> Unit) {
-    if (LocalNewDesign.current) {
-        FormCard(null, Modifier.padding(top = 10.dp)) {
-            CompositionLocalProvider(LocalFlatTiles provides true) { Column { content() } }
-        }
-    } else content()
-}
-
-/** Плитка сортировки: повторное нажатие разворачивает порядок, стрелка поворачивается следом. */
-@Composable
-private fun SortTile(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    order: String,
-    active: Boolean,
-    ascending: Boolean,
-    isDark: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val turn = androidx.compose.animation.core.animateFloatAsState(
-        if (ascending) 180f else 0f, com.example.myapplication.ui.shared.theme.MotionTokens.springSurface(), label = "sortTurn",
-    )
-    Column(
-        modifier
-            .tactile(onClick = onClick)
-            .softSurface(isDark)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SheetIconTile(androidx.compose.ui.graphics.vector.rememberVectorPainter(icon), selected = active)
-            Spacer(Modifier.weight(1f))
-            if (active) {
-                Icon(
-                    androidx.compose.ui.res.painterResource(com.phnem.vetro.R.drawable.ph_caret_down),
-                    contentDescription = order,
-                    tint = BrandOrange,
-                    modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn.value },
-                )
-            }
-        }
-        Text(
-            title,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontFamily = SnProFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            lineHeight = 17.sp,
-            maxLines = 2,
-            minLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 @Composable
 private fun FilterSectionHeader(title: String, trailing: String, isDark: Boolean) {
-    if (LocalNewDesign.current) {
-        FormCardHeader(title, trailing, isDark, Modifier.padding(bottom = 12.dp))
-        return
-    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -637,17 +530,6 @@ private data class ChipSpec(val label: String, val selected: Boolean, val accent
 /** Чипсы в две колонки: подпись слева, круг-галочка справа. Нечётный хвост добивается пустой ячейкой. */
 @Composable
 private fun ChipGrid(chips: List<ChipSpec>, isDark: Boolean, onClick: (Int) -> Unit) {
-    if (LocalNewDesign.current) {
-        androidx.compose.foundation.layout.FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            chips.forEachIndexed { index, chip ->
-                ChoiceChip(chip.label, chip.selected, { onClick(index) }, accent = chip.accent)
-            }
-        }
-        return
-    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         chips.chunked(2).forEachIndexed { rowIndex, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
