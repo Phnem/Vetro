@@ -98,7 +98,7 @@ private fun mergeSettingsUi(
         availabilityThreshold = prefs[com.example.myapplication.data.local.AvailabilityThresholdPrefs.ENABLED] ?: false,
         sections = prefs.enabledSections(),
         devFullBleedCards = prefs[DevPreferencesKeys.FULL_BLEED_CARDS] ?: true,
-        devNewDesign = prefs[DevPreferencesKeys.NEW_DESIGN] ?: false,
+        devNewDesign = prefs[DevPreferencesKeys.NEW_DESIGN] ?: true,
         devExperimentalGrid = prefs[DevPreferencesKeys.EXPERIMENTAL_GRID] ?: true,
         devNewBooks = prefs[DevPreferencesKeys.NEW_BOOKS] ?: false,
         devLegacySplash = prefs[DevPreferencesKeys.LEGACY_SPLASH] ?: false,

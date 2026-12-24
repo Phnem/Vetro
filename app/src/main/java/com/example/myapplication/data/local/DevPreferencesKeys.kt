@@ -27,7 +27,7 @@ object DevPreferencesKeys {
      */
     val FULL_BLEED_CARDS = booleanPreferencesKey("dev_full_bleed_cards")
 
-    /** Новый дизайн целиком (пакет `ui/redesign`). По умолчанию выключен: прежний интерфейс не меняется. */
+    /** Новый дизайн целиком (пакет `ui/redesign`). Отсутствие ключа = ВКЛ; выключенный возвращает прежний интерфейс. */
     val NEW_DESIGN = booleanPreferencesKey("dev_new_design")
 
     /** Избранные в горизонтальной ленте над коллекцией. Отсутствие ключа = ВЫКЛ. */
