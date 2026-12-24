@@ -301,7 +301,7 @@ fun DetailsScreen(
                             enabled = !com.example.myapplication.ui.shared.SheetGate.anyOpen &&
                                 !selectingEpisodes && !episodeMenuVisible,
                         ),
-                        beyondViewportPageCount = 1,
+                        beyondViewportPageCount = com.example.myapplication.ui.shared.rememberSettledBeyondPages(),
                     ) { page ->
                         when (page) {
                             0 -> DetailsInfoPage(

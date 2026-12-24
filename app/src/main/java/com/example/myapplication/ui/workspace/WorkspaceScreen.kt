@@ -284,7 +284,7 @@ fun WorkspaceScreen(
                 .secretPullObserver(secretHost)
                 .nestedScroll(secretHost.connection),
             // Соседняя страница обязана быть готова заранее: иначе переход показывает пустой кадр.
-            beyondViewportPageCount = 1,
+            beyondViewportPageCount = com.example.myapplication.ui.shared.rememberSettledBeyondPages(),
             // Открытая шторка владеет жестами: горизонтальный драг по её ползунку не листает страницы.
             userScrollEnabled = !cardSelectionActive && !com.example.myapplication.ui.shared.SheetGate.anyOpen,
         ) { index ->

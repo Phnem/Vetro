@@ -192,7 +192,7 @@ fun BookDetailsScreen(
                 state = pager,
                 flingBehavior = IosScroll.pagerFlingBehavior(pager),
                 overscrollEffect = null,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = com.example.myapplication.ui.shared.rememberSettledBeyondPages(),
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 when (page) {
