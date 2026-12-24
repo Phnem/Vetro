@@ -129,20 +129,25 @@ internal fun PhIcon(@DrawableRes icon: Int, size: Dp, tint: Color = Color.White,
 @Composable
 internal fun PlayingBars(playing: Boolean, size: Dp, tint: Color, modifier: Modifier = Modifier) {
     val live by animateFloatAsState(if (playing) 1f else 0f, tween(300), label = "barsLive")
-    val transition = rememberInfiniteTransition(label = "bars")
-    val phases = BAR_PERIODS_MS.mapIndexed { i, period ->
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(period, easing = LinearEasing), RepeatMode.Restart),
-            label = "bar$i",
-        )
+    // Цикл живёт, только пока полосы движутся: на паузе он зря перерисовывал бы весь экран.
+    val phases = if (playing || live > 0f) {
+        val transition = rememberInfiniteTransition(label = "bars")
+        BAR_PERIODS_MS.mapIndexed { i, period ->
+            transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(period, easing = LinearEasing), RepeatMode.Restart),
+                label = "bar$i",
+            )
+        }
+    } else {
+        null
     }
     Canvas(modifier.size(size)) {
         val unit = this.size.width / 256f
         BAR_BASE.forEachIndexed { i, base ->
             // Синус со своим периодом на каждую полосу — ритм не повторяется синхронно.
-            val wave = 0.5f + 0.5f * sin(phases[i].value * 2f * PI.toFloat() + i * 1.3f)
+            val wave = 0.5f + 0.5f * sin((phases?.get(i)?.value ?: 0f) * 2f * PI.toFloat() + i * 1.3f)
             val h = (base + (BAR_MIN + (BAR_MAX - BAR_MIN) * wave - base) * live) * unit
             val x = (BAR_X[i] - BAR_W / 2f) * unit
             drawRoundRect(

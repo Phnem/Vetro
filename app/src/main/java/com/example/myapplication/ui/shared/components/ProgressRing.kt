@@ -67,7 +67,7 @@ fun ProgressRing(
         animationSpec = MotionTokens.tweenEmphasized(),
         label = "ringColor",
     )
-    val running = tone != RingTone.Success && tone != RingTone.Error
+    val running = tone != RingTone.Success && tone != RingTone.Error && LocalSheetOnScreen.current
     val glint = loopingValue(running && fraction != null, 1f, 1900, "glint")
     val spin = loopingValue(running && fraction == null, 360f, 1100, "spin")
     val bump = remember { Animatable(1f) }

@@ -382,7 +382,10 @@ fun IosSheetScaffold(
                         }
                     ),
             ) {
-                CompositionLocalProvider(LocalSheetStepBack provides stepBack) {
+                CompositionLocalProvider(
+                    LocalSheetStepBack provides stepBack,
+                    LocalSheetOnScreen provides (sheetVisible || sheetShown),
+                ) {
                     NoOverscroll { sheetContent() }
                 }
 
@@ -430,6 +433,13 @@ class SheetStepBack {
 }
 
 val LocalSheetStepBack = compositionLocalOf<SheetStepBack?> { null }
+
+/**
+ * Видно ли содержимое шторки. Закрытая панель остаётся в композиции (спрятана сдвигом), поэтому
+ * бесконечная анимация внутри неё заставляла бы всё окно рисоваться каждый кадр. Любой такой цикл
+ * в содержимом шторки должен останавливаться при false. Вне шторки — всегда true.
+ */
+val LocalSheetOnScreen = compositionLocalOf { true }
 
 /** Вызывается содержимым шторки: пока [enabled], все способы закрытия ведут в [onBack]. */
 @Composable
