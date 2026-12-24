@@ -277,6 +277,10 @@ fun DetailsScreen(
     val displayedPicker = if (picker != DetailsPickerState.None) picker else retainedPicker
     BackHandler(enabled = picker != DetailsPickerState.None, onBack = viewModel::dismissPicker)
 
+    // Первый кадр экран ещё целиком за краем: страницы собираются вторым, а не вместе с каркасом.
+    val firstEntry = com.example.myapplication.ui.shared.rememberFirstEntry()
+    val pagesReady = com.example.myapplication.ui.shared.rememberBuildStep(1, staged = firstEntry) == 1
+
     IosSheetScaffold(
         sheetVisible = picker != DetailsPickerState.None,
         onDismiss = viewModel::dismissPicker,
@@ -289,7 +293,7 @@ fun DetailsScreen(
                 // Обе страницы лежат под layerBackdrop — стеклянные кнопка «назад» и мини-док
                 // преломляют живой контент. Узел с layerBackdrop никогда не размонтируется.
                 Box(modifier = Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-                    HorizontalPager(
+                    if (pagesReady) HorizontalPager(
                         flingBehavior = IosScroll.pagerFlingBehavior(pagerState),
                         // Резинка на краях у страниц читается как дёрганье (см. IosScroll.pagerFlingBehavior).
                         overscrollEffect = null,

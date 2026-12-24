@@ -136,6 +136,8 @@ fun SortFilterOverlay(
     val swipe = rememberIosSheetSwipe { onDismiss() }
     val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.9f).dp
 
+    val step = com.example.myapplication.ui.shared.rememberBuildStep(2)
+
     BackHandler { onDismiss() }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -160,10 +162,13 @@ fun SortFilterOverlay(
                     SheetTitleRow(draft = draft, strings = strings, t = t, onSurface = onSurface)
                     SortRows(draft = draft, strings = strings, isDark = isDark)
                     StatusSection(draft = draft, t = t, ru = ru, isDark = isDark, onSurface = onSurface)
-                    GenresSection(draft = draft, strings = strings, currentLanguage = currentLanguage, t = t, isDark = isDark)
-                    YearSection(draft = draft, t = t, yearMax = yearMax, yearUnknownCount = yearUnknownCount, isDark = isDark, onSurface = onSurface)
-                    RatingSection(draft = draft, t = t, isDark = isDark)
-                    EpisodesSection(draft = draft, t = t, isDark = isDark)
+                    // Содержимое проявляется, когда панель почти приехала, поэтому нижние секции
+                    // собираются следующими кадрами. Распорка держит высоту панели той же.
+                    if (step >= 1) GenresSection(draft = draft, strings = strings, currentLanguage = currentLanguage, t = t, isDark = isDark)
+                    if (step >= 1) YearSection(draft = draft, t = t, yearMax = yearMax, yearUnknownCount = yearUnknownCount, isDark = isDark, onSurface = onSurface)
+                    if (step >= 2) RatingSection(draft = draft, t = t, isDark = isDark)
+                    if (step >= 2) EpisodesSection(draft = draft, t = t, isDark = isDark)
+                    if (step < 2) Spacer(Modifier.height(maxSheetHeight))
                     // Запас под плавающую кнопку: последняя секция должна выезжать выше неё.
                     Spacer(Modifier.height(FloatingButtonClearance))
                 }

@@ -267,13 +267,16 @@ fun WorkspaceScreen(
     // ему не нужны, и kyant не должен пересчитывать его на каждом кадре (см. PinnableBackdrop).
     val pinnedDuringSwipe = remember(pagerState) { { pagerState.isScrollInProgress } }
 
+    // Под уходящими деталями: каркас с доком — первым кадром, страница — вторым, её список — третьим.
+    val pagesReady = com.example.myapplication.ui.shared.rememberBuildStep(1, staged = com.example.myapplication.ui.shared.LocalHiddenEntry.current) == 1
+
     Box(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize().drawBehind { backdropRedraw.intValue }.layerBackdrop(backdrop)) {
         CompositionLocalProvider(
             LocalBackdropPinned provides pinnedDuringSwipe,
             com.example.myapplication.agent.LocalAgentOpener provides if (availableAgent != null) { id: String? -> navController.navigateToAgent(id) } else null,
         ) {
-        HorizontalPager(
+        if (pagesReady) HorizontalPager(
             flingBehavior = IosScroll.pagerFlingBehavior(pagerState),
             // Резинка на краях у «наезда» страниц читается как дёрганье (см. IosScroll.pagerFlingBehavior).
             overscrollEffect = null,

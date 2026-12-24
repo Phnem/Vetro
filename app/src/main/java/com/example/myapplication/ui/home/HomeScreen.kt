@@ -557,6 +557,7 @@ fun HomeScreen(
     )
 
     val listState = rememberLazyListState()
+    val listReady = com.example.myapplication.ui.shared.rememberBuildStep(1, staged = com.example.myapplication.ui.shared.LocalHiddenEntry.current) == 1
     // Флаг скролла читается подпиской, а не в композиции: иначе начало и конец каждого жеста
     // пересобирали бы всю главную.
     val currentOnContentScrollChange by rememberUpdatedState(onContentScrollChange)
@@ -918,7 +919,7 @@ fun HomeScreen(
                             // они растягивались на всю ширину, и от обложки оставалась узкая полоса.
                             val columns = if (LocalConfiguration.current.screenWidthDp >= WIDE_SCREEN_DP) 2 else 1
                             val emptyMinHeight = (LocalConfiguration.current.screenHeightDp / 2).dp
-                            LazyColumn(
+                            if (listReady) LazyColumn(
                                 flingBehavior = IosScroll.flingBehavior(),
                                 state = listState,
                                 contentPadding = PaddingValues(top = 0.dp, bottom = 0.dp, start = 0.dp, end = 0.dp),

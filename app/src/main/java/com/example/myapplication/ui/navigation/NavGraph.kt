@@ -27,11 +27,14 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.navigation.NavBackStackEntry
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.example.myapplication.ui.details.DetailsScreen
 import com.example.myapplication.audiobooks.ui.details.BookDetailsScreen
@@ -351,6 +354,15 @@ fun AppNavGraph(
                         )
                     }
                 }
+                // Ушли на детали — вернёмся из-под них: главную, которой в первые кадры не видно, можно
+                // собирать поэтапно.
+                var leftToDetails by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                val hiddenEntry = remember { leftToDetails }
+                LaunchedEffect(transition.targetState) {
+                    leftToDetails = transition.targetState == EnterExitState.PostExit &&
+                        navController.currentDestination.isDetailsDestination()
+                }
+                CompositionLocalProvider(com.example.myapplication.ui.shared.LocalHiddenEntry provides hiddenEntry) {
                 if (LocalExteraBackEnabled.current) {
                     // Режим «назад как в extera»: под уходящими деталями главная сжата, сдвинута и
                     // затемнена скримом, пока жест не отпустят.
@@ -362,6 +374,7 @@ fun AppNavGraph(
                     )
                 } else {
                     homeBody()
+                }
                 }
             }
 
