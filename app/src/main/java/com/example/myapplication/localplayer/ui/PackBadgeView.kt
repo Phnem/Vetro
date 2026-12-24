@@ -40,12 +40,17 @@ internal fun PackBadgeView(badge: PackBadge, modifier: Modifier = Modifier) {
     val progress by animateFloatAsState(
         badge.progress.coerceIn(0f, 1f), tween(PROGRESS_GLIDE_MS, easing = LinearEasing), label = "pack-progress",
     )
-    val spin by rememberInfiniteTransition(label = "pack-spin").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(1_400, easing = LinearEasing)),
-        label = "pack-spin-angle",
-    )
+    // Вращение живёт, только пока дуга видна: иначе значок «скачать» перерисовывал бы плеер каждый кадр.
+    val spin = if (loading || morph > 0.01f) {
+        rememberInfiniteTransition(label = "pack-spin").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(1_400, easing = LinearEasing)),
+            label = "pack-spin-angle",
+        )
+    } else {
+        null
+    }
     Canvas(modifier.size(26.dp)) {
         val stroke = 2.2.dp.toPx()
         val inset = stroke / 2 + 1.dp.toPx()
@@ -56,7 +61,7 @@ internal fun PackBadgeView(badge: PackBadge, modifier: Modifier = Modifier) {
         if (morph > 0.01f) {
             // Дуга не короче заметной точки, пока прогресс ещё около нуля; вращение показывает, что загрузка жива.
             val sweep = progress.coerceAtLeast(0.07f) * 360f
-            rotate(spin, pivot = c) {
+            rotate(spin?.value ?: 0f, pivot = c) {
                 drawArc(
                     color = BrandOrangeBright.copy(alpha = morph),
                     startAngle = -90f,

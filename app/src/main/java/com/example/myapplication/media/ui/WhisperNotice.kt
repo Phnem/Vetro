@@ -68,12 +68,16 @@ internal fun BoxScope.WhisperNoticePill(notice: WhisperNotice, ru: Boolean, inPi
                 NoticeSpinner(if (inPip) 9.dp else 16.dp)
                 Spacer(Modifier.width(if (inPip) 5.dp else 10.dp))
             }
-            val pulse by rememberInfiniteTransition(label = "notice-pulse").animateFloat(
-                initialValue = 0.62f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
-                label = "notice-pulse-alpha",
-            )
+            val pulse = if (generating) {
+                rememberInfiniteTransition(label = "notice-pulse").animateFloat(
+                    initialValue = 0.62f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
+                    label = "notice-pulse-alpha",
+                )
+            } else {
+                null
+            }
             Text(
                 text = if (generating) {
                     if (ru) "Генерируем субтитры…" else "Generating subtitles…"
@@ -83,7 +87,7 @@ internal fun BoxScope.WhisperNoticePill(notice: WhisperNotice, ru: Boolean, inPi
                 color = Color.White,
                 fontSize = if (inPip) 10.sp else 17.sp,
                 // Прозрачность читается при рисовании: пульс не вызывает перекомпоновку на каждый кадр.
-                modifier = if (generating) Modifier.graphicsLayer { alpha = pulse } else Modifier,
+                modifier = if (pulse != null) Modifier.graphicsLayer { alpha = pulse.value } else Modifier,
             )
         }
     }
