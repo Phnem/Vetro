@@ -909,7 +909,7 @@ private fun DetailsInfoPage(
                     .height(heroHeight - sheetOverlap),
                 contentAlignment = Alignment.Center,
             ) {
-                if (softHero) HeroFade(sheetTone, covered = sheetOverlap + sheetCorner)
+                if (softHero) HeroFade(sheetTone, covered = 0.dp)
                 enrichment?.trailer?.let { trailer -> TrailerPlayButton(trailer = trailer, ru = ru) }
             }
 

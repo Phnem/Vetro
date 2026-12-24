@@ -1,5 +1,12 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import com.example.myapplication.ui.redesign.rememberCoverAccent
+import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,8 +131,9 @@ internal fun BookBox(
     val heightPx = with(density) { dims.height.toPx() }
     val thicknessPx = with(density) { dims.thickness.toPx() }
     val mesh = LocalBookMesh.current
+    val matte = LocalNewDesign.current
     val art = if (mesh != null && book != null) {
-        if (faces == null) rememberHardcoverArt(book, index) else faces.art
+        if (faces == null) rememberHardcoverArt(book, index, matte) else faces.art
     } else null
     val projection = if (mesh != null && art != null) remember(mesh) { HardcoverProjection(mesh) } else null
     val own = if (faces == null) BookFaceLayers(rememberGraphicsLayer(), rememberGraphicsLayer(), art) else null
@@ -187,7 +195,7 @@ internal fun BookBox(
                 // Until the print is ready the same 3D shape is drawn in a flat colour: no jump in geometry.
                 val bitmap = art?.value ?: book?.let(::atlasFallback)
                 if (bitmap != null) {
-                    projection.draw(drawContext.canvas.nativeCanvas, bitmap, cx, cy, hw, hh, ht, degrees)
+                    projection.draw(drawContext.canvas.nativeCanvas, bitmap, cx, cy, hw, hh, ht, degrees, matte)
                 }
                 return@drawWithContent
             }
@@ -211,7 +219,7 @@ internal fun BookBox(
         if (faces == null && projection == null) {
             Box(Modifier.requiredSize(dims.width, dims.height).recordInto(coverLayer)) { CoverFace(book, style) }
             Box(Modifier.requiredSize(dims.thickness, dims.height).recordInto(spineLayer)) {
-                SpineFace(book, style, index, dims.thickness)
+                if (matte) MatteSpine(book, style, index, dims.thickness) else SpineFace(book, style, index, dims.thickness)
             }
         }
     }
@@ -330,6 +338,51 @@ private fun CoverFace(book: CachedBook?, style: PlaceholderStyle) {
     Box(Modifier.fillMaxSize().clip(CoverShape).background(style.palette.card)) {
         if (book != null) CoverImage(book, Modifier.fillMaxSize())
         CoverDecor()
+    }
+}
+
+/** Переплётная ткань под цвет обложки: приглушена и притемнена, чтобы светлая надпись читалась на любой. */
+private fun bindingCloth(source: Color): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(source.toArgb(), hsv)
+    return Color.hsv(hsv[0], (hsv[1] * 0.62f).coerceAtMost(0.58f), (hsv[2] * 0.62f).coerceIn(0.26f, 0.46f))
+}
+
+/** Матовый корешок: ровный цвет и зерно ткани, без картинки, бликов и светлых граней. */
+@Composable
+private fun MatteSpine(book: CachedBook?, style: PlaceholderStyle, index: Int, thickness: Dp) {
+    val accent = rememberCoverAccent(book?.coverUrl)
+    val cloth = remember(accent, style) { bindingCloth(accent ?: style.palette.card) }
+    val grain = remember { ShaderBrush(ImageShader(clothTile.asImageBitmap(), TileMode.Repeated, TileMode.Repeated)) }
+    Box(
+        Modifier.fillMaxSize().clip(RoundedCornerShape(3.dp)).background(cloth).background(grain).background(
+            // Рассеянный свет: края чуть темнее середины, одинаково с обеих сторон.
+            Brush.horizontalGradient(
+                0f to Color.Black.copy(alpha = 0.20f),
+                0.22f to Color.Black.copy(alpha = 0.03f),
+                0.78f to Color.Black.copy(alpha = 0.03f),
+                1f to Color.Black.copy(alpha = 0.20f),
+            ),
+        ),
+    ) {
+        if (book != null) {
+            Column(Modifier.fillMaxSize().padding(bottom = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.weight(1f).padding(top = 12.dp, bottom = 8.dp), contentAlignment = Alignment.TopCenter) {
+                    VerticalTitle(
+                        text = book.title,
+                        fontSize = (thickness.value * 0.38f).coerceIn(8f, 10.5f).sp,
+                        embossed = false,
+                    )
+                }
+                Text(
+                    text = "%02d".format(index + 1),
+                    color = Color(0xFFF4F2EE).copy(alpha = 0.66f),
+                    fontFamily = SnProFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 7.5.sp,
+                )
+            }
+        }
     }
 }
 

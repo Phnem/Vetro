@@ -163,7 +163,7 @@ internal fun CoverImage(
 
 /** Заголовок вдоль корешка: текст читается сверху вниз, как writing-mode vertical-rl. */
 @Composable
-internal fun VerticalTitle(text: String, fontSize: TextUnit, modifier: Modifier = Modifier) {
+internal fun VerticalTitle(text: String, fontSize: TextUnit, modifier: Modifier = Modifier, embossed: Boolean = true) {
     Text(
         text = text,
         style = TextStyle(
@@ -171,7 +171,7 @@ internal fun VerticalTitle(text: String, fontSize: TextUnit, modifier: Modifier 
             fontFamily = FontFamily.Serif,
             fontSize = fontSize,
             letterSpacing = 0.4.sp,
-            shadow = Shadow(Color.Black.copy(alpha = 0.72f), Offset(0f, 1f), 2f),
+            shadow = if (embossed) Shadow(Color.Black.copy(alpha = 0.72f), Offset(0f, 1f), 2f) else null,
         ),
         maxLines = 1,
         softWrap = false,

@@ -1,6 +1,5 @@
 package com.example.myapplication.ui.redesign
 
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +33,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -128,74 +125,6 @@ fun ChoiceChip(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-/**
- * Форма тайтла: обложка и название рядом, остальные поля — отдельными карточками.
- * Сами поля приходят из AddEditScreen: их логика у старого и нового вида общая.
- */
-@Composable
-internal fun RedesignFormBody(
-    titleLabel: String,
-    episodesLabel: String,
-    formatLabel: String,
-    ratingLabel: String,
-    commentLabel: String,
-    row: @Composable (index: Int, content: @Composable () -> Unit) -> Unit,
-    cover: @Composable () -> Unit,
-    title: @Composable () -> Unit,
-    variation: @Composable () -> Unit,
-    episodes: @Composable () -> Unit,
-    quickSelect: @Composable () -> Unit,
-    format: @Composable () -> Unit,
-    rating: @Composable () -> Unit,
-    comment: @Composable () -> Unit,
-) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Redesign.Gap + 2.dp)) {
-        row(1) {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Box(Modifier.width(FormCoverWidth)) { cover() }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FormCardHeader(titleLabel, null, isAppInDarkTheme(), Modifier.padding(top = 6.dp))
-                    title()
-                    variation()
-                }
-            }
-        }
-        row(4) { FormCard(episodesLabel) { episodes(); quickSelect() } }
-        row(8) { FormCard(formatLabel, content = format) }
-        row(10) { FormCard(ratingLabel, content = rating) }
-        row(12) { FormCard(commentLabel, content = comment) }
-    }
-}
-
-private val FormCoverWidth: Dp = 138.dp
-
-/** Сохранение: пилюля с подписью вместо круглой кнопки с одной галочкой. */
-@Composable
-internal fun SavePill(label: String, ready: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    // Пока сохранять нечего, пилюля приглушена, но непрозрачна: под ней прокручивается форма.
-    val rest = lerp(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.onSurface, 0.16f)
-    val fill by animateColorAsState(if (ready) BrandOrange else rest, MotionTokens.springSurface(), label = "saveFill")
-    val content by animateColorAsState(
-        if (ready) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), MotionTokens.springSurface(), label = "saveContent",
-    )
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .tactile(onClick = onClick)
-            .background(fill, CircleShape)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-    ) {
-        Icon(painterResource(R.drawable.ph_check), contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
-        Text(label, color = content, fontFamily = SnProFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp)
     }
 }
 

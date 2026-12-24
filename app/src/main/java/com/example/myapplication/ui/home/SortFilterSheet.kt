@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.shared.components.LocalFlatTiles
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.graphicsLayer
 import com.example.myapplication.ui.redesign.SheetIconTile
 import com.example.myapplication.ui.redesign.softSurface
@@ -545,7 +547,11 @@ private fun ApplyButton(draft: SortFilterDraft, label: String, onClick: () -> Un
 /** Новый дизайн кладёт каждый фильтр в свою карточку; прежний — подряд, как был. */
 @Composable
 private fun FilterCard(content: @Composable () -> Unit) {
-    if (LocalNewDesign.current) FormCard(null, Modifier.padding(top = 10.dp)) { Column { content() } } else content()
+    if (LocalNewDesign.current) {
+        FormCard(null, Modifier.padding(top = 10.dp)) {
+            CompositionLocalProvider(LocalFlatTiles provides true) { Column { content() } }
+        }
+    } else content()
 }
 
 /** Плитка сортировки: повторное нажатие разворачивает порядок, стрелка поворачивается следом. */

@@ -74,7 +74,7 @@ internal fun atlasFallback(book: CachedBook): Bitmap {
     }
 }
 
-private val clothTile: Bitmap by lazy {
+internal val clothTile: Bitmap by lazy {
     // Faint flecks and a coarse weave: about 3-7 % alpha over whatever lies beneath.
     val tile = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
     val random = java.util.Random(7)
@@ -88,13 +88,13 @@ private val clothTile: Bitmap by lazy {
 
 /** One print shared by the stationary and flying book. Never keep the bitmap in ShelfMorph after disposal. */
 @Composable
-internal fun rememberHardcoverArt(book: CachedBook, index: Int): State<Bitmap?> {
+internal fun rememberHardcoverArt(book: CachedBook, index: Int, matte: Boolean = false): State<Bitmap?> {
     val context = LocalContext.current
     val title = book.title
     val author = book.authors.firstOrNull()
     val url = book.coverUrl
-    val cacheKey = if (url == null) "$title|$author|$index" else null
-    val art = remember(url, title, index) { mutableStateOf(cacheKey?.let(bareAtlases::get)) }
+    val cacheKey = if (url == null) "$title|$author|$index|$matte" else null
+    val art = remember(url, title, index, matte) { mutableStateOf(cacheKey?.let(bareAtlases::get)) }
     DisposableEffect(art) { onDispose { art.value = null } }
     LaunchedEffect(art) {
         if (art.value != null) return@LaunchedEffect
@@ -107,7 +107,7 @@ internal fun rememberHardcoverArt(book: CachedBook, index: Int): State<Bitmap?> 
             }.getOrNull()
         }
         art.value = withContext(Dispatchers.Default) {
-            hardcoverAtlas(title, index, cover, author).also {
+            hardcoverAtlas(title, index, cover, author, matte).also {
                 it.prepareToDraw()
                 if (cacheKey != null && cover == null) bareAtlases.put(cacheKey, it)
             }
@@ -116,7 +116,7 @@ internal fun rememberHardcoverArt(book: CachedBook, index: Int): State<Bitmap?> 
     return art
 }
 
-internal fun hardcoverAtlas(title: String, index: Int, cover: Bitmap?, author: String? = null): Bitmap {
+internal fun hardcoverAtlas(title: String, index: Int, cover: Bitmap?, author: String? = null, matte: Boolean = false): Bitmap {
     val bitmap = Bitmap.createBitmap(FACE + GAP + SPINE, HEIGHT, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val palette = placeholderStyleFor(title).palette
@@ -154,6 +154,13 @@ internal fun hardcoverAtlas(title: String, index: Int, cover: Bitmap?, author: S
     val binding = if (cover != null) bindingColor(cover, palette.card.toArgb()) else ColorUtils.blendARGB(cloth, Color.BLACK, 0.14f)
     paint.color = binding
     canvas.drawRect(FACE.toFloat(), 0f, bitmap.width.toFloat(), HEIGHT.toFloat(), paint)
+    if (matte) {
+        // Ткань на корешке: ровное зерно вместо гладкой заливки.
+        paint.shader = BitmapShader(clothTile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        paint.color = Color.WHITE
+        canvas.drawRect(FACE.toFloat(), 0f, bitmap.width.toFloat(), HEIGHT.toFloat(), paint)
+        paint.shader = null
+    }
     canvas.save()
     canvas.translate((FACE + GAP).toFloat(), 0f)
     drawSpineLabel(canvas, paint, title, author, index, ColorUtils.blendARGB(Cream, binding, 0.14f))

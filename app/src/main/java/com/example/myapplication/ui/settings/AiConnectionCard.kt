@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -94,6 +95,7 @@ fun AiConnectionCard(
     onPasteFromClipboard: () -> Unit,
 ) {
     val shown = summary ?: AiConnectionSummary.None
+    val newDesign = LocalNewDesign.current
     val colors = ByokColors(isDark)
     val shape = RoundedCornerShape(24.dp)
     Column(
@@ -124,8 +126,10 @@ fun AiConnectionCard(
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                 )
+                // Рядом с заголовком плашка сжимала текст в узкую колонку, поэтому в новом дизайне она под ним.
+                if (newDesign) shown.provider?.let { ActiveBadge(strings.active(it), isDark, Modifier.padding(top = 4.dp)) }
             }
-            shown.provider?.let { ActiveBadge(strings.active(it), isDark) }
+            if (!newDesign) shown.provider?.let { ActiveBadge(strings.active(it), isDark, Modifier.widthIn(max = 132.dp)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (shown.connected) {
@@ -161,10 +165,9 @@ fun AiConnectionCard(
 }
 
 @Composable
-private fun ActiveBadge(text: String, isDark: Boolean) {
+private fun ActiveBadge(text: String, isDark: Boolean, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
-            .widthIn(max = 132.dp)
+        modifier = modifier
             .clip(CircleShape)
             .background(ByokSuccess.copy(alpha = 0.14f))
             .border(1.dp, ByokSuccess.copy(alpha = 0.3f), CircleShape)

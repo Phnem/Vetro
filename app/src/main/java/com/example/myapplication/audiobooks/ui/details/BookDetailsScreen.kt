@@ -1,5 +1,9 @@
 package com.example.myapplication.audiobooks.ui.details
 
+import androidx.compose.ui.graphics.lerp
+import com.example.myapplication.ui.redesign.rememberCoverAccent
+import com.example.myapplication.ui.redesign.HeroFade
+import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.theme.LightPalette
 import androidx.compose.animation.animateColorAsState
 import com.example.myapplication.audiobooks.data.CATALOG_SOURCE
@@ -147,7 +151,7 @@ fun BookDetailsScreen(
     val scope = rememberCoroutineScope()
     // У книги каталога без озвучки глав нет: одна страница и без дока.
     val pager = rememberPagerState(pageCount = { if (state.source == CATALOG_SOURCE.value) 1 else 2 })
-    val background = remember(isDark, LightPalette.warm) { IosDesign.screenGradient(isDark) }
+    val softHero = LocalNewDesign.current
     val backdrop = rememberLayerBackdrop()
     var heroUnderStatusBar by remember { mutableStateOf(true) }
     val overArt by remember { derivedStateOf { pager.currentPage == 0 && heroUnderStatusBar } }
@@ -157,6 +161,19 @@ fun BookDetailsScreen(
     val shownTitle = book?.title ?: title
     // Обложка из базы важнее: туда пишут и находка из каталогов, и выбор пользователя в меню «⋯».
     val shownCover = state.cover ?: book?.coverUrl ?: cover ?: state.work?.coverUrl
+    // Новый дизайн: страница окрашена в цвет обложки, как у тайтла.
+    val screenBg = MaterialTheme.colorScheme.background
+    val accent = if (softHero) rememberCoverAccent(shownCover) ?: BrandOrange else null
+    val sheetTone = accent?.let { if (isDark) lerp(it, Color.Black, 0.48f) else lerp(it, Color.White, 0.68f) }
+    val background = remember(isDark, LightPalette.warm, sheetTone, screenBg) {
+        if (sheetTone == null) IosDesign.screenGradient(isDark)
+        else Brush.verticalGradient(
+            0f to sheetTone,
+            0.30f to lerp(sheetTone, screenBg, if (isDark) 0.18f else 0.28f),
+            0.68f to screenBg,
+            1f to screenBg,
+        )
+    }
     val menu = remember(language) { bookMenuStrings(language) }
     val context = LocalContext.current
     val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picked ->
@@ -187,6 +204,7 @@ fun BookDetailsScreen(
                         strings = strings,
                         isDark = isDark,
                         background = background,
+                        fadeTone = sheetTone.takeIf { shownCover != null },
                         onListen = { viewModel.listen() },
                         onRead = {
                             val vid = state.readId
@@ -334,6 +352,8 @@ private fun InfoPage(
     strings: BookDetailsStrings,
     isDark: Boolean,
     background: Brush,
+    /** Тон верха листа, в котором растворяется обложка; null — прежний вид с кромкой. */
+    fadeTone: Color?,
     onListen: () -> Unit,
     onRead: () -> Unit,
     onFavorite: () -> Unit,
@@ -370,24 +390,37 @@ private fun InfoPage(
                     model = cover,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().blur(40.dp),
+                    // Книжная обложка выше зоны: режется низ, название и автор сверху остаются видны.
+                    alignment = if (fadeTone != null) Alignment.TopCenter else Alignment.Center,
+                    modifier = if (fadeTone != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().blur(40.dp),
                 )
             }
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (isDark) 0.38f else 0.18f)))
-            BookCoverImage(cover, title, Modifier.padding(bottom = overlap).size(188.dp, 282.dp), radius = 18.dp)
+            if (fadeTone != null) {
+                // Под статус-баром и круглыми кнопками светлая обложка остаётся читаемой.
+                Box(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(140.dp).background(
+                        Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.38f), 1f to Color.Transparent),
+                    ),
+                )
+            } else {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (isDark) 0.38f else 0.18f)))
+                BookCoverImage(cover, title, Modifier.padding(bottom = overlap).size(188.dp, 282.dp), radius = 18.dp)
+            }
         }
 
         Column(Modifier.fillMaxSize().verticalScroll(scroll, flingBehavior = IosScroll.flingBehavior())) {
-            Spacer(Modifier.height(heroHeight - overlap))
+            Box(Modifier.fillMaxWidth().height(heroHeight - overlap)) {
+                if (fadeTone != null) HeroFade(fadeTone, covered = 0.dp)
+            }
             Column(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = viewport)
-                    .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                    .then(if (fadeTone != null) Modifier else Modifier.clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)))
                     .background(background)
                     .padding(horizontal = 20.dp),
             ) {
-                GrabberHandle(isDark)
+                if (fadeTone == null) GrabberHandle(isDark)
                 Spacer(Modifier.height(6.dp))
                 Text(title, color = onBg, fontFamily = SnProFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp,
                     lineHeight = 34.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)

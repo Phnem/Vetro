@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.workspace
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.Constraints
@@ -94,6 +96,14 @@ fun TtmMenu(
     val density = LocalDensity.current
     val isDark = isAppInDarkTheme()
     val material = FrostedMaterials.dock()
+    // Новый дизайн: ширина по самой длинной подписи, без пустой полосы справа.
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = SnProFamily, fontWeight = FontWeight.Medium)
+    val menuWidth = if (!LocalNewDesign.current) MENU_WIDTH else remember(items, labelStyle, density) {
+        val widest = items.maxOfOrNull { measurer.measure(it.label, labelStyle, maxLines = 1).size.width } ?: 0
+        // Поля строки 16 + 16, значок 22, просвет 12 и запас на округление.
+        with(density) { widest.toDp() } + 68.dp
+    }
     val morph = rememberStagedMorph(expanded, MorphPath.DIRECT)
     var containerBounds by remember { mutableStateOf<Rect?>(null) }
 
@@ -136,7 +146,7 @@ fun TtmMenu(
 
         val container = containerBounds
         if (container != null && origin != null) {
-            val menuWidthPx = with(density) { MENU_WIDTH.toPx() }
+            val menuWidthPx = with(density) { menuWidth.toPx() }
             val menuHeightPx = with(density) {
                 (ROW_HEIGHT * items.size + MENU_PADDING * 2).toPx()
             }
@@ -177,7 +187,7 @@ fun TtmMenu(
             ) {
                 Column(
                     modifier = Modifier
-                        .width(MENU_WIDTH)
+                        .width(menuWidth)
                         .padding(vertical = MENU_PADDING)
                         .graphicsLayer {
                             alpha = morph.contentAlpha

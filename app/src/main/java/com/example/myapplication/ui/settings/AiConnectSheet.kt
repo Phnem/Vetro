@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -185,6 +186,7 @@ fun AiConnectSheet(
     val ru = settingsState.language == AppLanguage.RU
     val screen = remember(ru) { KeyScreenStrings(ru) }
     val colors = ByokColors(isAppInDarkTheme())
+    val newDesign = LocalNewDesign.current
 
     val viewModel: AiConnectViewModel = koinViewModel()
     DisposableEffect(viewModel) { onDispose { viewModel.discardDraft() } }
@@ -274,13 +276,13 @@ fun AiConnectSheet(
                     ConnectStep.INPUT -> InputStep(uiState, viewModel, screen, colors) {
                         uriHandler.openUri(viewModel.apiKeyUrlForCurrentInput())
                     }
-                    ConnectStep.CHOOSE -> ChooseStep(uiState, viewModel, byok)
-                    ConnectStep.DETAILS -> DetailsStep(uiState, viewModel, byok)
-                    ConnectStep.CHECKING -> PanelCard {
+                    ConnectStep.CHOOSE -> if (newDesign) ProviderStep(uiState, viewModel, byok, ru) else ChooseStep(uiState, viewModel, byok)
+                    ConnectStep.DETAILS -> if (newDesign) AddressStep(uiState, viewModel, byok, ru) else DetailsStep(uiState, viewModel, byok)
+                    ConnectStep.CHECKING -> if (newDesign) CheckingStep(uiState, byok) else PanelCard {
                         Text(byok.checking, fontFamily = SnProFamily, style = MaterialTheme.typography.bodyMedium)
                         uiState.destination?.let { DestinationLine(byok, it) }
                     }
-                    ConnectStep.RESULT -> ResultStep(uiState, viewModel, byok)
+                    ConnectStep.RESULT -> if (newDesign) ModelStep(uiState, viewModel, byok, ru) else ResultStep(uiState, viewModel, byok)
                 }
 
                 Footnote(if (keyStaysLocal(uiState)) screen.footnoteLocal else screen.footnoteSynced, colors)
@@ -956,7 +958,7 @@ private fun DestinationLine(byok: ByokStrings, origin: String) {
     )
 }
 
-private fun outcomeText(outcome: ProbeOutcome, s: ByokStrings): String = when (outcome) {
+internal fun outcomeText(outcome: ProbeOutcome, s: ByokStrings): String = when (outcome) {
     ProbeOutcome.Valid -> s.resultValid
     ProbeOutcome.Rejected -> s.resultRejected
     ProbeOutcome.Restricted -> s.resultRestricted
@@ -974,7 +976,7 @@ private fun outcomeText(outcome: ProbeOutcome, s: ByokStrings): String = when (o
     is ProbeOutcome.Other -> "${s.resultOther} (${outcome.code})"
 }
 
-private fun problemText(problem: TargetProblem, rejection: OriginRejection?, s: ByokStrings): String = when {
+internal fun problemText(problem: TargetProblem, rejection: OriginRejection?, s: ByokStrings): String = when {
     rejection != null -> when (rejection) {
         OriginRejection.INSECURE_SCHEME -> s.urlInsecure
         OriginRejection.USERINFO -> s.urlUserinfo

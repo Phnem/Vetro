@@ -157,6 +157,7 @@ fun SheetRowCard(
     onClick: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    summaryLines: Int = Int.MAX_VALUE,
 ) {
     Row(
         modifier = modifier
@@ -185,6 +186,8 @@ fun SheetRowCard(
                     fontFamily = SnProFamily,
                     fontSize = 13.sp,
                     lineHeight = 17.sp,
+                    maxLines = summaryLines,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
             if (status != null) {

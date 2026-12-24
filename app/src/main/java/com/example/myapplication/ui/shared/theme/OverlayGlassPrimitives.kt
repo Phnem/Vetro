@@ -130,8 +130,7 @@ fun Modifier.lightTileShadowInLightTheme(
     shape: Shape,
     elevation: Dp = OverlayThemeTokens.LightTileShadowElevation,
 ): Modifier =
-    // В новом дизайне плитка отделена от карточки песочным тоном: тень поверх него выглядела грязью.
-    if (isDark || LightPalette.warm) this
+    if (isDark) this
     else this.shadow(
         elevation = elevation,
         shape = shape,

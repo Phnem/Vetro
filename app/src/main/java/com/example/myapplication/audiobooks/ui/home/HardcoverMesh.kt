@@ -71,7 +71,7 @@ internal class HardcoverProjection(private val mesh: HardcoverMesh) {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var texture: Bitmap? = null
 
-    fun draw(canvas: Canvas, art: Bitmap, cx: Float, cy: Float, hw: Float, hh: Float, ht: Float, degrees: Float) {
+    fun draw(canvas: Canvas, art: Bitmap, cx: Float, cy: Float, hw: Float, hh: Float, ht: Float, degrees: Float, matte: Boolean = false) {
         if (texture !== art) {
             val atlas = BitmapShader(art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
             paint.shader = if (Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated) {
@@ -99,7 +99,8 @@ internal class HardcoverProjection(private val mesh: HardcoverMesh) {
             val l = if (mesh.spine[i]) {
                 val facing = nz.coerceIn(0f, 1f)
                 val seam = v[k + 2].coerceAtLeast(0f)
-                (116f + 86f * facing + 52f * light - 83f * seam * seam * seam * seam).toInt()
+                if (matte) (198f + 30f * facing + 14f * light - 40f * seam * seam * seam * seam).toInt()
+                else (116f + 86f * facing + 52f * light - 83f * seam * seam * seam * seam).toInt()
             } else {
                 (143f + 132f * light).toInt()
             }.coerceIn(0, 255)
