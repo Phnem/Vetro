@@ -1,5 +1,74 @@
 # Vetro changelog
 
+## v3.8.12-Beta — December 24, 2026
+
+App version: `v3.8.12-Beta`. Android version code: `392`.
+Everything since 3.7.2-Beta, including the 3.7.4 to 3.8.11 Alpha builds.
+
+### New design
+
+- The reworked interface is now on by default: home, settings sheets, search, filters, books, statistics header, floating docks and a warm light theme with a sand accent. The "New design" switch in the developer menu brings the previous look back. If you have already set that switch yourself, your choice is kept.
+- The cover on a title or book page fades into the page, and a book page takes its colour from the cover.
+- Details: "Watch" is a wide button next to round Download and Favorite, the status and the notification bell share one line, and the trailer is a play button on the cover.
+- Statistics is redrawn as coral cards. Tap a column, a segment, a day or a row for an explanation, and tap a card to flip it to its description. The overview can be limited to the last year or month.
+- The dark theme background is #141211.
+
+### Smoother screens
+
+- Opening a title, going back to the home screen and opening the sort sheet no longer build the whole screen in a single frame. On a Xiaomi 13 the longest frame of these transitions became about a third shorter or better.
+- Opening search is smoother: hidden screens and closed sheets no longer follow the keyboard.
+- Hidden animations no longer keep the screen redrawing while nothing moves.
+
+### Books
+
+- Books can be read in the app: EPUB, FB2, TXT and PDF from legal open libraries, with chapters, a saved position, pages or a continuous strip, light, sepia and dark pages, font size and hyphenation.
+- Catalogue books that have no audio have their own page.
+- Books without a cover look like cloth-bound volumes, and spines on the shelves are matte cloth.
+- The book player on the home screen hides after 24 hours without playback.
+
+### AI on your own key
+
+- Connect almost any AI provider with your own key. Vetro recognises the key, shows where it will be sent and asks you to confirm the address before any request leaves the phone.
+- The AI agent, subtitle translation and cloud speech recognition run on that key. Without a key they ask you to connect AI in Settings.
+- The agent searches the Vetro catalogue, shows title cards and can add a title to your collection. The full chat is a screen of its own.
+
+### Collection
+
+- Every content type can be switched off in Settings: anime, manga, films, series, books and games. Nothing is deleted.
+- Films and series are separate categories with their own filter, search and icon.
+- A games category, off by default, with search and a page for each game.
+- Public anonymous reviews under catalogue titles, checked by an AI moderator.
+
+### Player and downloads
+
+- The subtitles menu has four items: Off, Search subtitles, Generate subtitles, OpenSubtitles. Generated subtitles appear while the episode is still being recognised.
+- Downloads can be paused, resumed and cancelled, in the app and in the notification. A resumed download continues from where it stopped, and one interrupted by closing the app waits for "Resume".
+- Torrent downloads show real progress, fail with a clear message when nobody seeds the file, and no longer crash on Android 17.
+- On Android 14 and newer, downloads are no longer cut off by the 6-hour daily limit for background work.
+- Playing an episode first looks in the downloads folder.
+- Short messages in the top capsule tell what is happening while an episode looks for a stream.
+
+### Fixed
+
+- Watching a torrent no longer fills the phone's storage; what earlier versions left behind is removed on the first start.
+- A title just added from search no longer opens with every episode marked as watched, and no longer gets the "Watched" status on its own.
+- "You haven't watched it in a while" no longer offers a title whose last episode is already watched.
+- The episode list scrolls under the status bar without a hard edge.
+- A sheet opened after a back gesture no longer has its top corners cut off.
+
+### Known limits
+
+- The player, sheet motion and tab transitions are still the old ones in the new design.
+- Items saved earlier as series that are really films appear only under Series and All.
+- Games in the collection stay on the device and are not synced to the cloud yet.
+- Footnotes in books cannot be opened yet, and books without a text file in an open library cannot be read.
+- While a torrent file is being copied to the Movies folder, it needs twice its size in free space.
+
+### Downloads
+
+- `app-release.apk` is the universal build (arm64-v8a and armeabi-v7a). The in-app updater takes this one.
+- `vetro-arm64-v8a.apk` is for 64-bit ARM phones and `vetro-armeabi-v7a.apk` for 32-bit ones.
+
 ## v3.8.11-Alpha — December 24, 2026
 
 App version: `v3.8.11-Alpha`. Android version code: `391`.

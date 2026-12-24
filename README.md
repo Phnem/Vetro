@@ -33,7 +33,7 @@ Vetro is an Android media library. Build a personal collection, follow new episo
 
 Vetro does not host any media. It connects to catalogues and sources that you choose, including your own servers.
 
-> **Latest release:** [`v3.6.6-Stable`](https://github.com/Phnem/Vetro/releases/tag/v3.6.6-Stable), a hotfix on top of the 3.6.5 fix and performance release. Download `app-release.apk` (works on any ARM phone); `vetro-arm64-v8a.apk` and `vetro-armeabi-v7a.apk` are smaller or single-architecture builds. The app is actively evolving; source availability can vary by region.
+> **Latest release:** [`v3.8.12-Beta`](https://github.com/Phnem/Vetro/releases/tag/v3.8.12-Beta), with a new design, a book reader, AI on your own key and smoother screens. Download `app-release.apk` (works on any ARM phone); `vetro-arm64-v8a.apk` and `vetro-armeabi-v7a.apk` are smaller or single-architecture builds. The app is actively evolving; source availability can vary by region.
 
 <p align="center"><img src="images/readme/divider.svg" alt="" width="880" /></p>
 
