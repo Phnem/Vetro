@@ -1,5 +1,23 @@
 # Vetro changelog
 
+## v3.8.11-Alpha — December 24, 2026
+
+App version: `v3.8.11-Alpha`. Android version code: `391`.
+
+### New
+
+- "New design" switch in the developer menu, off by default. It turns on a reworked interface: home, settings sheets, search, filters, books, statistics header, floating docks and a warm light theme with a sand accent. With the switch off, the app looks as before.
+- With the new design on, the cover on a title or book page fades into the page, and a book page takes its colour from the cover.
+- With the new design on, book spines on the shelves are matte cloth, and the AI Connect steps after entering a key (provider, address, check, model) have new cards and search.
+
+### Changed
+
+- The mascot animations in the support reminder take less space: 19.9 MB instead of 24.4 MB.
+
+### Known limits
+
+- The new design is a preview: the player, sheet motion and tab transitions are still the old ones.
+
 ## v3.8.10-Alpha — December 22, 2026
 
 App version: `v3.8.10-Alpha`. Android version code: `390`.
