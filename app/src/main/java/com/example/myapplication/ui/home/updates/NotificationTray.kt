@@ -67,7 +67,7 @@ fun notificationStrings(language: AppLanguage): NotificationStrings = when (lang
         emptyHint = "Как только у избранного выйдет серия, она появится здесь.",
         bell = "Уведомления",
     )
-    AppLanguage.EN -> NotificationStrings(
+    AppLanguage.EN, AppLanguage.AR -> NotificationStrings(
         title = "Notifications",
         clearAll = "Clear all",
         empty = "No new episodes",

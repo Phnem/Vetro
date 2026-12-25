@@ -1,0 +1,7 @@
+<resources>
+    <string name="external_list_oauth_opening_registration">جارٍ فتح الموقع لتسجيل تطبيق OAuth. عيّن redirect URI تمامًا كما في local.properties.example، وأضف المفاتيح، وأعد البناء، ثم حاول تسجيل الدخول مجددًا.</string>
+    <string name="external_list_oauth_add_secret_rebuild">أضف client secret إلى local.properties وأعد البناء، ثم سجّل الدخول مجددًا.</string>
+    <string name="external_list_oauth_success">تم تسجيل الدخول. جارٍ تنفيذ الإجراء المحدد…</string>
+    <string name="external_list_oauth_error">تعذّر إكمال تسجيل الدخول</string>
+    <string name="list_sync_cancelled">أُلغيت المزامنة</string>
+</resources>

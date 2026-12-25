@@ -435,7 +435,7 @@ class BatchEpisodeCheckUseCase(
                         totalPlanned = remote.totalEpisodes,
                     )
                 }
-                AppLanguage.EN -> {
+                AppLanguage.EN, AppLanguage.AR -> {
                     val id = anime.malId ?: continue
                     val remote = retryOn429(MAX_ATTEMPTS, RETRY_BASE_DELAY_MS) { repository.malById(id, AppLanguage.EN) }
                         .getOrNull() ?: continue
@@ -476,7 +476,7 @@ class BatchEpisodeCheckUseCase(
 
             val sources = when (language) {
                 AppLanguage.RU -> listOf(SearchSource.SHIKIMORI, SearchSource.ANILIST)
-                AppLanguage.EN -> listOf(SearchSource.ANILIST, SearchSource.MAL)
+                AppLanguage.EN, AppLanguage.AR -> listOf(SearchSource.ANILIST, SearchSource.MAL)
             }
 
             outer@ for (source in sources) {

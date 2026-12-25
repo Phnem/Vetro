@@ -31,7 +31,7 @@ class WebLinkEnrichmentUseCase(
     ): Boolean {
         val queries = when (language) {
             AppLanguage.RU -> listOfNotNull(anime.titleRu, anime.title, anime.titleEn)
-            AppLanguage.EN -> listOfNotNull(anime.titleEn, anime.title, anime.titleRu)
+            AppLanguage.EN, AppLanguage.AR -> listOfNotNull(anime.titleEn, anime.title, anime.titleRu)
         }.map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
         Log.i(TAG, "enrichOne id=${anime.id} '${anime.title}' lang=$language queries=$queries")
         val linksBySite = linkedMapOf<String, ResolvedWebLink>()
@@ -40,7 +40,7 @@ class WebLinkEnrichmentUseCase(
             val resolutions = try {
                 when (language) {
                     AppLanguage.RU -> resolver.resolveRu(query)
-                    AppLanguage.EN -> resolver.resolveEn(query)
+                    AppLanguage.EN, AppLanguage.AR -> resolver.resolveEn(query)
                 }
             } catch (e: CancellationException) {
                 throw e

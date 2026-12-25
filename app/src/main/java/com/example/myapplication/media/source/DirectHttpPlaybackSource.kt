@@ -41,7 +41,7 @@ class DirectHttpPlaybackSource(
         val stored = webLinksStore.flow.value[request.anime.id]
         val urls = when (request.language) {
             AppLanguage.RU -> stored?.ruLinks
-            AppLanguage.EN -> stored?.enLinks
+            AppLanguage.EN, AppLanguage.AR -> stored?.enLinks
         }.orEmpty().map { it.url }
         return urls.firstOrNull(urlSource::canResolveDirect)
     }

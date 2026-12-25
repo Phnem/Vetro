@@ -86,7 +86,7 @@ fun getRecommendationsStrings(language: AppLanguage): RecommendationsStrings = w
         typeMovie = "Фильм",
         typeSeries = "Сериал",
     )
-    AppLanguage.EN -> RecommendationsStrings(
+    AppLanguage.EN, AppLanguage.AR -> RecommendationsStrings(
         overline = "RECOMMENDED FOR YOU",
         overlineLowConfidence = "IMPROVES AS YOU RATE",
         overlineColdStart = "TRENDING NOW",

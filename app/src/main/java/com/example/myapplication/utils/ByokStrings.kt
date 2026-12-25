@@ -179,5 +179,5 @@ private val EnglishByokStrings = ByokStrings(
 
 fun getByokStrings(lang: AppLanguage): ByokStrings = when (lang) {
     AppLanguage.RU -> RussianByokStrings
-    AppLanguage.EN -> EnglishByokStrings
+    AppLanguage.EN, AppLanguage.AR -> EnglishByokStrings
 }

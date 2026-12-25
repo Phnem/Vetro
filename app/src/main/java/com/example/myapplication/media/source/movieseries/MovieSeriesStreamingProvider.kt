@@ -146,7 +146,7 @@ object ProviderApplicability {
         if (declared.isEmpty()) return true
         return when (language) {
             AppLanguage.RU -> ProviderCapability.RU in capabilities
-            AppLanguage.EN -> ProviderCapability.EN in capabilities
+            AppLanguage.EN, AppLanguage.AR -> ProviderCapability.EN in capabilities
         }
     }
 }
