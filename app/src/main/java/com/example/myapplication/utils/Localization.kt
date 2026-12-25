@@ -513,9 +513,265 @@ val EnglishStrings = UiStrings(
     splashLegacyFolderSkip = "Skip",
 )
 
+val ArabicStrings = UiStrings(
+    appName = "Vetro",
+    searchPlaceholder = "ابحث في المجموعة...",
+    newestFirst = "الأحدث أولًا",
+    oldestFirst = "الأقدم أولًا",
+    titleAZ = "الاسم (أ-ي)",
+    titleZA = "الاسم (ي-أ)",
+    episodesHigh = "الحلقات (الأكثر)",
+    episodesLow = "الحلقات (الأقل)",
+    ratingHigh = "الأعلى تقييمًا",
+    ratingLow = "الأقل تقييمًا",
+    favorites = "المفضلة",
+    settings = "الإعدادات",
+    emptyTitle = "لا شيء في المجلد",
+    emptySubtitle = "يبدو المكان فارغًا هنا.",
+    noResults = "لم يتم العثور على نتائج",
+    noResultsInLibrary = "ليس في قائمتك",
+    noFavorites = "لا توجد عناصر مفضلة بعد",
+    filterByGenre = "حسب الأنواع",
+    genreAnime = "أنمي / مانغا",
+    genreMovies = "أفلام",
+    genreSeries = "مسلسلات تلفزيونية",
+    genreFilterAnimeTitle = "مسلسلات الأنمي",
+    genreFilterMoviesTitle = "أفلام",
+    genreFilterSeriesTitle = "مسلسلات",
+    genreFilterDone = "تم",
+    statsTitle = "إحصائيات مشاهدتك",
+    statsSubtitle = "كل ما شاهدته حتى الآن",
+    episodesWatched = "الحلقات المشاهدة",
+    timeSpent = "الوقت المستغرق في المشاهدة",
+    avgRating = "متوسط التقييم",
+    statsTotal = "المجموع",
+    statsChartsGenresTitle = "الأنواع في لمحة",
+    statsGenreOther = "أخرى",
+    statsNoGenreData = "أضف وسوم الأنواع إلى العناوين لرؤية الرسوم البيانية.",
+    statsOk = "حسنًا",
+    statsCardRatingTitle = "جودة الأنواع",
+    statsCardFrequencyTitle = "تكرار الأنواع",
+    statsCardOverviewTitle = "نظرة عامة على المجموعة",
+    statsDeckHint = "مرّر لأسفل للتالي · اضغط للتفاصيل",
+    statsAiTitle = "ماذا يعني هذا",
+    statsAiUnavailable = "اربط الذكاء الاصطناعي في الإعدادات للحصول على شرح لإحصائياتك.",
+    statsAiInsufficient = "لا توجد بيانات كافية للرؤى بعد.",
+    rankTitle = "رتبتك:",
+    deleteTitle = "حذف العنوان؟",
+    deleteSubtitle = "لا يمكن التراجع عن هذا.",
+    deleteConfirm = "حذف",
+    favTitle = "إضافة إلى المفضلة؟",
+    favSubtitle = "سوف يشكرك مستقبلك على هذا.",
+    favConfirm = "تعيين كمفضل",
+    menuDeleteSnark = "هل أنت متأكد؟ هذا العنوان لم يفعل شيئًا خاطئًا… بعد. 😬",
+    menuAddFavoriteSnark = "إضافة إلى المفضلة؟ متفائل جدًا إن كنت تظن أنك ستعيد مشاهدته يومًا. 😏",
+    cancel = "إلغاء",
+    addTitle = "إضافة عنوان",
+    editTitle = "تعديل العنوان",
+    animeTitleHint = "عنوان الأنمي",
+    episodesHint = "الحلقات المشاهدة",
+    addPhoto = "إضافة صورة",
+    enterTitleToast = "أدخل العنوان",
+    updatedToast = "تم التحديث: ",
+    languageName = "العربية",
+    settingsScreenTitle = "الإعدادات",
+    languageCardTitle = "اللغة",
+    langRu = "الروسية",
+    langEn = "الإنجليزية",
+    themeTitle = "المظاهر",
+    themeLight = "فاتح",
+    themeDark = "داكن",
+    themeSystem = "النظام",
+    checkForUpdateTitle = "تحديث التطبيق",
+    checkButtonText = "تحقق الآن",
+    updateTileChecking = "جارٍ التحقق...",
+    updateTileAvailable = "يتوفر تحديث",
+    updateTileUpToDate = "محدّث",
+    updateTileVersionLabel = "الإصدار",
+    updateTileCardTitle = "التحديث",
+    updateTileNewVersionSubtitle = "يتوفر إصدار جديد",
+    updateDialogTitle = "يتوفر تحديث",
+    updateDialogDescription = "يتوفر الإصدار %1${'$'}s (%2${'$'}s). هل تريد تحديث التطبيق الآن؟",
+    updateApkSizeUnit = "MB",
+    updateWhatsNewTitle = "ما الجديد",
+    updateWhatsNewFallback = "تحسينات في الأداء وإصلاحات للأخطاء",
+    updateInstallLater = "التثبيت لاحقًا",
+    updateInstallNow = "تحديث",
+    updateDownloadProgressFormat = "جارٍ التنزيل %1${'$'}d%%",
+    updateChangelogEmpty = "لا يوجد سجل تغييرات لهذا الإصدار",
+    updateChangelogLoadError = "تعذر تحميل سجل التغييرات",
+    updateCloseCd = "إغلاق",
+    updateOpenInstallPermission = "السماح بالتثبيت من هذا المصدر",
+    updateSheetNoUpdateDetail = "المثبّت: %1${'$'}s. أحدث إصدار على GitHub يطابق ما لديك بالفعل (%2${'$'}s). لا يوجد شيء جديد لتنزيله.",
+    updateRetryCheck = "التحقق مجددًا",
+    contactTitle = "تواصل معي",
+    contactSubtitle = "وجدت خطأ أو لديك فكرة؟",
+    contactSupportSubtitle = "وجدت خطأ أو لديك فكرة؟ أخبرني!",
+    donationCardTitle = "استثمر في عاداتي السيئة",
+    donationCardSubtitle = "دعم التطوير",
+    nottifPanelTitle = "التحكم في المزامنة",
+    nottifPanelSubtitle = "الإشعارات والاتصال",
+    nottifLastSyncTitle = "آخر مزامنة",
+    nottifLastSyncSub = "وقت آخر تحديث",
+    nottifStatusTitle = "الحالة",
+    nottifStatusSub = "الإشارة النشطة",
+    nottifAccountTitle = "Vetro الخاص بي",
+    nottifLogoutConfirmTitle = "تسجيل الخروج؟",
+    nottifLogoutConfirmBody = "سيتم مسح البيانات المحلية. وستتم إعادة توجيهك إلى شاشة الترحيب.",
+    nottifSyncNow = "المزامنة الآن",
+    nottifLastSyncSuccess = "نجاح",
+    nottifLastSyncSyncing = "جارٍ المزامنة…",
+    nottifLastSyncError = "خطأ",
+    nottifLastSyncNeedsLogin = "يلزم تسجيل الدخول",
+    nottifLastSyncConflict = "تعارض",
+    nottifDateToday = "اليوم",
+    nottifBadgeAutomated = "تلقائي",
+    nottifBadgeManual = "يدوي",
+    nottifStatusConnected = "متصل",
+    nottifStatusDisconnected = "معطّل",
+    nottifAccountSignedIn = "مسجّل الدخول",
+    nottifAccountGuest = "غير مسجّل الدخول",
+    nottifCloseCd = "إغلاق",
+    nottifSectionAccount = "الحساب",
+    syncModeTitle = "وضع المزامنة",
+    syncAuto = "تلقائي",
+    syncManual = "يدوي",
+    contentTypeTitle = "نوع المحتوى",
+    typeAnime = "أنمي",
+    typeMovies = "تلفاز",
+    cloudSettingsTitle = "إعدادات الحساب",
+    cloudSettingsSubtitle = "المزامنة وتسجيل الدخول وكلمة المرور",
+    cloudTotalSize = "الحجم الإجمالي",
+    cloudFiles = "الملفات",
+    syncLabel = "المزامنة الآن",
+    wifiOnly = "Wi-Fi فقط",
+    anyNetwork = "أي شبكة",
+    lastSync = "آخر مزامنة",
+    never = "أبدًا",
+    externalResults = "نتائج خارجية",
+    apiSearch = "بحث API",
+    addButton = "إضافة",
+    addedButton = "تمت الإضافة",
+    viaApi = "عبر API",
+    episodesShort = "حلقة",
+    cloudRestoreTitle = "جارٍ تنزيل الأغلفة…",
+    cloudRestoreSubtitle = "جارٍ جلب الصور من السحابة. يرجى الانتظار.",
+    devSectionTitle = "للمطورين",
+    devMirrorDbTitle = "نسخ قاعدة البيانات الداخلية",
+    devMirrorDbSubtitle = "نسخ تغييرات قاعدة البيانات إلى تخزين التطبيق/Vetro/anime.db بعد كل كتابة",
+    devHideShareTitle = "إخفاء زر المشاركة",
+    devHideShareSubtitle = "يزيل إجراء المشاركة من زر زاوية الإعدادات",
+    devExportLogsTitle = "السجلات",
+    devExportLogsSubtitle = "جمع سجل logcat وفتح قائمة مشاركة Android",
+    devImportDbTitle = "استيراد قاعدة البيانات",
+    devImportDbSubtitle = "اختر ملف .db وأضف الإدخالات المفقودة",
+    devFpsOverlayTitle = "تشخيص الأداء (FPS)",
+    devFpsOverlaySubtitle = "عرض مؤشر FPS فوق جميع شاشات التطبيق",
+    devAdaptiveGlassTitle = "الزجاج التكيفي عند التمرير",
+    devAdaptiveGlassSubtitle = "يقلل التمويه والعدسة أثناء تمرير القائمة لتوفير GPU. عطّله للمقارنة مع الزجاج الكامل.",
+    devExportLogsCd = "تصدير السجلات",
+    devImportDbCd = "استيراد قاعدة البيانات",
+    devImportDbResultAddedTemplate = "انتهى الاستيراد: تمت إضافة %d إدخالًا",
+    devImportDbResultNoNew = "انتهى الاستيراد: لم يتم العثور على إدخالات جديدة",
+    devImportDbResultInvalid = "فشل استيراد ملف قاعدة البيانات",
+    devExportPdfTitle = "التصدير إلى PDF",
+    devExportPdfSubtitle = "جدول المجموعة: العنوان والحلقات والتقييم",
+    devExportPdfCd = "تصدير PDF",
+    devExportPdfDocumentTitle = "مجموعتي",
+    devExportPdfColumnTitle = "العنوان",
+    devExportPdfColumnEpisodes = "الحلقات",
+    devExportPdfColumnRating = "التقييم",
+    devExportPdfEmpty = "لا توجد إدخالات",
+    inspectTitle = "البحث بلقطة",
+    inspectModeAnime = "أنمي",
+    inspectModeMoviesTv = "أفلام / تلفاز",
+    inspectPickScreenshot = "اضغط لاختيار لقطة شاشة",
+    inspectBack = "رجوع",
+    inspectClearPhoto = "مسح الصورة",
+    inspectLoadingAnalyzing = "جارٍ تحليل لقطة الشاشة…",
+    inspectReadImageFailed = "تعذر قراءة الصورة",
+    inspectNoResults = "لم يتم العثور على نتائج مطابقة",
+    inspectErrorGeneric = "حدث خطأ ما",
+    inspectGeminiRequiredRuAnime = "اربط مزوّد ذكاء اصطناعي في AI Connect للبحث عن الأنمي بالروسية من لقطات الشاشة.",
+    inspectGeminiRequiredMovies = "اربط مزوّد ذكاء اصطناعي يدعم الرؤية في AI Connect للبحث عن الأفلام والمسلسلات من لقطات الشاشة.",
+    inspectGeminiKeyTitle = "مفتاح Gemini API",
+    inspectGeminiKeyInputPlaceholder = "الصق مفتاح API الخاص بك",
+    inspectGeminiGetKeyOneClick = "احصل على المفتاح بنقرة واحدة",
+    inspectGeminiTenSecondsHint = "يستغرق ~10 ثوانٍ",
+    inspectGeminiNextStep = "الخطوة التالية",
+    inspectGeminiInstructionTitle = "تسجيل الدخول إلى Gemini",
+    inspectGeminiInstructionBody = "يتطلب البحث بلقطة للأفلام/التلفاز مفتاح Gemini API الشخصي الخاص بك.",
+    inspectGeminiInstructionStepOpen = "افتح Google AI Studio",
+    inspectGeminiInstructionStepCreate = "اضغط Create API Key",
+    inspectGeminiInstructionStepCopy = "انسخ المفتاح وعد إلى التطبيق",
+    inspectGeminiSaveKey = "حفظ المفتاح",
+    inspectGeminiCheckAndSave = "التحقق والحفظ",
+    inspectGeminiCheckingKey = "جارٍ التحقق من مفتاح API…",
+    inspectGeminiInvalidFormat = "تنسيق مفتاح API غير صالح.",
+    inspectGeminiSaved = "تم حفظ مفتاح API.",
+    inspectGeminiSaveError = "تعذر حفظ مفتاح API.",
+    inspectGeminiCheckErrorTitle = "المفتاح غير صالح أو غير متاح",
+    inspectGeminiBackToInstruction = "التالي",
+    inspectGeminiKeyFoundInserted = "تم العثور على المفتاح وإدخاله",
+    inspectVisualSearchToolbarTitle = "البحث البصري",
+    inspectSegmentMoviesTv = "أفلام/تلفاز",
+    inspectImageFormatsHint = "JPEG وPNG حتى 10MB",
+    inspectPoweredByFooter = "مدعوم بمحرك VETRO VISION",
+    sortSheetTitle = "الترتيب حسب",
+    sortSheetSubtitle = "نظّم مجموعتك",
+    sortApply = "تطبيق الترتيب",
+    sortSubtitleRating = "الأفضل أداءً",
+    sortSubtitleEpisodes = "المسلسلات الأطول",
+    sortSubtitleTitle = "أبجديًا",
+    sortSubtitleGenres = "نوع الفئة",
+    sortTileEpisodesTitle = "الحلقات",
+    sortOrderAscending = "تصاعدي",
+    sortOrderDescending = "تنازلي",
+    cdSort = "ترتيب",
+    cdNotifications = "الإشعارات",
+    addEditCoverPlaceholderTitle = "لا يوجد غلاف بعد",
+    addEditCoverPlaceholderSubtitle = "اختر صورة من معرضك — ملصقًا أو لقطة.",
+    addEditCoverPlaceholderButton = "إضافة غلاف",
+    addEditSectionTitle = "عنوان الأنمي",
+    addEditSectionEpisodes = "الحلقات المشاهدة",
+    addEditSectionQuickSelect = "اختيار سريع",
+    addEditSectionFormat = "فئة الصيغة",
+    addEditSectionRating = "التقييم",
+    addEditSectionComment = "التعليق",
+    addEditTitlePlaceholder = "أدخل اسم العنوان...",
+    addEditEpisodesPlaceholder = "00",
+    addEditFormatAnimeTitle = "مسلسلات الأنمي",
+    addEditFormatAnimeSubtitle = "إصدارات مستمرة أو موسمية",
+    addEditFormatMoviesTitle = "أفلام",
+    addEditFormatMoviesSubtitle = "أعمال سينمائية طويلة",
+    addEditFormatSeriesTitle = "مسلسلات",
+    addEditFormatSeriesSubtitle = "صيغ بث تقليدية",
+    nottifTileSyncTitle = "المزامنة",
+    nottifServiceShikimori = "Shikimori",
+    nottifServiceMal = "MAL",
+    nottifServiceAnilist = "AniList",
+    malSyncPlaceholderBody = "MyAnimeList يعمل… نظريًا\nفي الواقع، قد تختلف النتائج.\nنحن نراقب النبض — إنه متوقف تمامًا",
+    nottifServiceActionDialogMessage = "اختر إجراءً",
+    nottifServiceActionPull = "استيراد (Pull)",
+    nottifServiceActionPush = "تصدير (Push)",
+    nottifServiceActionSync = "مزامنة",
+    listSyncLoadingDefaultMessage = "جارٍ المزامنة…",
+    listSyncLoadingSubtitle = "تتم مزامنة النظام",
+    listSyncLoadingFooter = "يرجى عدم إغلاق التطبيق حتى تنتهي العملية",
+    splashStorageMigrationTitle = "جارٍ تحسين التخزين…",
+    splashStorageMigrationSubtitle = "جارٍ نقل البيانات إلى تخزين آمن. قد يستغرق هذا لحظة.",
+    splashJsonMigrationTitle = "جارٍ التحسين…",
+    splashJsonMigrationSubtitle = "جارٍ تكييف البيانات مع الإصدار الجديد. سيستغرق هذا بضع ثوانٍ.",
+    splashLegacyFolderTitle = "استيراد الأغلفة",
+    splashLegacyFolderSubtitle = "اختر مجلد Documents/Vetro (أو Vetro/collection) لاستيراد صور الأغلفة القديمة.",
+    splashLegacyFolderAction = "اختيار مجلد",
+    splashLegacyFolderSkip = "تخطي",
+)
+
 fun appLocale(language: AppLanguage): java.util.Locale = when (language) {
     AppLanguage.RU -> java.util.Locale.forLanguageTag("ru")
     AppLanguage.EN -> java.util.Locale.US
+    AppLanguage.AR -> java.util.Locale.forLanguageTag("ar")
 }
 
 fun formatApkMegabytesNumber(bytes: Long, language: AppLanguage): String {
@@ -531,6 +787,7 @@ fun formatApkSizeLabel(bytes: Long?, language: AppLanguage, sizeUnit: String): S
 fun getStrings(lang: AppLanguage): UiStrings = when(lang) {
     AppLanguage.RU -> RussianStrings
     AppLanguage.EN -> EnglishStrings
+    AppLanguage.AR -> ArabicStrings
 }
 
 private val RussianNotificationStrings = NotificationStrings(
@@ -577,17 +834,40 @@ private val EnglishNotificationStrings = NotificationStrings(
     nottifSyncChipTotal = "Total",
 )
 
+private val ArabicNotificationStrings = NotificationStrings(
+    updatesTitle = "التحديثات",
+    updatesChecking = "جارٍ التحقق من واجهات API (AniList وShikimori وTMDB)...\nقد يستغرق ذلك بعض الوقت.",
+    updatesUpToDate = "كل شيء لديك محدّث!",
+    nottifCheckUpdatesCd = "التحقق من تحديثات الحلقات",
+    nottifNewEpisodesFormat = "+%d حلقة جديدة",
+    notifChannelName = "حلقات جديدة",
+    notifChannelDesc = "إشعارات عن الحلقات التي صدرت حديثًا",
+    notifUpdateTitleFormat = "حلقة جديدة: %s",
+    notifUpdateBodyFormat = "صدرت حلقات جديدة: %1\$d → %2\$d حلقة",
+    notifGroupSummaryFormat = "حلقات جديدة: %d",
+    notifMangaChannelName = "فصول جديدة",
+    notifMangaChannelDesc = "إشعارات عن فصول المانغا التي صدرت حديثًا",
+    notifMangaTitleFormat = "فصل جديد: %s",
+    notifMangaBodyFormat = "+%1\$d فصل · الأحدث هو %2\$s",
+    notifMangaBodyCountFormat = "فصول جديدة: %d",
+    notifMangaGroupSummaryFormat = "فصول جديدة: %d",
+    nottifSyncChipSynced = "تمت المزامنة",
+    nottifSyncChipErrors = "أخطاء",
+    nottifSyncChipTotal = "المجموع",
+)
+
 fun getNotificationStrings(lang: AppLanguage): NotificationStrings = when (lang) {
     AppLanguage.RU -> RussianNotificationStrings
     AppLanguage.EN -> EnglishNotificationStrings
+    AppLanguage.AR -> ArabicNotificationStrings
 }
 
 /** Язык интерфейса по системной локали: ru → RU, иначе EN. */
 fun systemAppLanguage(): AppLanguage =
-    if (java.util.Locale.getDefault().language.equals("ru", ignoreCase = true)) {
-        AppLanguage.RU
-    } else {
-        AppLanguage.EN
+    when (java.util.Locale.getDefault().language.lowercase()) {
+        "ru" -> AppLanguage.RU
+        "ar" -> AppLanguage.AR
+        else -> AppLanguage.EN
     }
 
 /** Отдельно от [UiStrings]: у data class уже ~251 поле, лимит JVM — 255 параметров конструктора. */
@@ -633,9 +913,24 @@ private val EnglishDevRepairDbStrings = DevRepairDbStrings(
     logShareTitle = "Share database repair log",
 )
 
+private val ArabicDevRepairDbStrings = DevRepairDbStrings(
+    title = "إصلاح قاعدة البيانات",
+    subtitle = "فحص المجموعة وجلب البيانات الناقصة من API",
+    contentDescription = "إصلاح قاعدة البيانات",
+    resultTemplate = "تم: أُصلح %1${'$'}d من %2${'$'}d، وتُخطّي %3${'$'}d، وفشل %4${'$'}d",
+    resultNothing = "انتهى الفحص: كل الإدخالات تبدو مكتملة",
+    resultFailed = "تعذّر تشغيل إصلاح قاعدة البيانات",
+    logDialogTitle = "انتهى الإصلاح",
+    logDialogMessage = "إنشاء سجل نصي لهذا الفحص؟ يمكنك مشاركته عبر Telegram أو البريد الإلكتروني أو تطبيق آخر.",
+    logDialogCreate = "إنشاء",
+    logDialogCancel = "إلغاء",
+    logShareTitle = "مشاركة سجل إصلاح قاعدة البيانات",
+)
+
 fun getDevRepairDbStrings(lang: AppLanguage): DevRepairDbStrings = when (lang) {
     AppLanguage.RU -> RussianDevRepairDbStrings
     AppLanguage.EN -> EnglishDevRepairDbStrings
+    AppLanguage.AR -> ArabicDevRepairDbStrings
 }
 
 /** Отдельно от [UiStrings]: лимит JVM — 255 параметров конструктора. Строки «Дубляж названий». */
@@ -685,9 +980,25 @@ private val EnglishTitleDubbingStrings = TitleDubbingStrings(
     noAiCancel = "Later",
 )
 
+private val ArabicTitleDubbingStrings = TitleDubbingStrings(
+    title = "دبلجة العناوين",
+    subtitle = "جلب العناوين الإنجليزية من واجهات API وترجمة الباقي بالذكاء الاصطناعي",
+    contentDescription = "دبلجة العناوين",
+    runningTemplate = "الدبلجة: %1${'$'}d من %2${'$'}d",
+    resultTemplate = "تم: مُلئ %1${'$'}d من %2${'$'}d عنوانًا",
+    resultNothing = "كل العناوين مملوءة بالفعل",
+    resultNoneFilled = "تعذّر ملء أي عناوين (لم تُرجع API/AI أي عنوان إنجليزي). شغّل الدبلجة مرة أخرى",
+    resultFailed = "تعذّر تشغيل دبلجة العناوين",
+    noAiTitle = "الذكاء الاصطناعي غير متصل",
+    noAiMessage = "بعض العناوين لم تُوجد في قواعد البيانات — وترجمتها تحتاج إلى مزوّد ذكاء اصطناعي متصل. هل تتصل الآن؟",
+    noAiConnect = "توصيل الذكاء الاصطناعي",
+    noAiCancel = "لاحقًا",
+)
+
 fun getTitleDubbingStrings(lang: AppLanguage): TitleDubbingStrings = when (lang) {
     AppLanguage.RU -> RussianTitleDubbingStrings
     AppLanguage.EN -> EnglishTitleDubbingStrings
+    AppLanguage.AR -> ArabicTitleDubbingStrings
 }
 
 /** Отдельно от [UiStrings]: лимит JVM — 255 параметров конструктора. Строки «Обогащение коллекции». */
@@ -739,9 +1050,26 @@ private val EnglishCollectionEnrichmentStrings = CollectionEnrichmentStrings(
     overflowStart = "Start",
 )
 
+private val ArabicCollectionEnrichmentStrings = CollectionEnrichmentStrings(
+    cardTitle = "إثراء المجموعة",
+    cardSubtitle = "جلب البيانات والعناوين الناقصة",
+    sheetTitle = "إثراء المجموعة",
+    fullTitle = "الإثراء الكامل",
+    fullSubtitle = "مرور واحد: فحص المجموعة كاملة وملء الفجوات عبر واجهات API والذكاء الاصطناعي",
+    fullRunningFields = "جارٍ الإثراء: الحقول…",
+    fullRunningTitlesTemplate = "العناوين: %1${'$'}d من %2${'$'}d",
+    liveTitle = "الصيانة المباشرة",
+    liveSubtitle = "ملء ما ينقص تدريجيًا في الخلفية، حتى عندما يكون التطبيق مغلقًا",
+    overflowTitle = "فجوات كثيرة جدًا",
+    overflowMessageTemplate = "إدخالات ببيانات غير مكتملة: %1${'$'}d. نوصي بتشغيل الإثراء الكامل أولًا.",
+    overflowCancel = "إلغاء",
+    overflowStart = "بدء",
+)
+
 fun getCollectionEnrichmentStrings(lang: AppLanguage): CollectionEnrichmentStrings = when (lang) {
     AppLanguage.RU -> RussianCollectionEnrichmentStrings
     AppLanguage.EN -> EnglishCollectionEnrichmentStrings
+    AppLanguage.AR -> ArabicCollectionEnrichmentStrings
 }
 
 /**
@@ -771,9 +1099,17 @@ private val EnglishPlayerSettingsStrings = PlayerSettingsStrings(
     autoNextSubtitle = "Start the next episode when the current one ends. When off, the player stops on the last frame",
 )
 
+private val ArabicPlayerSettingsStrings = PlayerSettingsStrings(
+    autoSkipTitle = "التخطي التلقائي",
+    autoSkipSubtitle = "تخطي شارات البداية والنهاية والملخصات بصمت. عند الإيقاف، يعرض المشغّل زر «تخطي» بدلًا من ذلك",
+    autoNextTitle = "الحلقة التالية",
+    autoNextSubtitle = "بدء الحلقة التالية عند انتهاء الحالية. عند الإيقاف، يتوقف المشغّل عند الإطار الأخير",
+)
+
 fun getPlayerSettingsStrings(lang: AppLanguage): PlayerSettingsStrings = when (lang) {
     AppLanguage.RU -> RussianPlayerSettingsStrings
     AppLanguage.EN -> EnglishPlayerSettingsStrings
+    AppLanguage.AR -> ArabicPlayerSettingsStrings
 }
 
 /** Строки блока «Где смотреть» (иконки-ссылки на одобренные сайты). */
@@ -782,9 +1118,15 @@ data class WebLinksStrings(
     val empty: String,
 )
 
+private val ArabicWebLinksStrings = WebLinksStrings(
+    sheetTitle = "أين تشاهد",
+    empty = "لم يُعثر على شيء",
+)
+
 fun getWebLinksStrings(lang: AppLanguage): WebLinksStrings = when (lang) {
     AppLanguage.RU -> WebLinksStrings(sheetTitle = "Где смотреть", empty = "Ничего не найдено")
     AppLanguage.EN -> WebLinksStrings(sheetTitle = "Where to watch", empty = "Nothing found")
+    AppLanguage.AR -> ArabicWebLinksStrings
 }
 
 /** Отдельно от [UiStrings]: лимит JVM — 255 параметров конструктора. Строки экрана AI Connect (BYOK). */
@@ -848,9 +1190,30 @@ private val EnglishAiConnectStrings = AiConnectStrings(
     doneButton = "Done",
 )
 
+private val ArabicAiConnectStrings = AiConnectStrings(
+    tileTitle = "AI Connect",
+    tileSubtitle = "أحضر مفتاح الذكاء الاصطناعي الخاص بك (BYOK)",
+    sheetTitle = "AI Connect",
+    sheetSubtitle = "الصق مفتاح API — وسيُكتشف المزوّد تلقائيًا",
+    inputPlaceholder = "مفتاح API",
+    connectButton = "توصيل",
+    getApiKey = "الحصول على مفتاح API",
+    storageHint = "يُشفَّر المفتاح ويُحفظ على هذا الجهاز، ويُزامَن مع حسابك.",
+    statusDetecting = "جارٍ اكتشاف المزوّد…",
+    statusValidating = "جارٍ التحقق من المفتاح…",
+    statusError = "تعذّر اكتشاف المزوّد أو أن المفتاح غير صالح",
+    connectedLabel = "متصل",
+    emptyHint = "لا يوجد مزوّدون متصلون بعد",
+    removeCd = "إزالة",
+    showKeyCd = "إظهار المفتاح",
+    hideKeyCd = "إخفاء المفتاح",
+    doneButton = "تم",
+)
+
 fun getAiConnectStrings(lang: AppLanguage): AiConnectStrings = when (lang) {
     AppLanguage.RU -> RussianAiConnectStrings
     AppLanguage.EN -> EnglishAiConnectStrings
+    AppLanguage.AR -> ArabicAiConnectStrings
 }
 
 /** Отдельно от [UiStrings]: лимит JVM — 255 параметров конструктора. */
@@ -914,9 +1277,30 @@ private val EnglishWelcomeStrings = WelcomeStrings(
     resetPasswordErrorFormat = "Error: %1\$s",
 )
 
+private val ArabicWelcomeStrings = WelcomeStrings(
+    appSubtitle = "مدير مجموعة الأنمي والمانغا الأمثل لك",
+    supabaseBadge = "حساب Supabase",
+    supabaseHint = "سجّل الدخول بـ Supabase لمزامنة مجموعتك عبر الأجهزة",
+    signInGoogle = "تسجيل الدخول بـ Google",
+    signInGithub = "تسجيل الدخول بـ GitHub",
+    orContinueWith = "أو تابع بـ",
+    emailLabel = "البريد الإلكتروني",
+    passwordLabel = "كلمة المرور",
+    forgotPassword = "نسيت كلمة المرور؟",
+    signInButton = "تسجيل الدخول",
+    continueGuest = "المتابعة كضيف",
+    privacyNote = "لا نشارك بياناتك مع أطراف ثالثة ونستخدم التشفير",
+    oauthPasswordHint = "سجّلت الدخول بـ Google أو GitHub من قبل؟ سجّل الدخول بالطريقة نفسها أولًا، ثم عيّن كلمة مرور في إعدادات الحساب.",
+    enterEmailFirst = "أدخل بريدك الإلكتروني أولًا",
+    loginFailedFormat = "فشل تسجيل الدخول: %1\$s",
+    resetPasswordSuccessFormat = "إذا كان الحساب موجودًا، فقد أُرسل بريد إعادة تعيين كلمة المرور إلى %1\$s",
+    resetPasswordErrorFormat = "خطأ: %1\$s",
+)
+
 fun getWelcomeStrings(lang: AppLanguage): WelcomeStrings = when (lang) {
     AppLanguage.RU -> RussianWelcomeStrings
     AppLanguage.EN -> EnglishWelcomeStrings
+    AppLanguage.AR -> ArabicWelcomeStrings
 }
 
 data class AddEditCommentStrings(
@@ -934,9 +1318,15 @@ private val EnglishAddEditCommentStrings = AddEditCommentStrings(
     placeholder = "Your comment...",
 )
 
+private val ArabicAddEditCommentStrings = AddEditCommentStrings(
+    addButton = "إضافة تعليق",
+    placeholder = "تعليقك...",
+)
+
 fun getAddEditCommentStrings(lang: AppLanguage): AddEditCommentStrings = when (lang) {
     AppLanguage.RU -> RussianAddEditCommentStrings
     AppLanguage.EN -> EnglishAddEditCommentStrings
+    AppLanguage.AR -> ArabicAddEditCommentStrings
 }
 
 data class CloudSyncPillStrings(
@@ -946,9 +1336,12 @@ data class CloudSyncPillStrings(
 private val RussianCloudSyncPillStrings = CloudSyncPillStrings(label = "Синх.")
 private val EnglishCloudSyncPillStrings = CloudSyncPillStrings(label = "Sync")
 
+private val ArabicCloudSyncPillStrings = CloudSyncPillStrings(label = "مزامنة")
+
 fun getCloudSyncPillStrings(lang: AppLanguage): CloudSyncPillStrings = when (lang) {
     AppLanguage.RU -> RussianCloudSyncPillStrings
     AppLanguage.EN -> EnglishCloudSyncPillStrings
+    AppLanguage.AR -> ArabicCloudSyncPillStrings
 }
 
 /** Отдельно от [UiStrings] (лимит 255 параметров): шторка «Поддержать Vetro» с маскотом AnimD. */
@@ -981,7 +1374,17 @@ private val EnglishSupportStrings = SupportStrings(
     later = "Not now",
 )
 
+private val ArabicSupportStrings = SupportStrings(
+    title = "هل يعجبك Vetro؟",
+    body = "Vetro مشروع مستقل. إذا أعجبك استخدامه، ففكّر في دعم تطويره أو منحه نجمة على GitHub.",
+    bodyDonateOnly = "Vetro مشروع مستقل. إذا أعجبك استخدامه، ففكّر في دعم تطويره.",
+    donate = "دعم التطوير",
+    github = "نجمة على GitHub",
+    later = "ليس الآن",
+)
+
 fun getSupportStrings(lang: AppLanguage): SupportStrings = when (lang) {
     AppLanguage.RU -> RussianSupportStrings
     AppLanguage.EN -> EnglishSupportStrings
+    AppLanguage.AR -> ArabicSupportStrings
 }

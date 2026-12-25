@@ -70,7 +70,7 @@ fun bookMenuStrings(language: AppLanguage): BookMenuStrings = when (language) {
         noText = "Текста этой книги в каталоге пока нет",
         noAudio = "Аудиокнигу этой книги пока не нашли",
     )
-    AppLanguage.EN -> BookMenuStrings(
+    AppLanguage.EN, AppLanguage.AR -> BookMenuStrings(
         more = "More",
         markListened = "Mark as listened",
         markNotListened = "Mark as not listened",

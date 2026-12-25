@@ -91,7 +91,7 @@ class AnimeNotifierImpl(
         val body = if (episodeLabel != null) {
             when (language) {
                 AppLanguage.RU -> "Вышло: $episodeLabel"
-                AppLanguage.EN -> "Out now: $episodeLabel"
+                AppLanguage.EN, AppLanguage.AR -> "Out now: $episodeLabel"
             }
         } else {
             String.format(

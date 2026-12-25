@@ -82,7 +82,7 @@ class MangaDexRemoteDataSource(
     private fun Map<String, String>.preferred(language: AppLanguage): String? {
         val ordered = when (language) {
             AppLanguage.RU -> listOf("ru", "en", "ja-ro")
-            AppLanguage.EN -> listOf("en", "ja-ro", "ru")
+            AppLanguage.EN, AppLanguage.AR -> listOf("en", "ja-ro", "ru")
         }
         return ordered.firstNotNullOfOrNull { this[it]?.takeIf(String::isNotBlank) }
             ?: values.firstOrNull { it.isNotBlank() }

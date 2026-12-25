@@ -550,7 +550,7 @@ private fun secretCardState(
     imagePath: String?,
 ): AnimeCardState {
     val title = when (language) {
-        AppLanguage.EN -> anime.titleEn?.takeIf { it.isNotBlank() } ?: anime.title
+        AppLanguage.EN, AppLanguage.AR -> anime.titleEn?.takeIf { it.isNotBlank() } ?: anime.title
         AppLanguage.RU -> anime.titleRu?.takeIf { it.isNotBlank() } ?: anime.title
     }
     return AnimeCardState(

@@ -142,7 +142,7 @@ private fun favoriteMenuStrings(language: AppLanguage): FavoriteMenuStrings = wh
         snark = "Больше не любимое?",
         confirm = "Убрать",
     )
-    AppLanguage.EN -> FavoriteMenuStrings(
+    AppLanguage.EN, AppLanguage.AR -> FavoriteMenuStrings(
         snark = "Not a favorite anymore?",
         confirm = "Remove",
     )
