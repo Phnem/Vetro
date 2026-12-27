@@ -31,9 +31,13 @@ data class NarrationJob(
     /** Заполняются, когда готовая озвучка подключена к книге. */
     val narrationId: String? = null,
     val variantId: String? = null,
+    /** Только для озвучки на ПК: задание на компьютере и чем он сейчас занят. */
+    val remoteId: String? = null,
+    val stage: String? = null,
+    val downloadPercent: Int? = null,
 ) {
     enum class Status { QUEUED, RUNNING, WAITING, FAILED, DONE }
-    enum class Problem { KEY, CREDITS, LIMIT, NETWORK, REJECTED, STORAGE }
+    enum class Problem { KEY, CREDITS, LIMIT, NETWORK, REJECTED, STORAGE, UNPAIRED, OFFLINE, PC }
 
     val fraction: Float get() = if (totalChars <= 0) 0f else (doneChars.toFloat() / totalChars).coerceIn(0f, 1f)
 }

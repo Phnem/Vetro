@@ -10,6 +10,9 @@ package com.example.myapplication.audiobooks.narration
 enum class NarrationEngine(val model: String, val maxChunkChars: Int) {
     GEMINI("gemini-3.8-flash-tts", 3_000),
     OPENROUTER("heygen/heygen-voice-1-turbo", 4_000),
+
+    /** Vetro Mind на ПК пользователя. Куски короткие: локальная модель читает по предложению-два. */
+    PC("Qwen3-TTS-12Hz-1.7B-Base", 350),
 }
 
 /** Голос из каталога провайдера. */
@@ -47,11 +50,14 @@ object NarrationEstimate {
         NarrationEngine.OPENROUTER -> chars * 4.0 / 1_000_000
         // Аудио: 25 токенов в секунду по $18 за миллион; текст: ~4 символа на токен по $1.
         NarrationEngine.GEMINI -> audioSeconds(chars) * 25 * 18.0 / 1_000_000 + chars / 4 * 1.0 / 1_000_000
+        NarrationEngine.PC -> 0.0
     }
 
     /** Время обработки до первых замеров; дальше считается по факту. */
     fun processingSeconds(engine: NarrationEngine, chars: Int): Long = when (engine) {
         NarrationEngine.OPENROUTER -> audioSeconds(chars) * 8 / 60
         NarrationEngine.GEMINI -> audioSeconds(chars) / 5
+        // Зависит от видеокарты; настоящую оценку пришлёт ПК после замера.
+        NarrationEngine.PC -> audioSeconds(chars) / 2
     }
 }

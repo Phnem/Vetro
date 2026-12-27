@@ -2,6 +2,7 @@ package com.example.myapplication.audiobooks.narration
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -9,11 +10,18 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import ai.vetro.net.VetroTunnelNative
 import com.example.myapplication.audiobooks.data.AudiobookRepository
 import com.example.myapplication.audiobooks.data.OpenedBook
 import com.example.myapplication.audiobooks.domain.model.NarrationId
 import com.example.myapplication.audiobooks.domain.model.WorkId
 import com.example.myapplication.audiobooks.domain.source.ManifestResolver
+import com.example.myapplication.audiobooks.narration.vca.VcaClient
+import com.example.myapplication.audiobooks.narration.vca.VcaException
+import com.example.myapplication.audiobooks.narration.vca.VcaHost
+import com.example.myapplication.audiobooks.narration.vca.VcaHostStore
+import com.example.myapplication.audiobooks.narration.vca.VcaQrCode
+import com.example.myapplication.audiobooks.narration.vca.VcaRunner
 import com.example.myapplication.data.ai.AiApiStyle
 import com.example.myapplication.data.ai.byok.ByokConnector
 import com.example.myapplication.data.ai.byok.ByokRoute
@@ -25,9 +33,13 @@ import com.example.myapplication.utils.runSuspendCatching
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Книга, для которой заказывают озвучку. */
 data class NarrationTarget(
@@ -45,11 +57,12 @@ sealed interface NarrationTextResult {
     data object Unreadable : NarrationTextResult
 }
 
+/** Чем кончилось сканирование кода с экрана Vetro Mind. */
+enum class PcPairing { PAIRED, BAD_CODE, EXPIRED, UNREACHABLE }
+
 /**
- * Озвучка книги ключом пользователя: текст → план → фоновая работа → озвучка в библиотеке.
- *
- * VETRO-TAIL[narration-pc]: второй исполнитель задания — Vetro Mind на ПК (режим VCA), контракт в
- * docs/audiobook-narration.md.
+ * Озвучка книги: текст → план → фоновая работа → озвучка в библиотеке. Исполнитель — провайдер по ключу
+ * пользователя или его ПК с Vetro Mind (режим VCA, см. docs/audiobook-narration.md).
  */
 class NarrationManager(
     private val context: Context,
@@ -60,8 +73,48 @@ class NarrationManager(
     private val repository: AudiobookRepository,
     private val resolver: ManifestResolver,
     private val files: NarrationFilesSource,
+    private val pcHosts: VcaHostStore,
+    private val pcClient: VcaClient,
+    private val pcRunner: VcaRunner,
 ) {
     val jobs: StateFlow<Map<String, NarrationJob>> = store.jobs
+
+    private val cleanup = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Есть ли в этой сборке и на этом телефоне модуль связи с ПК. */
+    val pcSupported: Boolean get() = VetroTunnelNative.available
+
+    /** Сопряжённый ПК. Читает шифрованное хранилище — не на главном потоке. */
+    fun pcHost(): VcaHost? = pcHosts.load()
+
+    suspend fun pairPc(qrText: String): PcPairing {
+        val qr = VcaQrCode.parse(qrText) ?: return PcPairing.BAD_CODE
+        return try {
+            val device = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+            val host = pcClient.pair(qr, device)
+            withContext(Dispatchers.IO) { pcHosts.save(host) }
+            PcPairing.PAIRED
+        } catch (e: VcaException) {
+            if (e.kind == VcaException.Kind.UNREACHABLE) PcPairing.UNREACHABLE else PcPairing.EXPIRED
+        }
+    }
+
+    suspend fun forgetPc() = withContext(Dispatchers.IO) { pcHosts.clear() }
+
+    /** false — сопряжения уже нет. */
+    suspend fun startOnPc(target: NarrationTarget, text: NarrationTextResult.Ready): Boolean {
+        withContext(Dispatchers.IO) { pcHosts.load() } ?: return false
+        remove(target.workId)
+        create(target, text, NarrationEngine.PC, voice = PC_VOICE, profileId = "", eta = { null })
+        enqueue(target.workId)
+        return true
+    }
+
+    /** Один проход озвучки на ПК для воркера. */
+    suspend fun narrateOnPc(host: VcaHost, job: NarrationJob, onProgress: (NarrationJob) -> Unit) {
+        val plan = store.plan(job.workId) ?: throw IOException("plan.json")
+        pcRunner.run(host, job, plan, files.folder(job.workId), onProgress)
+    }
 
     /** Подключения, у которых есть свой синтез речи. */
     fun routes(): Map<NarrationEngine, ByokRoute> {
@@ -151,6 +204,19 @@ class NarrationManager(
         val route = withContext(Dispatchers.IO) { routes()[engine] } ?: return false
         // Переозвучка поверх готовой: прежние файлы и вариант убираются.
         remove(target.workId)
+        create(target, text, engine, voice, route.profileId) { NarrationEstimate.processingSeconds(engine, it) }
+        enqueue(target.workId)
+        return true
+    }
+
+    private suspend fun create(
+        target: NarrationTarget,
+        text: NarrationTextResult.Ready,
+        engine: NarrationEngine,
+        voice: String,
+        profileId: String,
+        eta: (totalChars: Int) -> Long?,
+    ) {
         withContext(Dispatchers.IO) {
             val part = if (text.language == NarrationLanguage.RU) "Часть" else "Part"
             val chapters = NarrationText.chapters(text.document, engine.maxChunkChars) { "$part $it" }
@@ -164,15 +230,13 @@ class NarrationManager(
                     language = text.language,
                     engine = engine,
                     voice = voice,
-                    profileId = route.profileId,
+                    profileId = profileId,
                     totalChars = total,
-                    etaSeconds = NarrationEstimate.processingSeconds(engine, total),
+                    etaSeconds = eta(total),
                 ),
                 chapters,
             )
         }
-        enqueue(target.workId)
-        return true
     }
 
     /** Продолжить остановившееся: уже озвученные куски не оплачиваются повторно. */
@@ -196,6 +260,12 @@ class NarrationManager(
             resolver.invalidate(variant)
         }
         withContext(Dispatchers.IO) { store.delete(workId) }
+        val remoteId = job.remoteId ?: return
+        // Копию на ПК убираем вдогонку: выключенный компьютер не должен задерживать удаление на телефоне.
+        cleanup.launch {
+            val host = pcHosts.load() ?: return@launch
+            withTimeoutOrNull(DISCARD_TIMEOUT_MS) { pcRunner.discard(host, remoteId) }
+        }
     }
 
     /** Готовые главы → ещё одна озвучка книги. */
@@ -223,10 +293,12 @@ class NarrationManager(
     }
 
     private fun enqueue(workId: String) {
+        // ПК включают когда придётся: растущая вдвое пауза откладывала бы проверку на часы.
+        val policy = if (store.job(workId)?.engine == NarrationEngine.PC) BackoffPolicy.LINEAR else BackoffPolicy.EXPONENTIAL
         val request = OneTimeWorkRequestBuilder<NarrationWorker>()
             .setInputData(workDataOf(NarrationWorker.KEY_WORK_ID to workId))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
+            .setBackoffCriteria(policy, BACKOFF_SECONDS, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(workName(workId), ExistingWorkPolicy.REPLACE, request)
     }
@@ -239,5 +311,7 @@ class NarrationManager(
         const val MIN_BOOK_CHARS = 500
         const val MAX_PICKED_BYTES = 64L * 1024 * 1024
         const val BACKOFF_SECONDS = 60L
+        const val PC_VOICE = "Qwen3"
+        const val DISCARD_TIMEOUT_MS = 20_000L
     }
 }

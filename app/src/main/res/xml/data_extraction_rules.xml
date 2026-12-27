@@ -9,6 +9,7 @@
     <cloud-backup>
         <!-- Озвучка ИИ не влезает в лимит облачной копии; на новый телефон по кабелю переносится. -->
         <exclude domain="file" path="narrations/" />
+        <exclude domain="sharedpref" path="secure_vca_pc.xml" />
         <exclude domain="sharedpref" path="secure_byok_vault.xml" />
         <exclude domain="sharedpref" path="secure_ai_keys.xml" />
         <exclude domain="sharedpref" path="secure_gemini_prefs.xml" />
@@ -18,6 +19,7 @@
         <exclude domain="sharedpref" path="__androidx_security_crypto_encrypted_prefs__.xml" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="sharedpref" path="secure_vca_pc.xml" />
         <exclude domain="sharedpref" path="secure_byok_vault.xml" />
         <exclude domain="sharedpref" path="secure_ai_keys.xml" />
         <exclude domain="sharedpref" path="secure_gemini_prefs.xml" />

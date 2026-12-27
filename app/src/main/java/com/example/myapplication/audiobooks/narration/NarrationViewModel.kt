@@ -29,6 +29,13 @@ data class NarrationUiState(
     val engine: NarrationEngine? = null,
     val voice: String = "",
     val launchFailed: Boolean = false,
+    /** Озвучивает компьютер пользователя, а не провайдер по ключу. */
+    val onPc: Boolean = false,
+    val pcSupported: Boolean = false,
+    val pcName: String? = null,
+    val scanning: Boolean = false,
+    val pairing: Boolean = false,
+    val pairingProblem: PcPairing? = null,
 )
 
 /** Озвучка одной книги на её странице. */
@@ -50,7 +57,7 @@ class NarrationViewModel(
 
     /** [vetroId] — книга каталога с текстом, если такая нашлась. */
     fun open(vetroId: String?, preferredLanguage: String) {
-        _state.update { it.copy(open = true, launchFailed = false) }
+        _state.update { it.copy(open = true, launchFailed = false, pairingProblem = null) }
         refreshKeys()
         val current = _state.value
         if (job.value == null && !current.loading && current.text !is NarrationTextResult.Ready && vetroId != null) {
@@ -81,10 +88,21 @@ class NarrationViewModel(
     /** Ключи читаются из шифрованного хранилища — не на главном потоке. */
     private fun refreshKeys() {
         viewModelScope.launch {
-            val (engines, any) = withContext(Dispatchers.IO) { manager.routes().keys.toList() to manager.hasAnyKey() }
+            val (engines, any, pc) = withContext(Dispatchers.IO) {
+                Triple(manager.routes().keys.toList(), manager.hasAnyKey(), manager.pcHost())
+            }
             _state.update { s ->
                 val engine = s.engine?.takeIf { it in engines } ?: engines.firstOrNull()
-                s.copy(engines = engines, hasAnyKey = any, engine = engine, voice = voiceFor(engine, s.voice))
+                s.copy(
+                    engines = engines,
+                    hasAnyKey = any,
+                    engine = engine,
+                    voice = voiceFor(engine, s.voice),
+                    pcSupported = manager.pcSupported,
+                    pcName = pc?.hostName,
+                    // Ключа нет, а компьютер уже подключён — сразу открываем его.
+                    onPc = s.onPc || (engines.isEmpty() && pc != null),
+                )
             }
         }
     }
@@ -105,6 +123,43 @@ class NarrationViewModel(
         val engine = s.engine ?: return
         viewModelScope.launch {
             if (!manager.start(target, text, engine, s.voice)) refreshKeys()
+        }
+    }
+
+    fun selectPc(onPc: Boolean) = _state.update { it.copy(onPc = onPc, pairingProblem = null) }
+
+    fun scan() = _state.update { it.copy(scanning = true, pairingProblem = null) }
+
+    fun scanCancelled() = _state.update { it.copy(scanning = false) }
+
+    /** Код прочитан: сопрягаемся и, если текст книги уже готов, сразу отдаём её компьютеру. */
+    fun scanned(qrText: String, target: NarrationTarget) {
+        if (!_state.value.scanning) return
+        _state.update { it.copy(scanning = false, pairing = true) }
+        viewModelScope.launch {
+            val result = runSuspendCatching { manager.pairPc(qrText) }.getOrDefault(PcPairing.UNREACHABLE)
+            _state.update { it.copy(pairing = false, pairingProblem = result.takeIf { r -> r != PcPairing.PAIRED }) }
+            if (result != PcPairing.PAIRED) return@launch
+            refreshKeys()
+            val text = _state.value.text
+            when {
+                job.value?.engine == NarrationEngine.PC -> resume()
+                job.value == null && text is NarrationTextResult.Ready -> manager.startOnPc(target, text)
+            }
+        }
+    }
+
+    fun startOnPc(target: NarrationTarget) {
+        val text = _state.value.text as? NarrationTextResult.Ready ?: return
+        viewModelScope.launch {
+            if (!manager.startOnPc(target, text)) refreshKeys()
+        }
+    }
+
+    fun forgetPc() {
+        viewModelScope.launch {
+            manager.forgetPc()
+            _state.update { it.copy(pcName = null) }
         }
     }
 

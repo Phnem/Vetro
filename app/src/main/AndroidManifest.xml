@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Только чтобы прочитать QR с экрана Vetro Mind (озвучка книг на своём ПК). Без камеры приложение ставится. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- «Воспроизвести на…»: поиск телевизоров в локальной сети (SSDP). Обычные разрешения,
          без запроса у пользователя и без геолокации. -->

@@ -50,6 +50,7 @@ class NarrationTtsClient(private val http: HttpClient) {
         voice: String,
         text: String,
     ): TtsAudio = when (engine) {
+        NarrationEngine.PC -> error("PC narration runs through VcaRunner, not a cloud request")
         NarrationEngine.GEMINI -> {
             val response = send("$baseUrl/interactions", geminiBody(engine.model, voice, text), "x-goog-api-key", apiKey)
             parseWav(geminiAudio(response.bodyAsText()))

@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +40,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +59,7 @@ import com.example.myapplication.audiobooks.narration.NarrationTextResult
 import com.example.myapplication.audiobooks.narration.NarrationUiState
 import com.example.myapplication.audiobooks.narration.NarrationViewModel
 import com.example.myapplication.audiobooks.narration.NarrationVoices
+import com.example.myapplication.audiobooks.narration.PcPairing
 import com.example.myapplication.audiobooks.ui.home.OrangeButton
 import com.example.myapplication.ui.settings.AiConnectSheet
 import com.example.myapplication.ui.shared.components.MotionBottomSheet
@@ -66,6 +70,8 @@ import com.phnem.vetro.R
 
 /** В системном выборе не фильтруем по типу: у FB2 нет единого MIME, формат проверяется по содержимому. */
 private const val ANY_FILE = "*/*"
+
+private const val VETRO_MIND_RELEASES = "https://github.com/Phnem/VetroMind/releases"
 
 /**
  * Круг «Озвучить ИИ» в ряду действий. Пока книга озвучивается, вместо значка — заполняющееся
@@ -139,7 +145,8 @@ internal fun NarrationSheets(
     NarrationSheetHost(state.open, isDark, viewModel::close) {
         val job by viewModel.job.collectAsStateWithLifecycle()
         Column(
-            Modifier.padding(horizontal = 20.dp).padding(top = 28.dp).navigationBarsPadding().padding(bottom = 20.dp),
+            Modifier.verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp).padding(top = 28.dp).navigationBarsPadding().padding(bottom = 20.dp),
         ) {
             val onSurface = MaterialTheme.colorScheme.onSurface
             Text(strings.title, color = onSurface, fontFamily = SnProFamily, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -153,6 +160,10 @@ internal fun NarrationSheets(
                 SetupContent(state, strings, viewModel, target) { picker.launch(arrayOf(ANY_FILE)) }
             }
         }
+    }
+
+    if (state.scanning) {
+        VcaScanner(strings, onScanned = { viewModel.scanned(it, target) }, onDismiss = viewModel::scanCancelled)
     }
 
     NarrationSheetHost(state.connecting, isDark, viewModel::keyConnected) {
@@ -185,14 +196,30 @@ private fun JobContent(job: NarrationJob, state: NarrationUiState, strings: Narr
             Heading(strings.problem(job.problem))
             job.detail?.let { Note(it) }
             Note(strings.progress(percent, null))
-            Actions(strings.delete, viewModel::remove, strings.resume, viewModel::resume)
+            PairingState(state, strings)
+            if (job.problem == NarrationJob.Problem.UNPAIRED) {
+                Actions(strings.delete, viewModel::remove, strings.pcScan, viewModel::scan)
+            } else {
+                Actions(strings.delete, viewModel::remove, strings.resume, viewModel::resume)
+            }
         }
         else -> {
-            Heading(if (job.status == NarrationJob.Status.QUEUED) strings.queued else strings.running)
+            val onPc = job.engine == NarrationEngine.PC
+            Heading(
+                when {
+                    onPc -> strings.pcStage(job.stage, job.downloadPercent)
+                    job.status == NarrationJob.Status.QUEUED -> strings.queued
+                    else -> strings.running
+                },
+            )
             Note(strings.progress(percent, job.etaSeconds))
             if (job.status == NarrationJob.Status.WAITING) Note(strings.problem(job.problem))
-            Spacer(Modifier.height(16.dp))
-            TextAction(strings.cancel, Modifier.fillMaxWidth(), viewModel::remove)
+            if (onPc && job.status == NarrationJob.Status.WAITING) {
+                Actions(strings.cancel, viewModel::remove, strings.checkNow, viewModel::resume)
+            } else {
+                Spacer(Modifier.height(16.dp))
+                TextAction(strings.cancel, Modifier.fillMaxWidth(), viewModel::remove)
+            }
         }
     }
 }
@@ -207,6 +234,16 @@ private fun SetupContent(
     target: NarrationTarget,
     onPick: () -> Unit,
 ) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip(strings.byKey, !state.onPc) { viewModel.selectPc(false) }
+        Chip(strings.onPc, state.onPc) { viewModel.selectPc(true) }
+    }
+    Spacer(Modifier.height(14.dp))
+    if (state.onPc) {
+        PcContent(state, strings, viewModel, target, onPick)
+        return
+    }
+
     val engine = state.engine
     if (engine == null) {
         Note(if (state.hasAnyKey) strings.keyWithoutVoice else strings.needKey)
@@ -214,31 +251,9 @@ private fun SetupContent(
         OrangeButton(strings.addKey, Modifier.fillMaxWidth(), onClick = viewModel::connectKey)
         return
     }
-    if (state.loading) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(color = BrandOrange, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Note(strings.preparing)
-        }
-        return
-    }
-    val text = state.text as? NarrationTextResult.Ready
-    if (text == null) {
-        Note(
-            when (state.text) {
-                NarrationTextResult.WrongLanguage -> strings.wrongLanguage
-                NarrationTextResult.Unreadable -> strings.unreadable
-                else -> strings.noText
-            },
-        )
-        Spacer(Modifier.height(16.dp))
-        OrangeButton(strings.pickFile, Modifier.fillMaxWidth(), onClick = onPick)
-        return
-    }
+    val text = readyText(state, strings, onPick) ?: return
 
-    Fact(strings.textLanguage, if (text.language == NarrationLanguage.RU) strings.russian else strings.english)
-    Fact(strings.volume, strings.characters(text.chars))
-    Fact(strings.audio, strings.duration(NarrationEstimate.audioSeconds(text.chars)))
+    TextFacts(text, strings)
     Fact(strings.time, strings.duration(NarrationEstimate.processingSeconds(engine, text.chars)))
     Fact(strings.cost, strings.money(NarrationEstimate.costUsd(engine, text.chars)))
 
@@ -264,6 +279,91 @@ private fun SetupContent(
         Note(strings.geminiFree)
     }
     Actions(strings.otherFile, onPick, strings.start) { viewModel.start(target) }
+}
+
+/** Готовый текст книги или то, что мешает его получить, вместе с выбором своего файла. */
+@Composable
+private fun readyText(state: NarrationUiState, strings: NarrationStrings, onPick: () -> Unit): NarrationTextResult.Ready? {
+    if (state.loading) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(color = BrandOrange, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Note(strings.preparing)
+        }
+        return null
+    }
+    val text = state.text as? NarrationTextResult.Ready
+    if (text == null) {
+        Note(
+            when (state.text) {
+                NarrationTextResult.WrongLanguage -> strings.wrongLanguage
+                NarrationTextResult.Unreadable -> strings.unreadable
+                else -> strings.noText
+            },
+        )
+        Spacer(Modifier.height(16.dp))
+        OrangeButton(strings.pickFile, Modifier.fillMaxWidth(), onClick = onPick)
+    }
+    return text
+}
+
+@Composable
+private fun TextFacts(text: NarrationTextResult.Ready, strings: NarrationStrings) {
+    Fact(strings.textLanguage, if (text.language == NarrationLanguage.RU) strings.russian else strings.english)
+    Fact(strings.volume, strings.characters(text.chars))
+    Fact(strings.audio, strings.duration(NarrationEstimate.audioSeconds(text.chars)))
+}
+
+/** Озвучка на своём ПК: пока не подключён — инструкция и сканер, потом — книга и запуск. */
+@UnstableApi
+@Composable
+private fun PcContent(
+    state: NarrationUiState,
+    strings: NarrationStrings,
+    viewModel: NarrationViewModel,
+    target: NarrationTarget,
+    onPick: () -> Unit,
+) {
+    if (!state.pcSupported) {
+        Note(strings.pcUnsupported)
+        return
+    }
+    val computer = state.pcName
+    if (computer == null) {
+        val uriHandler = LocalUriHandler.current
+        Note(strings.pcIntro)
+        Spacer(Modifier.height(8.dp))
+        Note(VETRO_MIND_RELEASES)
+        PairingState(state, strings)
+        Actions(strings.pcDownload, { uriHandler.openUri(VETRO_MIND_RELEASES) }, strings.pcScan, viewModel::scan)
+        return
+    }
+    Fact(strings.pcComputer, computer)
+    PairingState(state, strings)
+    val text = readyText(state, strings, onPick)
+    if (text != null) {
+        TextFacts(text, strings)
+        Fact(strings.time, strings.pcTime)
+        Fact(strings.cost, strings.pcFree)
+        Spacer(Modifier.height(10.dp))
+        Note(strings.pcRoute)
+        Actions(strings.otherFile, onPick, strings.pcStart) { viewModel.startOnPc(target) }
+    }
+    Spacer(Modifier.height(8.dp))
+    TextAction(strings.pcRescan, Modifier.fillMaxWidth(), viewModel::scan)
+    TextAction(strings.pcForget, Modifier.fillMaxWidth(), viewModel::forgetPc)
+}
+
+@Composable
+private fun PairingState(state: NarrationUiState, strings: NarrationStrings) {
+    val problem = state.pairingProblem?.takeIf { it != PcPairing.PAIRED }
+    val message = when {
+        state.pairing -> strings.pcConnecting
+        problem != null -> strings.pairing(problem)
+        else -> return
+    }
+    Spacer(Modifier.height(10.dp))
+    Heading(message)
 }
 
 @Composable

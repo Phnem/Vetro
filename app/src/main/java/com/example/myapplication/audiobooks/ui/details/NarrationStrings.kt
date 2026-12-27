@@ -2,6 +2,7 @@ package com.example.myapplication.audiobooks.ui.details
 
 import com.example.myapplication.audiobooks.narration.NarrationEngine
 import com.example.myapplication.audiobooks.narration.NarrationJob
+import com.example.myapplication.audiobooks.narration.PcPairing
 import com.example.myapplication.network.AppLanguage
 import java.util.Locale
 
@@ -13,8 +14,8 @@ internal class NarrationStrings(language: AppLanguage) {
     val action = t("Озвучить ИИ", "Narrate with AI")
     val title = t("Озвучка ИИ", "AI narration")
     val hint = t(
-        "Книга озвучивается вашим ключом, готовое аудио сохраняется на телефоне.",
-        "The book is narrated with your own key; the audio is saved on the phone.",
+        "Книгу озвучит ваш ключ или ваш компьютер, готовое аудио сохранится на телефоне.",
+        "Your own key or your own computer narrates the book; the audio is saved on the phone.",
     )
     val preparing = t("Готовим текст книги…", "Preparing the book text…")
     val noText = t(
@@ -65,9 +66,71 @@ internal class NarrationStrings(language: AppLanguage) {
     val resume = t("Продолжить", "Continue")
     val launchFailed = t("Не удалось запустить плеер", "Could not start the player")
 
+    val byKey = t("По ключу", "With a key")
+    val onPc = t("На своём ПК", "On my PC")
+    val pcIntro = t(
+        "Бесплатно: книгу озвучит ваш компьютер (лучше с видеокартой).\n" +
+            "1. Скачайте на ПК Vetro Mind и запустите.\n" +
+            "2. Нажмите в нём «Озвучка книг для Vetro Collection».\n" +
+            "3. Наведите камеру телефона на QR-код.",
+        "Free: your own computer narrates the book (a graphics card helps).\n" +
+            "1. Download Vetro Mind on the PC and run it.\n" +
+            "2. Press the book narration button for Vetro Collection.\n" +
+            "3. Point the phone camera at the QR code.",
+    )
+    val pcDownload = t("Скачать Vetro Mind", "Get Vetro Mind")
+    val pcScan = t("Сканировать QR", "Scan the QR code")
+    val pcRescan = t("Подключить другой", "Connect another")
+    val pcScanHint = t("Наведите камеру на QR-код в Vetro Mind", "Point the camera at the QR code in Vetro Mind")
+    val pcCameraDenied = t("Чтобы прочитать код, нужна камера.", "The camera is needed to read the code.")
+    val pcAllowCamera = t("Разрешить камеру", "Allow the camera")
+    val pcConnecting = t("Подключаемся к компьютеру…", "Connecting to the computer…")
+    val pcComputer = t("Компьютер", "Computer")
+    val pcForget = t("Забыть этот компьютер", "Forget this computer")
+    val pcStart = t("Озвучить на ПК", "Narrate on the PC")
+    val pcTime = t("Посчитает компьютер после замера", "The computer will measure it")
+    val pcFree = t("Бесплатно", "Free")
+    val pcRoute = t(
+        "Книга и аудио идут по зашифрованному каналу. Вне домашней сети связь идёт через iroh или ваш релей " +
+            "Cloudflare, если он настроен в Vetro Mind.",
+        "The book and audio travel over an encrypted channel. Away from home the link goes through iroh or your " +
+            "Cloudflare relay if Vetro Mind has one.",
+    )
+    val pcUnsupported = t(
+        "В этой сборке нет модуля связи с компьютером: озвучка на ПК работает на 64-битных телефонах.",
+        "This build has no PC link module: narration on a PC needs a 64-bit phone.",
+    )
+    val checkNow = t("Проверить сейчас", "Check now")
+
+    fun pairing(result: PcPairing): String = when (result) {
+        PcPairing.PAIRED -> ""
+        PcPairing.BAD_CODE -> t("Это не код Vetro Mind.", "This is not a Vetro Mind code.")
+        PcPairing.EXPIRED -> t(
+            "Код устарел. Обновите QR на компьютере и отсканируйте снова.",
+            "The code expired. Refresh the QR on the computer and scan again.",
+        )
+        PcPairing.UNREACHABLE -> t(
+            "Не получилось достучаться до компьютера. Проверьте, что Vetro Mind запущен, и отсканируйте ещё раз.",
+            "Could not reach the computer. Check that Vetro Mind is running and scan again.",
+        )
+    }
+
+    /** Чем занят компьютер; значения — стадии задания в Vetro Mind. */
+    fun pcStage(stage: String?, downloadPercent: Int?): String = when (stage) {
+        "queued" -> t("Книга в очереди на компьютере", "Queued on the computer")
+        "preparing_engine" -> t("Компьютер готовит движок озвучки", "The computer is preparing the engine")
+        "downloading_model" -> t("Компьютер скачивает модель", "The computer is downloading the model") +
+            (downloadPercent?.let { " · $it%" } ?: "")
+        "measuring" -> t("Замеряем скорость компьютера", "Measuring the computer's speed")
+        "narrating" -> t("Озвучиваем на компьютере", "Narrating on the computer")
+        "done" -> t("Забираем главы на телефон", "Fetching the chapters")
+        else -> t("Отправляем книгу на компьютер", "Sending the book to the computer")
+    }
+
     fun service(engine: NarrationEngine): String = when (engine) {
         NarrationEngine.GEMINI -> "Google Gemini"
         NarrationEngine.OPENROUTER -> "OpenRouter · HeyGen"
+        NarrationEngine.PC -> "Vetro Mind · Qwen3-TTS"
     }
 
     fun characters(count: Int): String = String.format(Locale.US, "%,d", count).replace(',', ' ') + t(" зн.", " chars")
@@ -106,6 +169,15 @@ internal class NarrationStrings(language: AppLanguage) {
         NarrationJob.Problem.REJECTED -> t("Провайдер отклонил запрос.", "The provider rejected the request.")
         NarrationJob.Problem.STORAGE ->
             t("Не удалось сохранить аудио: проверьте свободное место.", "Could not save the audio: check free space.")
+        NarrationJob.Problem.UNPAIRED -> t(
+            "Компьютер больше не узнаёт телефон. Отсканируйте QR заново.",
+            "The computer no longer knows this phone. Scan the QR code again.",
+        )
+        NarrationJob.Problem.OFFLINE -> t(
+            "Компьютер не отвечает. Проверьте, что он включён и Vetro Mind запущен.",
+            "The computer is not responding. Check that it is on and Vetro Mind is running.",
+        )
+        NarrationJob.Problem.PC -> t("Компьютер не смог озвучить книгу.", "The computer could not narrate the book.")
         null -> ""
     }
 }

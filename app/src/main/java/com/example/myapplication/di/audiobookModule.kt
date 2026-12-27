@@ -212,9 +212,20 @@ val audiobookModule = module {
     // Озвучка ИИ ключом пользователя: задания и готовые главы лежат в filesDir/narrations.
     single { com.example.myapplication.audiobooks.narration.NarrationStore(File(androidContext().filesDir, "narrations")) }
     single { com.example.myapplication.audiobooks.narration.NarrationFilesSource(get()) }
+    // Озвучка на ПК пользователя (Vetro Mind, режим VCA): тот же клиент без редиректов, токен в шифрованном файле.
+    single<com.example.myapplication.audiobooks.narration.vca.VcaHostStore> {
+        com.example.myapplication.audiobooks.narration.vca.EncryptedVcaHostStore(androidContext())
+    }
+    single {
+        com.example.myapplication.audiobooks.narration.vca.VcaClient(
+            get(com.example.myapplication.network.di.BYOK_HTTP_CLIENT),
+            com.example.myapplication.audiobooks.narration.vca.TunnelVcaRoute(androidContext()),
+        )
+    }
+    single { com.example.myapplication.audiobooks.narration.vca.VcaRunner(get(), get()) }
     single {
         com.example.myapplication.audiobooks.narration.NarrationManager(
-            androidContext(), get(), get(), get(), get(), get(), get(), get(),
+            androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
         )
     }
     single {

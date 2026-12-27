@@ -8,6 +8,7 @@
     <!-- Озвучка ИИ — сотни мегабайт: с ней копия не влезла бы в лимит и не делалась бы вовсе. -->
     <exclude domain="file" path="narrations/" />
     <exclude domain="sharedpref" path="secure_byok_vault.xml" />
+    <exclude domain="sharedpref" path="secure_vca_pc.xml" />
     <exclude domain="sharedpref" path="secure_ai_keys.xml" />
     <exclude domain="sharedpref" path="secure_gemini_prefs.xml" />
     <exclude domain="sharedpref" path="secure_playback_sources.xml" />

@@ -93,3 +93,5 @@
 -keep,allowoptimization class com.squareup.zstd.** { public protected *; }
 -dontwarn uy.kohesive.injekt.**
 -dontwarn org.slf4j.**
+# Имя класса и методов зашиты в libvetro_tunnel.so (JNI из репозитория Vetro Mind).
+-keep class ai.vetro.net.VetroTunnelNative { *; }

@@ -35,6 +35,8 @@ coil = "3.3.0"
 media3 = "1.11.1"
 documentfile = "1.0.1"
 palette = "1.0.0"
+camerax = "1.4.2"
+zxing = "3.5.3"
 
 # --- Data & Network ---
 
@@ -117,6 +119,12 @@ androidx-graphics-path = { module = "androidx.graphics:graphics-path", version.r
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
 tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tinkAndroid" }
 work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "workManager" }
+
+# --- QR-сканер сопряжения с Vetro Mind ---
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 # --- OkHttp ---
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }

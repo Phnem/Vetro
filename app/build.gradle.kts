@@ -126,6 +126,9 @@ android {
     }
 
     sourceSets.getByName("main").java.srcDir(if (castEnabled) "src/cast/java" else "src/nocast/java")
+    // libvetro_tunnel.so из соседнего репозитория Vetro Mind (tools/vca/sync-tunnel.ps1), в git не лежит.
+    // Без неё сборка та же, только озвучка на ПК не предлагается.
+    if (file("src/tunnel/jniLibs").isDirectory) sourceSets.getByName("main").jniLibs.srcDir("src/tunnel/jniLibs")
     // Generated, checksummed local TitleMatch pack; a clone without it uses the existing fallback.
     sourceSets.getByName("main").assets.srcDir(rootProject.file(
         providers.gradleProperty("titleMatchAssetsDir").getOrElse("tools/titlematch/.cache/releases/current/android-assets")
@@ -283,6 +286,11 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     implementation(libs.tink.android)
     implementation(libs.backdrop)
+    // QR с экрана Vetro Mind (озвучка на своём ПК).
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
+    implementation(libs.zxing.core)
 
     // 5. AndroidX Core
     implementation(libs.androidx.core.ktx)

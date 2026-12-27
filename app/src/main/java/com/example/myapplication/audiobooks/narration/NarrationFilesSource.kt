@@ -33,7 +33,7 @@ class NarrationFilesSource(private val store: NarrationStore) : ManifestSource {
             tracks += AudioTrack(
                 index = index,
                 url = Uri.fromFile(file).toString(),
-                mimeType = "audio/mp4",
+                mimeType = if (file.extension == "opus") "audio/ogg" else "audio/mp4",
                 durationMs = duration,
                 sizeBytes = file.length(),
             )

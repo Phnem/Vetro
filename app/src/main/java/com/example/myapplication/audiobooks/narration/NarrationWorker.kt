@@ -13,6 +13,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.example.myapplication.network.di.BYOK_HTTP_CLIENT
 import com.phnem.vetro.R
+import com.example.myapplication.audiobooks.narration.vca.VcaException
 import io.ktor.client.HttpClient
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -35,6 +36,7 @@ class NarrationWorker(
     override suspend fun doWork(): Result {
         val workId = inputData.getString(KEY_WORK_ID) ?: return Result.failure()
         val job = store.job(workId) ?: return Result.success()
+        if (job.engine == NarrationEngine.PC) return narrateOnPc(job)
         val plan = store.plan(workId) ?: return stop(workId, NarrationJob.Problem.STORAGE, "plan.json")
         val route = manager.route(job.profileId) ?: return stop(workId, NarrationJob.Problem.KEY, null)
 
@@ -83,6 +85,48 @@ class NarrationWorker(
             }
         } catch (e: Exception) {
             Log.w(TAG, "Narration failed", e)
+            stop(workId, NarrationJob.Problem.STORAGE, e.message)
+        }
+    }
+
+    /** Синтез идёт на ПК: здесь только следим за ходом и забираем главы. */
+    private suspend fun narrateOnPc(job: NarrationJob): Result {
+        val workId = job.workId
+        val host = manager.pcHost() ?: return stop(workId, NarrationJob.Problem.UNPAIRED, null)
+        var percent = (job.fraction * 100).toInt()
+        promote(job, percent)
+        store.update(workId) { it.copy(status = NarrationJob.Status.RUNNING, problem = null, detail = null) }
+        return try {
+            manager.narrateOnPc(host, job) { updated ->
+                val now = (updated.fraction * 100).toInt()
+                if (now != percent) {
+                    percent = now
+                    notifications().notify(notificationId(workId), notification(updated, percent))
+                }
+            }
+            // Задание могли удалить, пока забирали последнюю главу.
+            if (store.job(workId) != null) {
+                manager.register(workId)
+                store.update(workId) { it.copy(status = NarrationJob.Status.DONE, doneChars = it.totalChars, etaSeconds = 0) }
+            }
+            Result.success()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: VcaException) {
+            when (e.kind) {
+                VcaException.Kind.UNPAIRED -> stop(workId, NarrationJob.Problem.UNPAIRED, null)
+                // Компьютер выключен или телефон вне связи: ждём сколько угодно.
+                VcaException.Kind.UNREACHABLE ->
+                    if (applicationContext.filesDir.usableSpace < MIN_FREE_BYTES) {
+                        stop(workId, NarrationJob.Problem.STORAGE, e.message)
+                    } else {
+                        later(workId, NarrationJob.Problem.OFFLINE, null, giveUp = false)
+                    }
+                VcaException.Kind.REJECTED, VcaException.Kind.GONE, VcaException.Kind.FAILED ->
+                    stop(workId, NarrationJob.Problem.PC, e.message)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "PC narration failed", e)
             stop(workId, NarrationJob.Problem.STORAGE, e.message)
         }
     }
