@@ -189,6 +189,18 @@ UPDATE audiobook_variant SET availability = :availability, last_verified_at = :v
 deleteChapters:
 DELETE FROM audiobook_chapter WHERE variant_id = ?;
 
+deleteVariant:
+DELETE FROM audiobook_variant WHERE variant_id = ?;
+
+deleteNarrationProgress:
+DELETE FROM audiobook_progress WHERE narration_id = ?;
+
+deleteNarration:
+DELETE FROM audiobook_narration WHERE narration_id = ?;
+
+clearSelectedNarration:
+UPDATE audiobook_work SET selected_narration_id = NULL WHERE selected_narration_id = ?;
+
 insertChapter:
 INSERT INTO audiobook_chapter(variant_id, idx, title, start_ms, duration_ms) VALUES ?;
 

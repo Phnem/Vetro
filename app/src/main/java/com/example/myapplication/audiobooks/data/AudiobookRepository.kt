@@ -389,6 +389,51 @@ class AudiobookRepository(
         }
     }
 
+    /**
+     * Озвучка, файлы которой лежат в приложении (сгенерированная ИИ): ещё одна озвучка того же
+     * произведения. Само произведение не переписывается. Источник — «локальный»: сайта у неё нет.
+     */
+    suspend fun attachFiles(
+        workId: WorkId,
+        variantId: VariantId,
+        narrator: String,
+        folderUri: String,
+        durationMs: Long?,
+        chapterCount: Int,
+    ): OpenedBook = io {
+        val narrators = listOf(narrator)
+        q.transactionWithResult {
+            val narrationId = q.variantById(variantId.value).executeAsOneOrNull()?.narration_id ?: NarrationId.new().value
+            q.upsertNarration(
+                Audiobook_narration(
+                    narration_id = narrationId, work_id = workId.value, cluster_fingerprint = fingerprint(narrators, "", ""),
+                    narrators_json = json.encodeToString(narrators), kind = "SOLO", duration_ms = durationMs,
+                    chapter_count = chapterCount.toLong(),
+                ),
+            )
+            q.upsertVariant(
+                Audiobook_variant(
+                    variant_id = variantId.value, narration_id = narrationId, source_id = LOCAL_SOURCE_ID,
+                    source_url = folderUri, duration_ms = durationMs, chapter_count = chapterCount.toLong(),
+                    availability = AVAILABLE, infrastructure = null, last_verified_at = nowMs(), user_pinned = 1,
+                ),
+            )
+            OpenedBook(workId, NarrationId(narrationId), variantId)
+        }
+    }
+
+    /** Удалённая сгенерированная озвучка: без файлов запись о ней только мешала бы. Книга остаётся. */
+    suspend fun removeFiles(variantId: VariantId) = io {
+        val narrationId = q.variantById(variantId.value).executeAsOneOrNull()?.narration_id ?: return@io
+        q.transaction {
+            q.deleteChapters(variantId.value)
+            q.deleteNarrationProgress(narrationId)
+            q.deleteVariant(variantId.value)
+            q.deleteNarration(narrationId)
+            q.clearSelectedNarration(narrationId)
+        }
+    }
+
     /** Своя книга по варианту: всё, что о ней известно в БД, — для страницы книги у папки без сайта. */
     suspend fun localBook(variantId: VariantId): LocalBookRecord? = io {
         val variant = q.variantById(variantId.value).executeAsOneOrNull() ?: return@io null

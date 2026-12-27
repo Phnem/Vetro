@@ -90,6 +90,8 @@ import com.example.myapplication.ui.details.DetailsMenuItem
 import com.example.myapplication.ui.details.DetailsOverflowMenu
 import com.example.myapplication.utils.Haptic
 import com.example.myapplication.audiobooks.data.LOCAL_SOURCE_ID
+import com.example.myapplication.audiobooks.narration.NarrationTarget
+import com.example.myapplication.audiobooks.narration.NarrationViewModel
 import com.example.myapplication.audiobooks.domain.source.SourceBook
 import com.example.myapplication.audiobooks.domain.source.SourceBookDetails
 import com.example.myapplication.network.AppLanguage
@@ -186,6 +188,11 @@ fun BookDetailsScreen(
         }
     }
 
+    // Озвучка ИИ — про произведение: появляется, как только страница узнала его id.
+    val workId = state.workId?.value
+    val narration: NarrationViewModel? = workId?.let { koinViewModel(key = "narration_$it") { parametersOf(it) } }
+    val narrationStrings = remember(language) { NarrationStrings(language) }
+
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
             HorizontalPager(
@@ -217,6 +224,14 @@ fun BookDetailsScreen(
                             }
                         },
                         onFavorite = viewModel::toggleFavorite,
+                        narration = {
+                            if (narration != null) {
+                                NarrationCircle(narration, isDark, narrationStrings) {
+                                    val textLanguage = if (BookNorm.hasCyrillic(shownTitle)) "ru" else "en"
+                                    narration.open(state.readId, textLanguage)
+                                }
+                            }
+                        },
                         onNarration = viewModel::selectNarration,
                         onOpenBook = onOpenBook,
                         onRetry = viewModel::retry,
@@ -291,6 +306,14 @@ fun BookDetailsScreen(
                 onGallery = { galleryPicker.launch("image/*") },
                 onDismiss = viewModel::closeSheet,
             )
+            if (narration != null) {
+                NarrationSheets(
+                    viewModel = narration,
+                    target = NarrationTarget(workId.orEmpty(), shownTitle, book?.authors.orEmpty(), shownCover),
+                    isDark = isDark,
+                    strings = narrationStrings,
+                )
+            }
         }
 
         val dockEffects = rememberAdaptiveGlassEffects(GlassPreset.CompactNav)
@@ -357,6 +380,8 @@ private fun InfoPage(
     onListen: () -> Unit,
     onRead: () -> Unit,
     onFavorite: () -> Unit,
+    /** Круг «Озвучить ИИ» в ряду действий. */
+    narration: @Composable () -> Unit,
     onNarration: (SourceBook) -> Unit,
     onOpenBook: (SourceBook) -> Unit,
     onRetry: () -> Unit,
@@ -442,6 +467,7 @@ private fun InfoPage(
                         modifier = Modifier.weight(1f).graphicsLayer { alpha = if (state.readId != null) 1f else 0.4f },
                     )
                     ListenCircle(isDark, if (resume) strings.resume else strings.listen, onListen)
+                    narration()
                     FavoriteCircle(favorite, isDark, strings.favorite, onFavorite)
                 }
                 when {

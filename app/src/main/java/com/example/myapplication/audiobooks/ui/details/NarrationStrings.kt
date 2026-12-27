@@ -1,0 +1,111 @@
+package com.example.myapplication.audiobooks.ui.details
+
+import com.example.myapplication.audiobooks.narration.NarrationEngine
+import com.example.myapplication.audiobooks.narration.NarrationJob
+import com.example.myapplication.network.AppLanguage
+import java.util.Locale
+
+/** Строки озвучки ИИ. Отдельным классом: в общий набор строк новые поля не добавляются. */
+internal class NarrationStrings(language: AppLanguage) {
+    private val ru = language == AppLanguage.RU
+    private fun t(russian: String, english: String) = if (ru) russian else english
+
+    val action = t("Озвучить ИИ", "Narrate with AI")
+    val title = t("Озвучка ИИ", "AI narration")
+    val hint = t(
+        "Книга озвучивается вашим ключом, готовое аудио сохраняется на телефоне.",
+        "The book is narrated with your own key; the audio is saved on the phone.",
+    )
+    val preparing = t("Готовим текст книги…", "Preparing the book text…")
+    val noText = t(
+        "Текста этой книги в каталоге нет. Загрузите свой файл: EPUB, FB2 или TXT, на русском или английском.",
+        "The catalog has no text for this book. Add your own EPUB, FB2 or TXT file in Russian or English.",
+    )
+    val wrongLanguage = t(
+        "Озвучиваются только русские и английские книги. Выберите другой файл.",
+        "Only Russian and English books can be narrated. Choose another file.",
+    )
+    val unreadable = t(
+        "Не получилось прочитать текст. Нужен EPUB, FB2 или TXT (PDF не подходит).",
+        "The text could not be read. Use EPUB, FB2 or TXT (PDF will not work).",
+    )
+    val pickFile = t("Выбрать файл книги", "Choose a book file")
+    val otherFile = t("Другой файл", "Another file")
+    val needKey = t(
+        "Нужен ключ с озвучкой: Google Gemini или OpenRouter.",
+        "You need a key with speech support: Google Gemini or OpenRouter.",
+    )
+    val keyWithoutVoice = t(
+        "У подключённого ключа нет озвучки по API. Добавьте ключ OpenRouter или Google Gemini.",
+        "Your connected key has no speech API. Add an OpenRouter or Google Gemini key.",
+    )
+    val addKey = t("Добавить ключ", "Add a key")
+    val textLanguage = t("Язык", "Language")
+    val russian = t("Русский", "Russian")
+    val english = t("Английский", "English")
+    val volume = t("Объём", "Length")
+    val audio = t("Звука получится", "Audio")
+    val time = t("Займёт примерно", "Takes about")
+    val cost = t("Стоимость примерно", "Estimated cost")
+    val engine = t("Сервис", "Service")
+    val voice = t("Голос", "Voice")
+    val geminiFree = t(
+        "На бесплатном тарифе Google лимиты маленькие: озвучка может растянуться на несколько дней, а данные " +
+            "Google может использовать для улучшения своих продуктов.",
+        "Google's free tier has small limits: narration may take days, and Google may use the data to improve " +
+            "its products.",
+    )
+    val start = t("Начать озвучку", "Start narrating")
+    val running = t("Озвучиваем", "Narrating")
+    val queued = t("Ждём сеть", "Waiting for network")
+    val done = t("Озвучка готова", "Narration is ready")
+    val listen = t("Слушать", "Listen")
+    val delete = t("Удалить", "Delete")
+    val cancel = t("Отменить", "Cancel")
+    val resume = t("Продолжить", "Continue")
+    val launchFailed = t("Не удалось запустить плеер", "Could not start the player")
+
+    fun service(engine: NarrationEngine): String = when (engine) {
+        NarrationEngine.GEMINI -> "Google Gemini"
+        NarrationEngine.OPENROUTER -> "OpenRouter · HeyGen"
+    }
+
+    fun characters(count: Int): String = String.format(Locale.US, "%,d", count).replace(',', ' ') + t(" зн.", " chars")
+
+    fun duration(seconds: Long): String {
+        val minutes = ((seconds + 59) / 60).coerceAtLeast(1)
+        return if (minutes < 60) "$minutes ${t("мин", "min")}"
+        else "${minutes / 60} ${t("ч", "h")} ${minutes % 60} ${t("мин", "min")}"
+    }
+
+    /** Подпись внутри кольца: минуты, а от ста минут — часы. */
+    fun ring(seconds: Long): String {
+        val minutes = ((seconds + 59) / 60).coerceAtLeast(1)
+        return if (minutes < 100) "$minutes${t("м", "m")}" else "${(minutes + 30) / 60}${t("ч", "h")}"
+    }
+
+    fun money(usd: Double): String = if (usd < 0.01) "< $0.01" else String.format(Locale.US, "$%.2f", usd)
+
+    fun progress(percent: Int, eta: Long?): String {
+        if (eta == null || eta <= 0) return "$percent%"
+        return "$percent% · " + t("ещё ${duration(eta)}", "${duration(eta)} left")
+    }
+
+    fun problem(problem: NarrationJob.Problem?): String = when (problem) {
+        NarrationJob.Problem.KEY -> t("Ключ не подошёл или отключён.", "The key was rejected or removed.")
+        NarrationJob.Problem.CREDITS -> t(
+            "На балансе ключа не хватает денег. Пополните и нажмите «Продолжить» — готовое не пропадёт.",
+            "The key is out of credits. Top up and continue; finished parts are kept.",
+        )
+        NarrationJob.Problem.LIMIT -> t(
+            "Лимит провайдера. Продолжим сами, когда он обновится.",
+            "Provider limit reached. It will continue by itself.",
+        )
+        NarrationJob.Problem.NETWORK ->
+            t("Провайдер не отвечает. Попробуем ещё раз.", "The provider is not responding. It will retry.")
+        NarrationJob.Problem.REJECTED -> t("Провайдер отклонил запрос.", "The provider rejected the request.")
+        NarrationJob.Problem.STORAGE ->
+            t("Не удалось сохранить аудио: проверьте свободное место.", "Could not save the audio: check free space.")
+        null -> ""
+    }
+}

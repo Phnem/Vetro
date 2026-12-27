@@ -209,9 +209,18 @@ val audiobookModule = module {
             File(androidContext().filesDir, "audiobooks/recovered_chapters.json"),
         )
     }
+    // Озвучка ИИ ключом пользователя: задания и готовые главы лежат в filesDir/narrations.
+    single { com.example.myapplication.audiobooks.narration.NarrationStore(File(androidContext().filesDir, "narrations")) }
+    single { com.example.myapplication.audiobooks.narration.NarrationFilesSource(get()) }
+    single {
+        com.example.myapplication.audiobooks.narration.NarrationManager(
+            androidContext(), get(), get(), get(), get(), get(), get(), get(),
+        )
+    }
     single {
         ManifestResolver(
-            sources = get<List<AudiobookSource>>(named(SOURCES)) + get<LocalFolderSource>(),
+            sources = get<List<AudiobookSource>>(named(SOURCES)) + get<LocalFolderSource>() +
+                get<com.example.myapplication.audiobooks.narration.NarrationFilesSource>(),
             chapterOverride = get<com.example.myapplication.audiobooks.chapters.RecoveredChapterStore>(),
         )
     }
@@ -330,6 +339,9 @@ val audiobookModule = module {
         )
     }
     viewModel { BooksHomeViewModel(get(), get(), get(), get(), get(), get(named("settings"))) }
+    viewModel { (workId: String) ->
+        com.example.myapplication.audiobooks.narration.NarrationViewModel(workId, get(), get())
+    }
     viewModel { (source: String, key: String, title: String) ->
         BookDetailsViewModel(
             source, key, title, get(named(SOURCES)), get(), get(), get(),
