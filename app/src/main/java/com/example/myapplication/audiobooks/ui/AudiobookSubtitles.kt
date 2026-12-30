@@ -132,7 +132,7 @@ internal fun subtitleStrings(language: AppLanguage): SubtitleStrings = when (lan
         syncingOverlay = "Синхронизация текста…",
         menuValue = { when (it) { AudiobookSubtitleMode.OFF -> "Выкл"; AudiobookSubtitleMode.BOOK_TEXT -> "Текст книги"; AudiobookSubtitleMode.DEVICE -> "На устройстве" } },
     )
-    AppLanguage.EN -> SubtitleStrings(
+    AppLanguage.EN, AppLanguage.AR -> SubtitleStrings(
         title = "Subtitles",
         off = "Off",
         bookText = "Book text",

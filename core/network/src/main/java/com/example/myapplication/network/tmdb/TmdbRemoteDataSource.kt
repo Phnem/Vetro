@@ -228,7 +228,7 @@ class TmdbRemoteDataSource(private val client: HttpClient) {
 
 private fun AppLanguage.tmdbLocale(): String = when (this) {
     AppLanguage.RU -> "ru-RU"
-    AppLanguage.EN -> "en-US"
+    AppLanguage.EN, AppLanguage.AR -> "en-US"
 }
 
 private fun String.toLocalDateOrNull(): LocalDate? = try {

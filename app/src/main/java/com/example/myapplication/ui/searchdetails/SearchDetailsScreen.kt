@@ -108,7 +108,7 @@ fun SearchDetailsScreen(
     val nameDrop = remember { NameDropState() }
 
     val title = when (language) {
-        AppLanguage.EN -> result.titleEn?.takeIf { it.isNotBlank() } ?: result.title
+        AppLanguage.EN, AppLanguage.AR -> result.titleEn?.takeIf { it.isNotBlank() } ?: result.title
         AppLanguage.RU -> result.titleRu?.takeIf { it.isNotBlank() } ?: result.title
     }
 

@@ -64,13 +64,13 @@ class VetroApiService(
                 }
                 val query = request.title.trim()
                 when (request.language) {
-                    AppLanguage.EN -> fetchMangaDetailsEn(query)
+                    AppLanguage.EN, AppLanguage.AR -> fetchMangaDetailsEn(query)
                     AppLanguage.RU -> shikimori.fetchAnimeDetails(query).getOrNull()
                         ?: aniList.fetchAnimeDetails(query).getOrNull()
                 }
             } else {
                 when (request.language) {
-                    AppLanguage.EN -> fetchAnimeDetailsEn(
+                    AppLanguage.EN, AppLanguage.AR -> fetchAnimeDetailsEn(
                         request.anilistId,
                         request.malId,
                         request.shikimoriId,
@@ -540,7 +540,7 @@ class VetroApiService(
             {
                 when (language) {
                     AppLanguage.RU -> anilibria.searchAnime(query, 10).getOrNull().orEmpty()
-                    AppLanguage.EN -> kitsu.searchAnime(query, 10).getOrNull().orEmpty()
+                    AppLanguage.EN, AppLanguage.AR -> kitsu.searchAnime(query, 10).getOrNull().orEmpty()
                 }
             },
         )

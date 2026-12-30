@@ -293,13 +293,17 @@ private fun SheetBody(modifier: Modifier, content: @Composable () -> Unit) {
 
 /** Язык: вместо одинаковых глобусов — сам код языка. */
 @Composable
-internal fun LanguageSheet(title: String, russian: Boolean, isDark: Boolean, onSelect: (russian: Boolean) -> Unit) {
+internal fun LanguageSheet(title: String, language: com.example.myapplication.network.AppLanguage, isDark: Boolean, onSelect: (com.example.myapplication.network.AppLanguage) -> Unit) {
     SheetBody(Modifier) {
         SheetHeader(title)
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Redesign.Gap)) {
-            listOf(Triple("EN", "English", false), Triple("RU", "Русский", true)).forEach { (code, name, isRu) ->
-                val selected = russian == isRu
-                ChoiceCard(name, null, selected, isDark, { onSelect(isRu) }) {
+            listOf(
+                Triple("EN", "English", com.example.myapplication.network.AppLanguage.EN),
+                Triple("RU", "Русский", com.example.myapplication.network.AppLanguage.RU),
+                Triple("AR", "العربية", com.example.myapplication.network.AppLanguage.AR),
+            ).forEach { (code, name, lang) ->
+                val selected = language == lang
+                ChoiceCard(name, null, selected, isDark, { onSelect(lang) }) {
                     val fill by animateColorAsState(
                         if (selected) BrandOrange else Redesign.inset(isDark), MotionTokens.springSurface(), label = "langFill",
                     )

@@ -179,7 +179,7 @@ fun playerStrings(language: AppLanguage): PlayerStrings = when (language) {
         recoveryPill = { n -> ruPlural(n, "$n глава найдена", "$n главы найдено", "$n глав найдено") },
         russian = true,
     )
-    AppLanguage.EN -> PlayerStrings(
+    AppLanguage.EN, AppLanguage.AR -> PlayerStrings(
         collapse = "Collapse player",
         more = "More",
         play = "Play",

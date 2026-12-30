@@ -553,7 +553,7 @@ fun SettingsScreen(
                                         iconRes = R.drawable.hugeicon_language,
                                         help = SettingHelpBinding(SettingHelpIds.LANGUAGE),
                                         iconWell = false,
-                                        value = if (uiState.language == AppLanguage.RU) "Русский" else "English",
+                                        value = when (uiState.language) { AppLanguage.RU -> "Русский"; AppLanguage.AR -> "العربية"; AppLanguage.EN -> "English" },
                                         showChevron = true,
                                         onClick = { performHaptic(view, Haptic.Light); activeSheet = SettingsOverlaySheet.Picker("lang") },
                                     )
@@ -987,11 +987,11 @@ fun SettingsScreen(
                     }
                     newDesign && activeSheet == SettingsOverlaySheet.Picker("lang") -> LanguageSheet(
                         title = strings.languageCardTitle,
-                        russian = uiState.language == AppLanguage.RU,
+                        language = uiState.language,
                         isDark = isDark,
-                        onSelect = { russian ->
+                        onSelect = { lang ->
                             performHaptic(view, Haptic.Light)
-                            viewModel.setLanguage(if (russian) AppLanguage.RU else AppLanguage.EN)
+                            viewModel.setLanguage(lang)
                             activeSheet = null
                         },
                     )
@@ -1008,13 +1008,14 @@ fun SettingsScreen(
                         options = listOf(
                             IosSelectionOption("English", Icons.Outlined.Language, IconLanguage),
                             IosSelectionOption("Русский", Icons.Outlined.Language, IconLanguage),
+                            IosSelectionOption("العربية", Icons.Outlined.Language, IconLanguage),
                         ),
-                        selectedIndex = if (uiState.language == AppLanguage.RU) 1 else 0,
+                        selectedIndex = when (uiState.language) { AppLanguage.RU -> 1; AppLanguage.AR -> 2; AppLanguage.EN -> 0 },
                         isDark = isDark,
                         cardCornerRadius = 22.dp,
                         onSelect = { i ->
                             performHaptic(view, Haptic.Light)
-                            viewModel.setLanguage(if (i == 1) AppLanguage.RU else AppLanguage.EN)
+                            viewModel.setLanguage(when (i) { 1 -> AppLanguage.RU; 2 -> AppLanguage.AR; else -> AppLanguage.EN })
                             activeSheet = null
                         },
                     )

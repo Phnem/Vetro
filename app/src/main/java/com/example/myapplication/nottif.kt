@@ -462,7 +462,7 @@ private fun formatSyncDateLine(
     } else {
         val locale = when (language) {
             AppLanguage.RU -> java.util.Locale.forLanguageTag("ru")
-            AppLanguage.EN -> Locale.ENGLISH
+            AppLanguage.EN, AppLanguage.AR -> Locale.ENGLISH
         }
         SimpleDateFormat("MMM d", locale).format(Date(ts))
             .replaceFirstChar { ch -> if (ch.isLowerCase()) ch.titlecase(locale) else ch.toString() }

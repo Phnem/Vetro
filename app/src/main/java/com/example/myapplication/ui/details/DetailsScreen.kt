@@ -239,7 +239,7 @@ fun DetailsScreen(
     StatusBarIconsOverArt(statusBarOverArt)
 
     val displayTitle = when (language) {
-        AppLanguage.EN -> current.titleEn?.takeIf { it.isNotBlank() } ?: current.title
+        AppLanguage.EN, AppLanguage.AR -> current.titleEn?.takeIf { it.isNotBlank() } ?: current.title
         AppLanguage.RU -> current.titleRu?.takeIf { it.isNotBlank() } ?: current.title
     }
     // Аниме без единого id, по названию которого ничего не нашлось: предлагаем выбрать тайтл прямо тут.

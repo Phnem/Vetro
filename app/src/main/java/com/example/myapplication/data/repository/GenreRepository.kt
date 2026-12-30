@@ -63,7 +63,7 @@ class GenreRepository {
             ?: allGenres.firstOrNull { it.en.equals(trimmed, ignoreCase = true) }
         return when (lang) {
             com.example.myapplication.network.AppLanguage.RU -> def?.ru ?: trimmed
-            com.example.myapplication.network.AppLanguage.EN -> def?.en ?: trimmed
+            com.example.myapplication.network.AppLanguage.EN, com.example.myapplication.network.AppLanguage.AR -> def?.en ?: trimmed
         }
     }
 }

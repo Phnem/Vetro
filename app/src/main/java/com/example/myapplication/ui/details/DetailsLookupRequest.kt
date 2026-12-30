@@ -11,7 +11,7 @@ internal fun Anime.toDetailsLookupRequest(language: AppLanguage): DetailsLookupR
     DetailsLookupRequest(
         title = when (language) {
             AppLanguage.RU -> titleRu?.takeIf(String::isNotBlank) ?: title
-            AppLanguage.EN -> titleEn?.takeIf(String::isNotBlank) ?: title
+            AppLanguage.EN, AppLanguage.AR -> titleEn?.takeIf(String::isNotBlank) ?: title
         },
         language = language,
         isManga = mediaType == MediaType.MANGA,

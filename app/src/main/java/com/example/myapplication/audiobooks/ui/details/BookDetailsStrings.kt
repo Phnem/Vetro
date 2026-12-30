@@ -88,7 +88,7 @@ fun bookDetailsStrings(language: AppLanguage): BookDetailsStrings = when (langua
         back = "Назад",
         nowListening = "сейчас",
     )
-    AppLanguage.EN -> BookDetailsStrings(
+    AppLanguage.EN, AppLanguage.AR -> BookDetailsStrings(
         listen = "Listen",
         resume = "Resume",
         chapters = "Chapters",

@@ -76,7 +76,7 @@ fun booksHomeStrings(language: AppLanguage): BooksHomeStrings = when (language) 
         shelfFailed = "Источник не ответил · нажмите, чтобы повторить",
         close = "Закрыть",
     )
-    AppLanguage.EN -> BooksHomeStrings(
+    AppLanguage.EN, AppLanguage.AR -> BooksHomeStrings(
         title = "Books",
         inProgress = { n -> if (n == 1) "1 book in progress" else "$n books in progress" },
         thisWeek = { "This week: $it" },

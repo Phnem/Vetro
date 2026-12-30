@@ -146,7 +146,7 @@ internal fun AiringProgressSection(
 ) {
     val label = when (language) {
         com.example.myapplication.network.AppLanguage.RU -> "Прогресс"
-        com.example.myapplication.network.AppLanguage.EN -> "Progress"
+        com.example.myapplication.network.AppLanguage.EN, com.example.myapplication.network.AppLanguage.AR -> "Progress"
     }
     // Оценка по курам — приём для сезонов аниме: у манги число глав либо известно из оглавления,
     // либо неизвестно вовсе, и выдумывать знаменатель нельзя.
@@ -595,7 +595,7 @@ fun AnimeCardBody(
                             Text(
                                 text = when (state.language) {
                                     com.example.myapplication.network.AppLanguage.RU -> "Edit"
-                                    com.example.myapplication.network.AppLanguage.EN -> "Edit"
+                                    com.example.myapplication.network.AppLanguage.EN, com.example.myapplication.network.AppLanguage.AR -> "Edit"
                                 },
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.Bold,

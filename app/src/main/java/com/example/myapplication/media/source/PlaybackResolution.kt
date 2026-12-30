@@ -107,12 +107,12 @@ object PlaybackRoutingPolicy {
     fun route(mediaType: MediaType, language: AppLanguage): PlaybackRoute = when (mediaType) {
         MediaType.ANIME -> when (language) {
             AppLanguage.RU -> PlaybackRoute.AnimeRu
-            AppLanguage.EN -> PlaybackRoute.AnimeEn
+            AppLanguage.EN, AppLanguage.AR -> PlaybackRoute.AnimeEn
         }
 
         MediaType.MOVIE, MediaType.SERIES -> when (language) {
             AppLanguage.RU -> PlaybackRoute.MovieSeriesRu
-            AppLanguage.EN -> PlaybackRoute.MovieSeriesEn
+            AppLanguage.EN, AppLanguage.AR -> PlaybackRoute.MovieSeriesEn
         }
 
         MediaType.MANGA, MediaType.GAME -> PlaybackRoute.None

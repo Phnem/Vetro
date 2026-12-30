@@ -67,7 +67,7 @@ object TitleEnrichmentRules {
                 if (name.isEmpty()) return null
                 if (seasonal) "$name 1 сезон трейлер на русском" else "$name трейлер на русском"
             }
-            AppLanguage.EN -> {
+            AppLanguage.EN, AppLanguage.AR -> {
                 val name = (anime.titleEn?.takeIf { it.isNotBlank() } ?: anime.title).trim()
                 if (name.isEmpty()) return null
                 if (seasonal) "$name season 1 official trailer" else "$name official trailer"

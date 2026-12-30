@@ -269,11 +269,11 @@ fun HomeScreen(
             // Название по выбранному языку: EN → английское, RU → русское.
             // Замена, а не вторая строка; при отсутствии перевода — исходный title.
             val displayTitle = when (currentLanguage) {
-                AppLanguage.EN -> anime.titleEn?.takeIf { it.isNotBlank() } ?: anime.title
+                AppLanguage.EN, AppLanguage.AR -> anime.titleEn?.takeIf { it.isNotBlank() } ?: anime.title
                 AppLanguage.RU -> anime.titleRu?.takeIf { it.isNotBlank() } ?: anime.title
             }
             val links = when (currentLanguage) {
-                AppLanguage.EN -> webLinksEntry?.enLinks
+                AppLanguage.EN, AppLanguage.AR -> webLinksEntry?.enLinks
                 AppLanguage.RU -> webLinksEntry?.ruLinks
             }.orEmpty()
             AnimeCardState(

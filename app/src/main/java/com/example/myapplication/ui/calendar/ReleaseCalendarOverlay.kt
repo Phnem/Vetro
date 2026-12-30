@@ -550,7 +550,7 @@ private fun DayCards(
                         id = release.animeId,
                         title = anime?.let {
                             when (language) {
-                                AppLanguage.EN -> it.titleEn?.takeIf(String::isNotBlank)
+                                AppLanguage.EN, AppLanguage.AR -> it.titleEn?.takeIf(String::isNotBlank)
                                 AppLanguage.RU -> it.titleRu?.takeIf(String::isNotBlank)
                             } ?: it.title
                         } ?: release.title,

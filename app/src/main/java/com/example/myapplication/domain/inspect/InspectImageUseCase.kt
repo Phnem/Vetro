@@ -64,7 +64,7 @@ class InspectImageUseCase(
         appLanguage: AppLanguage,
     ): List<ApiSearchResult> {
         return when (appLanguage) {
-            AppLanguage.EN -> {
+            AppLanguage.EN, AppLanguage.AR -> {
                 val trace = traceMoe.search(imageBytes, traceContentType, withAnilistInfo = false).getOrThrow()
                 val item = animeRepository.mediaByAnilistId(trace.anilistId).getOrThrow()
                     ?: error("AniList: media not found for id ${trace.anilistId}")

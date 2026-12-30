@@ -119,5 +119,5 @@ private val englishAudiobookStrings = AudiobookStrings(
 
 fun getAudiobookStrings(language: AppLanguage): AudiobookStrings = when (language) {
     AppLanguage.RU -> russianAudiobookStrings
-    AppLanguage.EN -> englishAudiobookStrings
+    AppLanguage.EN, AppLanguage.AR -> englishAudiobookStrings
 }

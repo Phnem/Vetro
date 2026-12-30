@@ -135,7 +135,7 @@ class ShikimoriRemoteDataSource(
         val russianVal = russian?.takeIf { it.isNotBlank() }
         val (title, altTitle) = when (language) {
             AppLanguage.RU -> (russianVal ?: nameVal) to (if (russianVal != null) nameVal else null)
-            AppLanguage.EN -> nameVal to russianVal
+            AppLanguage.EN, AppLanguage.AR -> nameVal to russianVal
         }
         return ApiSearchResult(
             title = title,
