@@ -42,11 +42,11 @@ class BooksHomeViewModel(
 
     // The first value is read before the page is drawn. Starting from `false` showed the old flat books
     // for a moment and then swapped them for the new ones as soon as DataStore answered.
-    val newBooks = settings.data.map { it[DevPreferencesKeys.NEW_BOOKS] ?: false }
+    val newBooks = settings.data.map { it[DevPreferencesKeys.NEW_BOOKS] ?: true }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
-            runBlocking(Dispatchers.IO) { settings.data.first()[DevPreferencesKeys.NEW_BOOKS] ?: false },
+            runBlocking(Dispatchers.IO) { settings.data.first()[DevPreferencesKeys.NEW_BOOKS] ?: true },
         )
 
     init {

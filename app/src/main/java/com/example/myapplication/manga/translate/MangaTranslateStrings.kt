@@ -38,7 +38,7 @@ data class MangaTranslateStrings(
     val failedTitle: String,
     val failedBody: String,
     val close: String,
-    /** "42 из 128 МБ" */
+    /** "42 из 34 МБ" */
     val sizeOf: (done: String, total: String) -> String,
     /** Единица размера и скорости: "МБ", "МБ/с". */
     val megabyte: String,
@@ -58,7 +58,7 @@ private val RU = MangaTranslateStrings(
     noAiKey = "Нужен подключённый ИИ-провайдер. Добавьте свой ключ в AI Connect, и пункт станет доступен.",
     downloading = { "Загрузка моделей… $it%" },
     downloadFailed = "Не удалось скачать модели. Нажмите, чтобы повторить.",
-    modelsSize = "Модели распознавания (≈128 МБ) скачаются один раз при включении.",
+    modelsSize = "Модели распознавания (≈34 МБ) скачаются один раз при включении.",
     readerTranslating = "ИИ переводит страницу…",
     readerFailed = "Не получилось перевести страницу",
     readerNoKey = "Подключите ИИ-ключ, чтобы переводить главы",
@@ -101,7 +101,7 @@ private val EN = MangaTranslateStrings(
     noAiKey = "Needs a connected AI provider. Add your own key in AI Connect and this option unlocks.",
     downloading = { "Downloading models… $it%" },
     downloadFailed = "Could not download the models. Tap to retry.",
-    modelsSize = "Recognition models (about 128 MB) download once when you switch this on.",
+    modelsSize = "Recognition models (about 34 MB) download once when you switch this on.",
     readerTranslating = "AI is translating the page…",
     readerFailed = "Could not translate this page",
     readerNoKey = "Connect an AI key to translate chapters",

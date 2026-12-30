@@ -100,7 +100,7 @@ private fun mergeSettingsUi(
         devFullBleedCards = prefs[DevPreferencesKeys.FULL_BLEED_CARDS] ?: true,
         devNewDesign = prefs[DevPreferencesKeys.NEW_DESIGN] ?: true,
         devExperimentalGrid = prefs[DevPreferencesKeys.EXPERIMENTAL_GRID] ?: true,
-        devNewBooks = prefs[DevPreferencesKeys.NEW_BOOKS] ?: false,
+        devNewBooks = prefs[DevPreferencesKeys.NEW_BOOKS] ?: true,
         devLegacySplash = prefs[DevPreferencesKeys.LEGACY_SPLASH] ?: false,
         devAlphaUpdates = com.example.myapplication.domain.settings.AppReleaseVersionComparer.alphaChannelOn(
             prefs[DevPreferencesKeys.ALPHA_UPDATES], com.phnem.vetro.BuildConfig.VERSION_NAME,

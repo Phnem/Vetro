@@ -31,7 +31,7 @@ data class MangaTranslateUi(
 
 /**
  * Выключатель автоперевода. Включается только при [Availability.Available]; включение сразу тянет
- * модели (~128 МБ), а выключение их не трогает - повторное включение мгновенно.
+ * модели (~34 МБ), а выключение их не трогает - повторное включение мгновенно.
  */
 class MangaTranslateSettings(
     private val dataStore: DataStore<Preferences>,

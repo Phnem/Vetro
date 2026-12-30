@@ -55,8 +55,8 @@ class TranslatedPageDeviceTest {
 
         val log = StringBuilder()
         val opened = PageAnalyzerFactory.open(
-            TranslationModels.detectorFile(models), TranslationModels.encoderFile(models),
-            TranslationModels.decoderFile(models), TranslationModels.vocabFile(models),
+            TranslationModels.detectorFile(models), TranslationModels.linesFile(models),
+            TranslationModels.textFile(models), TranslationModels.dictionaryFile(models),
         )
         opened.use {
             val t0 = System.nanoTime()

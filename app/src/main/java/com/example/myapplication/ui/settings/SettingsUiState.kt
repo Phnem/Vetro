@@ -31,7 +31,7 @@ data class SettingsUiState(
     /** Новый дизайн, см. `DevPreferencesKeys.NEW_DESIGN`. */
     val devNewDesign: Boolean = true,
     val devExperimentalGrid: Boolean = true,
-    val devNewBooks: Boolean = false,
+    val devNewBooks: Boolean = true,
     /** Старая заставка («переливание») вместо новой анимации логотипа, см. `DevPreferencesKeys.LEGACY_SPLASH`. */
     val devLegacySplash: Boolean = false,
     /** Альфа-канал обновлений, см. `DevPreferencesKeys.ALPHA_UPDATES`. */

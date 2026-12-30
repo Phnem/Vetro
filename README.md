@@ -33,7 +33,7 @@ Vetro is an Android media library. Build a personal collection, follow new episo
 
 Vetro does not host any media. It connects to catalogues and sources that you choose, including your own servers.
 
-> **Latest release:** [`v3.8.12-Beta`](https://github.com/Phnem/Vetro/releases/tag/v3.8.12-Beta), with a new design, a book reader, AI on your own key and smoother screens. Download `app-release.apk` (works on any ARM phone); `vetro-arm64-v8a.apk` and `vetro-armeabi-v7a.apk` are smaller or single-architecture builds. The app is actively evolving; source availability can vary by region.
+> **Latest release:** [`v3.8.13-Beta`](https://github.com/Phnem/Vetro/releases/tag/v3.8.13-Beta), with more accurate manga auto-translation, three-dimensional books on the shelves and experimental AI narration. Download `app-release.apk` (works on any ARM phone); `vetro-arm64-v8a.apk` and `vetro-armeabi-v7a.apk` are smaller or single-architecture builds. The app is actively evolving; source availability can vary by region.
 
 <p align="center"><img src="images/readme/divider.svg" alt="" width="880" /></p>
 
@@ -162,7 +162,7 @@ Vetro does not host any media. It connects to catalogues and sources that you ch
 
 - Chapters from supported sources, offline downloads, and vertical webtoon or paged layouts.
 - Mihon extensions: install sources from the Keiyoushi catalogue inside Vetro, one tap for the recommended set in your language. They are signature-checked, stay in the app's own storage and are searched together with the built-in sources.
-- Auto-translation (**in testing and refinement**; official GitHub builds with your own AI key): when the next chapters haven't come out in your language yet, Vetro finds them in Japanese on the publishers' own free-to-read sites, or in English on MangaDex, and translates them page by page in the reader. Only chapters a site gives to everyone without signing in are used. Japanese pages are read on the device and only the recognised lines go to your AI provider, with the title and its description as context; English pages are read by your AI provider, so the page image is sent to it. The small recognition models (about 128 MB) are downloaded from Hugging Face when you switch it on. Chapters that already have a translation in your language are always read as published.
+- Auto-translation (**in testing and refinement**; official GitHub builds with your own AI key): when the next chapters haven't come out in your language yet, Vetro finds them in Japanese on the publishers' own free-to-read sites, or in English on MangaDex, and translates them page by page in the reader. Only chapters a site gives to everyone without signing in are used. Japanese pages are read on the device and only the recognised lines go to your AI provider, with the title and its description as context; English pages are read by your AI provider, so the page image is sent to it. The small recognition models (about 34 MB) are downloaded from Hugging Face when you switch it on. Chapters that already have a translation in your language are always read as published.
 - Page direction, layout and scan-margin cropping are remembered per title; reading progress shows on library cards.
 
 ### Make it yours

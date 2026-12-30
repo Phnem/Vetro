@@ -9,9 +9,9 @@ import java.nio.ByteOrder
 
 /**
  * Прогон ВСЕГО конвейера настоящими моделями на настоящей странице. Без скачанных моделей тест
- * пропускается: в CI их нет и качать по 128 МБ ради юнит-тестов незачем. Локально:
+ * пропускается: в CI их нет и качать по 34 МБ ради юнит-тестов незачем. Локально:
  *
- *   VETRO_MT_DIR=<папка с detector.onnx, ocr-encoder.onnx, ocr-decoder.onnx, ocr-vocab.txt>
+ *   VETRO_MT_DIR=<папка с detector.onnx, ocr-lines.onnx, ocr-text.onnx, ocr-dictionary.txt>
  *   VETRO_MT_PAGE=<сырой снимок страницы: int32 W, int32 H (LE) + RGB>
  *
  * Что именно должно прочитаться, проверено вручную на прототипе: эталон - вывод Python-версии
@@ -40,8 +40,8 @@ class RealModelsPipelineTest {
         val pageFile = System.getenv("VETRO_MT_PAGE")?.let(::File)
         assumeTrue("models/page not provided", dir != null && pageFile != null && pageFile.isFile)
         val opened = PageAnalyzerFactory.open(
-            File(dir, "detector.onnx"), File(dir, "ocr-encoder.onnx"),
-            File(dir, "ocr-decoder.onnx"), File(dir, "ocr-vocab.txt"),
+            File(dir, "detector.onnx"), File(dir, "ocr-lines.onnx"),
+            File(dir, "ocr-text.onnx"), File(dir, "ocr-dictionary.txt"),
         )
         opened.use {
             val page = loadPage(pageFile!!)

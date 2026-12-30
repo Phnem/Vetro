@@ -37,7 +37,7 @@ class PageAnalyzer(
     }
 
     /**
-     * Только расположение реплик, без чтения текста: для языков, которые читает не manga-ocr
+     * Только расположение реплик, без чтения текста: для языков, которые читает не [MangaOcr]
      * (английский читает модель с картинками). Текст [AnalyzedRegion.source] остаётся пустым.
      */
     fun detectRegions(page: RgbImage, rightToLeft: Boolean): AnalyzedPage {

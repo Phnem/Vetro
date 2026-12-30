@@ -54,7 +54,7 @@ data class ChapterTranslationContext(
     val work: suspend () -> TranslationPrompt.WorkContext,
     /** Манга читается справа налево, вебтун - слева направо. */
     val rightToLeft: Boolean,
-    /** Язык оригинала главы: японский читает manga-ocr, остальные - модель с картинками. */
+    /** Язык оригинала главы: японский читает OCR на телефоне, остальные - модель с картинками. */
     val sourceLanguage: String = "ja",
 )
 
@@ -198,9 +198,9 @@ class MangaPageTranslationService(
         val analyzer = analyzerLock.withLock {
             opened ?: PageAnalyzerFactory.open(
                 TranslationModels.detectorFile(models.directory),
-                TranslationModels.encoderFile(models.directory),
-                TranslationModels.decoderFile(models.directory),
-                TranslationModels.vocabFile(models.directory),
+                TranslationModels.linesFile(models.directory),
+                TranslationModels.textFile(models.directory),
+                TranslationModels.dictionaryFile(models.directory),
             ).also { opened = it }
         }
         try {
@@ -210,7 +210,7 @@ class MangaPageTranslationService(
         }
     }
 
-    /** Три сессии ONNX держат под 200 МБ: пока страницы не идут, отпускаем. */
+    /** Три сессии ONNX держат десятки мегабайт: пока страницы не идут, отпускаем. */
     private fun scheduleIdleClose() {
         idleJob?.cancel()
         idleJob = scope.launch {
@@ -429,7 +429,7 @@ class MangaPageTranslationService(
         const val TAG = "MangaPageTranslation"
 
         /** Менять при изменении разбора или набора: старые результаты тогда перестанут подходить. */
-        const val PIPELINE_VERSION = 1
+        const val PIPELINE_VERSION = 2
 
         const val JAPANESE = "ja"
 

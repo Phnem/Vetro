@@ -33,6 +33,7 @@ object DevPreferencesKeys {
     /** Избранные в горизонтальной ленте над коллекцией. Отсутствие ключа = ВЫКЛ. */
     val EXPERIMENTAL_GRID = booleanPreferencesKey("dev_experimental_grid")
 
+    /** Объёмные книги на полках (Android 10+). Отсутствие ключа = ВКЛ. */
     val NEW_BOOKS = booleanPreferencesKey("dev_new_books")
 
     /**

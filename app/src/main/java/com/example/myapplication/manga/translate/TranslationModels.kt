@@ -20,14 +20,14 @@ import java.io.IOException
 import java.security.MessageDigest
 
 /**
- * Модели автоперевода. В APK их нет: ~128 МБ скачиваются один раз, когда пользователь включает
+ * Модели автоперевода. В APK их нет: ~34 МБ скачиваются один раз, когда пользователь включает
  * функцию, и лежат во внутренней памяти приложения.
  *
  * Все четыре файла - под Apache-2.0 и лежат у авторов на Hugging Face; Vetro их не хостит и не
  * переупаковывает. Ссылки закреплены на конкретный коммит репозитория, а содержимое сверяется по
  * SHA-256: обновление весов у автора не сломает конвейер молча.
  *  - детектор: ogkalu/comic-text-and-bubble-detector (RT-DETRv2, int8);
- *  - OCR: onnx-community/manga-ocr-base-ONNX (kha-white/manga-ocr-base, int8) + его словарь.
+ *  - OCR: Kellenok/PP-OCRv6_manga - детектор строк, распознаватель и словарь.
  */
 object TranslationModels {
 
@@ -47,25 +47,25 @@ object TranslationModels {
             sha256 = "5fe9e4f576e49d4e7e8b0e029d6d3cdc252abd4694113e1cae120e62c931ea79",
         ),
         Spec(
-            fileName = "ocr-encoder.onnx",
-            url = "https://huggingface.co/onnx-community/manga-ocr-base-ONNX/resolve/" +
-                "f9023406bb2f6b17df67bc4a327c56ecd20611f0/onnx/encoder_model_int8.onnx",
-            sizeBytes = 86_967_767L,
-            sha256 = "ddd1af56963093795705fa38da6ce7e6567d1658e7c7359db7e13fcd37dbf279",
+            fileName = "ocr-lines.onnx",
+            url = "https://huggingface.co/Kellenok/PP-OCRv6_manga/resolve/" +
+                "d65838996a00ef6b1c73ca3a700d7a8c5fbbef8a/det/manga_det.onnx",
+            sizeBytes = 1_816_958L,
+            sha256 = "97c434ae8deaad83513fb132b605d5085a3af8ffac2cb15e2aa096815c206172",
         ),
         Spec(
-            fileName = "ocr-decoder.onnx",
-            url = "https://huggingface.co/onnx-community/manga-ocr-base-ONNX/resolve/" +
-                "f9023406bb2f6b17df67bc4a327c56ecd20611f0/onnx/decoder_model_int8.onnx",
-            sizeBytes = 29_627_936L,
-            sha256 = "2e7177d2b0a59f1c612b694ed70c13971bee765cc2b2bc7bc9376e4753652f27",
+            fileName = "ocr-text.onnx",
+            url = "https://huggingface.co/Kellenok/PP-OCRv6_manga/resolve/" +
+                "d65838996a00ef6b1c73ca3a700d7a8c5fbbef8a/rec/manga_rec.onnx",
+            sizeBytes = 21_334_702L,
+            sha256 = "5288bd221a9a047c6b7d1ff56bb98de8c875fb613df98ebe8754946448bda540",
         ),
         Spec(
-            fileName = "ocr-vocab.txt",
-            url = "https://huggingface.co/kha-white/manga-ocr-base/resolve/" +
-                "aa6573bd10b0d446cbf622e29c3e084914df9741/vocab.txt",
-            sizeBytes = 24_072L,
-            sha256 = "344fbb6b8bf18c57839e924e2c9365434697e0227fac00b88bb4899b78aa594d",
+            fileName = "ocr-dictionary.txt",
+            url = "https://huggingface.co/Kellenok/PP-OCRv6_manga/resolve/" +
+                "d65838996a00ef6b1c73ca3a700d7a8c5fbbef8a/ppocrv6_dict.txt",
+            sizeBytes = 76_327L,
+            sha256 = "4f0f8971ecb95e3a4d278985d6eaac154413e81fda0b4c941db17389580e9e9b",
         ),
     )
 
@@ -83,9 +83,12 @@ object TranslationModels {
     }
 
     fun detectorFile(dir: File) = File(dir, "detector.onnx")
-    fun encoderFile(dir: File) = File(dir, "ocr-encoder.onnx")
-    fun decoderFile(dir: File) = File(dir, "ocr-decoder.onnx")
-    fun vocabFile(dir: File) = File(dir, "ocr-vocab.txt")
+    fun linesFile(dir: File) = File(dir, "ocr-lines.onnx")
+    fun textFile(dir: File) = File(dir, "ocr-text.onnx")
+    fun dictionaryFile(dir: File) = File(dir, "ocr-dictionary.txt")
+
+    /** Файлы прежней manga-ocr (117 МБ): после перехода на новые модели они только занимают место. */
+    val RETIRED_FILES = listOf("ocr-encoder.onnx", "ocr-decoder.onnx", "ocr-vocab.txt")
 }
 
 sealed interface ModelsState {
@@ -130,6 +133,7 @@ class TranslationModelStore(
 
     suspend fun ensureInstalled(): Result<Unit> = mutex.withLock {
         if (isInstalled()) {
+            withContext(Dispatchers.IO) { deleteRetired() }
             _state.value = ModelsState.Ready
             return@withLock Result.success(Unit)
         }
@@ -138,6 +142,7 @@ class TranslationModelStore(
             val speed = SpeedMeter()
             runSuspendCatching {
                 directory.mkdirs()
+                deleteRetired()
                 var doneBytes = 0L
                 for (spec in TranslationModels.SPECS) {
                     val target = File(directory, spec.fileName)
@@ -165,6 +170,8 @@ class TranslationModelStore(
             }
         }
     }
+
+    private fun deleteRetired() = TranslationModels.RETIRED_FILES.forEach { File(directory, it).delete() }
 
     /** Освободить место: модели можно скачать заново. */
     suspend fun delete() = mutex.withLock {

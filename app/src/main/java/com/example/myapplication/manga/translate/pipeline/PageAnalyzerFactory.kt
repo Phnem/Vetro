@@ -8,7 +8,7 @@ import java.io.File
 class OpenedAnalyzer(
     val analyzer: PageAnalyzer,
     private val detector: TextRegionDetector,
-    private val ocr: MangaOcr,
+    internal val ocr: MangaOcr,
 ) : AutoCloseable {
     override fun close() {
         detector.close()
@@ -20,9 +20,9 @@ object PageAnalyzerFactory {
 
     fun open(
         detectorFile: File,
-        encoderFile: File,
-        decoderFile: File,
-        vocabFile: File,
+        linesFile: File,
+        textFile: File,
+        dictionaryFile: File,
         threads: Int = defaultThreads(),
     ): OpenedAnalyzer {
         val environment = OrtEnvironment.getEnvironment()
@@ -35,9 +35,9 @@ object PageAnalyzerFactory {
         val detector = TextRegionDetector(environment, environment.createSession(detectorFile.absolutePath, options()))
         val ocr = MangaOcr(
             environment,
-            environment.createSession(encoderFile.absolutePath, options()),
-            environment.createSession(decoderFile.absolutePath, options()),
-            MangaOcr.loadVocabulary(vocabFile.readLines()),
+            environment.createSession(linesFile.absolutePath, options()),
+            environment.createSession(textFile.absolutePath, options()),
+            MangaOcr.loadVocabulary(dictionaryFile.readLines()),
         )
         return OpenedAnalyzer(PageAnalyzer(detector, ocr), detector, ocr)
     }
