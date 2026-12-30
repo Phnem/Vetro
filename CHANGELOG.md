@@ -1,5 +1,34 @@
 # Vetro changelog
 
+## v3.8.13-Beta — December 30, 2026
+
+App version: `v3.8.13-Beta`. Android version code: `393`.
+Everything since 3.8.12-Beta.
+
+### Manga auto-translation
+
+- Japanese text is read by a new recognition model, PP-OCRv6_manga. On a public test set of independent artists' pages it read 89% of speech balloons without a single mistake, up from 79% for the previous model. Handwritten and decorative lettering improved the most, from 48% to 75%. On cleanly printed manga both models read about 95% of balloons perfectly, and the new one gets half as many characters wrong.
+- The models take 34 MB instead of 128 MB. If auto-translation is already on, the new ones download by themselves the next time a page needs translating, and the old files are then deleted.
+- Reading a balloon is faster: 74 ms instead of 121 ms on average on a Xiaomi 13, counting the models alone.
+- Small readings printed beside kanji (furigana) are left out of the text that goes to the AI.
+- Pages translated earlier are translated again with the new model the next time you open them.
+
+### Books
+
+- Books on the shelves are now three-dimensional by default, with curved spines and textured bindings (Android 10 and newer). The "New books" switch in the developer menu brings the flat ones back. If you have already set that switch yourself, your choice is kept.
+- New and experimental: AI narration. A round button next to "Listen" turns a book's text into an audiobook with your own Gemini or OpenRouter key, in Russian or English. The size, the length and an approximate price are shown before it starts, and an interrupted job continues without paying twice for finished parts.
+
+### Known limits
+
+- AI narration has not been tried on a full book yet, so start with a short one. Time and price are estimates.
+- The "On my PC" narration mode needs a Vetro Mind version that is not out yet; 1.0.1-Beta does not support it.
+- The new recognition model can still lose the second mark in "!!", mix up similar kana and misread emoticons.
+
+### Downloads
+
+- `app-release.apk` is the universal build (arm64-v8a and armeabi-v7a). The in-app updater takes this one.
+- `vetro-arm64-v8a.apk` is for 64-bit ARM phones and `vetro-armeabi-v7a.apk` for 32-bit ones.
+
 ## v3.8.12-Beta — December 24, 2026
 
 App version: `v3.8.12-Beta`. Android version code: `392`.
