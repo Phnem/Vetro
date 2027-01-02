@@ -40,8 +40,8 @@ val LocalModernUi = staticCompositionLocalOf { true }
 /** Dev-флаг: карточки коллекции с обложкой на всю площадь, см. `DevPreferencesKeys.FULL_BLEED_CARDS`. */
 val LocalFullBleedCards = compositionLocalOf { true }
 
-/** Dev-флаг: новый дизайн (пакет `ui/redesign`), см. `DevPreferencesKeys.NEW_DESIGN`. */
-val LocalNewDesign = compositionLocalOf { false }
+/** Новый дизайн (пакет `ui/redesign`). С 02.01.2027 постоянный: от настроек не зависит и нигде не выключается. */
+val LocalNewDesign = compositionLocalOf { true }
 
 enum class GlassPreset(
     val fullBlur: Dp,

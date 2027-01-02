@@ -63,13 +63,11 @@ import com.example.myapplication.ui.debug.FpsOverlay
 import com.example.myapplication.ui.shared.LocalAdaptiveGlassEnabled
 import com.example.myapplication.ui.shared.LocalModernUi
 import com.example.myapplication.ui.shared.LocalFullBleedCards
-import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.mininotif.MiniNotifHost
 import com.example.myapplication.ui.shared.back.LocalExteraBackEnabled
 import com.example.myapplication.ui.shared.back.ProvideExteraBack
 import com.example.myapplication.ui.shared.LocalWorkspaceSearch
 import com.example.myapplication.ui.shared.WorkspaceSearchState
-import com.example.myapplication.ui.shared.theme.LightPalette
 import com.example.myapplication.ui.shared.theme.OneUiTheme
 import com.example.myapplication.ui.settings.SettingsViewModel
 import org.koin.androidx.compose.koinViewModel
@@ -128,7 +126,6 @@ class MainActivity : FragmentActivity() {
                 AppTheme.SYSTEM -> isSystemDark
             }
 
-            if (LightPalette.warm != settingsState.devNewDesign) LightPalette.warm = settingsState.devNewDesign
             OneUiTheme(darkTheme = useDarkTheme) {
                 val view = LocalView.current
                 SideEffect {
@@ -244,7 +241,6 @@ class MainActivity : FragmentActivity() {
                     LocalAdaptiveGlassEnabled provides false,
                     LocalModernUi provides settingsState.modernUi,
                     LocalFullBleedCards provides settingsState.devFullBleedCards,
-                    LocalNewDesign provides settingsState.devNewDesign,
                     LocalExteraBackEnabled provides settingsState.devExteraBack,
                     LocalWorkspaceSearch provides workspaceSearch,
                     // iOS-«резинка» на краю всех списков и скроллов приложения (IosScroll.kt).

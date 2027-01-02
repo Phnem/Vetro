@@ -98,7 +98,7 @@ private fun mergeSettingsUi(
         availabilityThreshold = prefs[com.example.myapplication.data.local.AvailabilityThresholdPrefs.ENABLED] ?: false,
         sections = prefs.enabledSections(),
         devFullBleedCards = prefs[DevPreferencesKeys.FULL_BLEED_CARDS] ?: true,
-        devNewDesign = prefs[DevPreferencesKeys.NEW_DESIGN] ?: true,
+        devNextDesign = prefs[DevPreferencesKeys.NEXT_DESIGN] ?: false,
         devExperimentalGrid = prefs[DevPreferencesKeys.EXPERIMENTAL_GRID] ?: true,
         devNewBooks = prefs[DevPreferencesKeys.NEW_BOOKS] ?: true,
         devLegacySplash = prefs[DevPreferencesKeys.LEGACY_SPLASH] ?: false,
@@ -275,9 +275,9 @@ class SettingsViewModel(
         }
     }
 
-    fun setDevNewDesign(enabled: Boolean) {
+    fun setDevNextDesign(enabled: Boolean) {
         viewModelScope.launch {
-            settingsDataStore.edit { it[DevPreferencesKeys.NEW_DESIGN] = enabled }
+            settingsDataStore.edit { it[DevPreferencesKeys.NEXT_DESIGN] = enabled }
         }
     }
 

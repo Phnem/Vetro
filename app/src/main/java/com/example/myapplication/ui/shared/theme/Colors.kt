@@ -1,8 +1,5 @@
 package com.example.myapplication.ui.shared.theme
 
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
@@ -90,12 +87,13 @@ val LightTextSecondary = BrandGray
 val LightBorder: Color get() = if (LightPalette.warm) LightPalette.Border else Color(0xFFE2E2E2)
 
 /**
- * Светлая тема нового дизайна (`DevPreferencesKeys.NEW_DESIGN`): второй цвет — фирменный песочный
+ * Светлая тема нового дизайна: второй цвет — фирменный песочный
  * [BrandSand]. Фон экрана песочный, карточки белые, плитки и пилюли — плотнее фона. Флаг общий на
  * процесс: эти цвета читают и обычные функции [IosDesign], где composition local недоступен.
  */
 object LightPalette {
-    var warm by mutableStateOf(false)
+    /** Новый дизайн постоянный, поэтому песочная палитра включена всегда. */
+    val warm: Boolean get() = true
 
     val Background = Color(0xFFF4EDE6)
     val Fill = Color(0xFFE9DDD0)

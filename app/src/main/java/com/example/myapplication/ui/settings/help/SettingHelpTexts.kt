@@ -22,7 +22,7 @@ object SettingHelpIds {
     const val DEV_MIRROR_DB = "dev_mirror_db"
     const val DEV_HIDE_SHARE = "dev_hide_share"
     const val DEV_FULL_COVER = "dev_full_cover"
-    const val DEV_NEW_DESIGN = "dev_new_design"
+    const val DEV_NEXT_DESIGN = "dev_next_design"
     const val DEV_EXPERIMENTAL_GRID = "dev_experimental_grid"
     const val DEV_NEW_BOOKS = "dev_new_books"
     const val DEV_LEGACY_SPLASH = "dev_legacy_splash"
@@ -392,20 +392,20 @@ fun settingHelpText(id: String, ru: Boolean): SettingHelpText? = when (id) {
         )
     }
 
-    SettingHelpIds.DEV_NEW_DESIGN -> if (ru) {
+    SettingHelpIds.DEV_NEXT_DESIGN -> if (ru) {
         SettingHelpText(
             title = "Новый дизайн",
-            lead = "Переработанные главная, страница тайтла, серии и настройки.",
+            lead = "Единая палитра, сетка и размеры текста на всех экранах, живой фон и новая физика касаний.",
             points = listOf(
-                HelpPoint("Если выключить", "Сразу вернётся прежний интерфейс. Данные и настройки не меняются."),
+                HelpPoint("Если выключить", "Сразу вернётся привычный вид. Данные, прокрутка и открытые окна остаются на месте."),
             ),
         )
     } else {
         SettingHelpText(
             title = "New UI redesign",
-            lead = "Reworked home, title page, episodes and settings.",
+            lead = "One palette, grid and set of text sizes on every screen, a living background and new touch physics.",
             points = listOf(
-                HelpPoint("If you turn it off", "The original interface comes back right away. Your data and settings stay the same."),
+                HelpPoint("If you turn it off", "The familiar look comes back right away. Your data, scroll position and open windows stay in place."),
             ),
         )
     }

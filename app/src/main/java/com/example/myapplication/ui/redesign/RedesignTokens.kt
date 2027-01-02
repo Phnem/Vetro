@@ -8,7 +8,7 @@ import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.BrandSand
 
 /**
- * Токены нового дизайна (dev-флаг `DevPreferencesKeys.NEW_DESIGN`).
+ * Токены нового дизайна. Он постоянный: `LocalNewDesign` всегда `true`.
  *
  * Цвета берутся только из брендовой палитры ([com.example.myapplication.ui.shared.theme.BrandOrange]
  * и нейтрали), пружины — только из `MotionTokens`. Всё новое лежит в пакете `ui/redesign`: экраны

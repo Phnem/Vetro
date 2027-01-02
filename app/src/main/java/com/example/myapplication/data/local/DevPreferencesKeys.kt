@@ -27,8 +27,11 @@ object DevPreferencesKeys {
      */
     val FULL_BLEED_CARDS = booleanPreferencesKey("dev_full_bleed_cards")
 
-    /** Новый дизайн целиком (пакет `ui/redesign`). Отсутствие ключа = ВКЛ; выключенный возвращает прежний интерфейс. */
-    val NEW_DESIGN = booleanPreferencesKey("dev_new_design")
+    /**
+     * Второй дизайн (пакет `ui/design`, `DesignSwitch`). Отсутствие ключа = ВЫКЛ: новый вид никому не включается
+     * сам. Ключ новый, потому что под прежним `dev_new_design` у всех записано «включено».
+     */
+    val NEXT_DESIGN = booleanPreferencesKey("dev_next_design")
 
     /** Избранные в горизонтальной ленте над коллекцией. Отсутствие ключа = ВЫКЛ. */
     val EXPERIMENTAL_GRID = booleanPreferencesKey("dev_experimental_grid")
@@ -96,5 +99,7 @@ object DevPreferencesKeys {
         // v3.7: «Детали из поиска» и новые книжные полки включены всегда, переключатели убраны.
         booleanPreferencesKey("dev_search_details_preview"),
         booleanPreferencesKey("dev_new_shelves"),
+        // v3.8.14: дизайн из `ui/redesign` стал постоянным, его переключатель занял второй дизайн (NEXT_DESIGN).
+        booleanPreferencesKey("dev_new_design"),
     )
 }
