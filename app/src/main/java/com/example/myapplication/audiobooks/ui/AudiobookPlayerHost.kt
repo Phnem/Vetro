@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -799,9 +800,9 @@ private fun MiniPlayerContent(
         Box(
             Modifier
                 .size(44.dp)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = touchOnly) { state.playPause() }
                 .clip(CircleShape)
                 .background(ink)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { state.playPause() }
                 .semantics { contentDescription = if (book.isPlaying) strings.pause else strings.play },
             contentAlignment = Alignment.Center,
         ) {

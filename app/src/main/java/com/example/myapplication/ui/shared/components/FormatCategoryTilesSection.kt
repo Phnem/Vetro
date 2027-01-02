@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -270,14 +272,14 @@ fun FormatCategoryGenreChip(
     Row(
         modifier = modifier
             .lightTileShadowInLightTheme(isDark, shape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = touchOnly,
+                onClick = onClick
+            )
             .clip(shape)
             .background(bg)
             .border(1.dp, strokeColor, shape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            )
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = spacedBy(8.dp)
@@ -318,7 +320,7 @@ fun FormatCategoryTile(
     alwaysAccentIcon: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val mutedIconTint = scheme.onSurfaceVariant.copy(alpha = 0.42f)
+    val mutedIconTint = scheme.onSurfaceVariant.faded(0.42f)
     val targetIconTint = if (alwaysAccentIcon || useAccentIcon) accentColor else mutedIconTint
     val animatedIconTint by animateColorAsState(
         targetValue = targetIconTint,

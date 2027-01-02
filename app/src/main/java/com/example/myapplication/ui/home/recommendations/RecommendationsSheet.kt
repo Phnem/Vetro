@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.home.recommendations
 
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -214,7 +216,7 @@ fun RecommendationsSheet(
                                 text = strings.emptyMessage,
                                 fontFamily = SnProFamily,
                                 fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                color = MaterialTheme.colorScheme.onSurface.faded(0.6f),
                                 lineHeight = 20.sp,
                             )
                         }
@@ -310,7 +312,7 @@ private fun SheetContent(
                 text = strings.skipHint,
                 fontFamily = SnProFamily,
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                color = MaterialTheme.colorScheme.onSurface.faded(0.45f),
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .padding(top = 8.dp, bottom = 16.dp),
@@ -391,7 +393,7 @@ private fun CaughtUpPanel(
             fontFamily = SnProFamily,
             fontSize = 13.sp,
             lineHeight = 18.sp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.onSurface.faded(0.6f),
         )
         Spacer(Modifier.height(16.dp))
         Text(
@@ -399,7 +401,7 @@ private fun CaughtUpPanel(
             fontFamily = SnProFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
-            color = Color.White,
+            color = OnBrand,
             modifier = Modifier
                 .clip(CircleShape)
                 .background(BrandOrange)
@@ -618,7 +620,7 @@ private fun BoxScope.SwipeCardContent(
                     Icon(
                         imageVector = if (isAdded) Icons.Rounded.Check else Icons.Rounded.Add,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = if (isAdded) Color.White else OnBrand,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))

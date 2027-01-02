@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.login
 
+import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.padding
@@ -109,7 +110,7 @@ fun BiometricOfferScreen(
                     } else {
                         "Vetro will open with your fingerprint or face. You can change this in Settings."
                     },
-                    color = ink.copy(alpha = 0.6f),
+                    color = ink.faded(0.6f),
                     fontFamily = SnProFamily,
                     fontSize = 15.sp,
                     lineHeight = 21.sp,
@@ -148,7 +149,7 @@ fun BiometricOfferScreen(
             )
             Text(
                 text = if (ru) "Не сейчас" else "Not now",
-                color = ink.copy(alpha = 0.66f),
+                color = ink.faded(0.66f),
                 fontFamily = SnProFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp,

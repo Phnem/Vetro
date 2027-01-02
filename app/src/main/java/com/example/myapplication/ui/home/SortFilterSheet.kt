@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
@@ -250,7 +254,7 @@ private fun SheetTitleRow(draft: SortFilterDraft, strings: UiStrings, t: SortFil
                 text = strings.sortSheetSubtitle,
                 fontFamily = SnProFamily,
                 fontSize = 13.sp,
-                color = onSurface.copy(alpha = 0.5f),
+                color = onSurface.faded(0.5f),
                 modifier = Modifier.padding(top = 2.dp, bottom = 14.dp),
             )
         }
@@ -263,14 +267,14 @@ private fun SheetTitleRow(draft: SortFilterDraft, strings: UiStrings, t: SortFil
                 color = BrandOrange,
                 modifier = Modifier
                     .padding(top = 6.dp)
-                    .clip(CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
+                        indication = touchOnly,
                     ) {
                         performHaptic(view, Haptic.Light)
                         draft.resetFilters()
                     }
+                    .clip(CircleShape)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
@@ -434,7 +438,7 @@ private fun YearSection(
             fontFamily = SnProFamily,
             fontSize = 12.sp,
             lineHeight = 16.sp,
-            color = onSurface.copy(alpha = 0.5f),
+            color = onSurface.faded(0.5f),
         )
     }
 }
@@ -484,14 +488,14 @@ private fun ApplyButton(draft: SortFilterDraft, label: String, onClick: () -> Un
             .padding(bottom = 12.dp)
             .fillMaxWidth()
             .height(54.dp)
-            .shadow(14.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.45f))
-            .clip(shape)
-            .background(accent)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
-            ),
+            )
+            .shadow(14.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.45f))
+            .clip(shape)
+            .background(accent),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -556,17 +560,17 @@ private fun ChipGrid(chips: List<ChipSpec>, isDark: Boolean, onClick: (Int) -> U
 @Composable
 private fun ChoicePill(spec: ChipSpec, isDark: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = SquircleShape(26.dp)
-    val bg = if (spec.selected) spec.accent.copy(alpha = if (isDark) 0.22f else 0.14f) else IosDesign.elevatedCard(isDark)
+    val bg = if (spec.selected) spec.accent.copy(alpha = if (isDark) 0.22f else 0.14f).orNext(isDark) { active } else IosDesign.elevatedCard(isDark)
     Row(
         modifier = modifier
             .height(52.dp)
-            .clip(shape)
-            .background(bg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
             )
+            .clip(shape)
+            .background(bg)
             .padding(start = 14.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -576,7 +580,7 @@ private fun ChoicePill(spec: ChipSpec, isDark: Boolean, onClick: () -> Unit, mod
             fontWeight = FontWeight.Medium,
             fontSize = 14.sp,
             letterSpacing = (-0.1).sp,
-            color = if (spec.selected) spec.accent else MaterialTheme.colorScheme.onSurface,
+            color = if (spec.selected) spec.accent.orNext(isDark) { ink } else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Clip,
             modifier = Modifier.weight(1f).padding(end = 6.dp),
@@ -595,7 +599,7 @@ private fun ChoicePill(spec: ChipSpec, isDark: Boolean, onClick: () -> Unit, mod
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = OnBrand,
                     modifier = Modifier.size(18.dp),
                 )
             }

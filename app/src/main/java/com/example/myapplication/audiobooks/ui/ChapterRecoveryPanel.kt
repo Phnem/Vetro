@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -157,7 +158,7 @@ private fun Actions(content: @Composable () -> Unit) {
 private fun Action(text: String, primary: Boolean, onClick: () -> Unit) {
     Text(
         text,
-        color = Color.White,
+        color = if (primary) OnBrand else Color.White,
         fontFamily = SnProFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,

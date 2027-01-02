@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.redesign
 
+import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.OnChosen
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
@@ -63,11 +67,12 @@ fun ChoiceChip(
     // Полупрозрачный акцент (у «не начато» он нейтральный) на заливке дал бы серое по серому.
     val solid = accent.copy(alpha = 1f)
     val fill by animateColorAsState(
-        if (selected) solid else Redesign.inset(isDark), MotionTokens.tweenFast(), label = "choiceFill",
+        if (selected) solid.orNext(isDark) { active } else Redesign.inset(isDark), MotionTokens.tweenFast(), label = "choiceFill",
     )
     val content by animateColorAsState(
         when {
             !selected -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+            isNext -> OnChosen
             solid.luminance() > 0.35f -> Color.Black
             else -> Color.White
         },
@@ -185,9 +190,9 @@ private fun AddCircle(isAdded: Boolean, isLoading: Boolean, label: String, isDar
         contentAlignment = Alignment.Center,
     ) {
         when {
-            isLoading -> androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+            isLoading -> androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = OnBrand, strokeWidth = 2.dp)
             isAdded -> Icon(painterResource(R.drawable.ph_check), null, tint = StatusSuccess, modifier = Modifier.size(21.dp))
-            else -> Icon(painterResource(R.drawable.ph_plus), null, tint = Color.White, modifier = Modifier.size(21.dp))
+            else -> Icon(painterResource(R.drawable.ph_plus), null, tint = OnBrand, modifier = Modifier.size(21.dp))
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home.cardmenu
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.animation.core.Animatable
@@ -332,7 +333,7 @@ private fun CardActionButton(
             )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 enabled = enabled,
                 onClick = onClick,
             ),

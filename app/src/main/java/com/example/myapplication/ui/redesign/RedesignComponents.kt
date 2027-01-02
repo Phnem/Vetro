@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.redesign
 
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.OnChosen
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -233,12 +235,12 @@ fun CircleAction(
     active: Boolean = false,
 ) {
     val fill by animateColorAsState(
-        targetValue = if (active) MaterialTheme.colorScheme.primary else Redesign.inset(isDark),
+        targetValue = if (active) MaterialTheme.colorScheme.primary.orNext(isDark) { this.active } else Redesign.inset(isDark),
         animationSpec = MotionTokens.springSurface(),
         label = "circleActionFill",
     )
     val tint by animateColorAsState(
-        targetValue = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+        targetValue = if (active) OnChosen else MaterialTheme.colorScheme.onSurface,
         animationSpec = MotionTokens.springSurface(),
         label = "circleActionTint",
     )

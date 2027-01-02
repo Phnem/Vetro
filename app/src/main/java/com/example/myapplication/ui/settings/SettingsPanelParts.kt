@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -266,7 +267,7 @@ internal fun PanelButton(
     when (tone) {
         PanelTone.Primary -> if (enabled) {
             background = scheme.primary
-            foreground = Color.White
+            foreground = OnBrand
         } else {
             background = scheme.onSurface.copy(alpha = 0.08f)
             foreground = scheme.onSurfaceVariant

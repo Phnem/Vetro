@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -93,11 +94,11 @@ internal fun NowPlayingCard(
         modifier
             .fillMaxWidth()
             .height(CardHeight)
-            .shadow(16.dp, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(shape)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = touchOnly) {
                 if (live != null) player.requestExpand() else onOpen()
-            },
+            }
+            .shadow(16.dp, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape),
     ) {
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
             BookArt(item.coverUrl, Modifier.fillMaxSize())

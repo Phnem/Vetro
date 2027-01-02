@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings.help
 
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -178,7 +179,7 @@ fun SettingsSpotlightOverlay(
                     modifier = Modifier.size(40.dp).clip(CircleShape).background(BrandOrange),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.TouchApp, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Filled.TouchApp, contentDescription = null, tint = OnBrand, modifier = Modifier.size(24.dp))
                 }
                 Spacer(Modifier.size(14.dp))
                 Text(

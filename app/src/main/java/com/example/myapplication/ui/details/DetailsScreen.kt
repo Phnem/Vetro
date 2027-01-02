@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.touchOnly
 import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
 import com.example.myapplication.ui.design.BrandOrangeBright
 import com.example.myapplication.ui.design.Icon
@@ -1243,13 +1245,13 @@ private fun DetailsInfoPage(
                                 )
                                 Row(
                                     modifier = Modifier
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = touchOnly,
+                                        ) { descriptionExpanded = !descriptionExpanded }
                                         .clip(CircleShape)
                                         .background(pillBg)
                                         .border(1.dp, onBg.copy(alpha = 0.09f), CircleShape)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                        ) { descriptionExpanded = !descriptionExpanded }
                                         .padding(horizontal = 18.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -1344,13 +1346,13 @@ private fun FavoriteButton(
     Box(
         modifier = Modifier
             .size(52.dp)
-            .clip(CircleShape)
-            .background(bg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
-            ),
+            )
+            .clip(CircleShape)
+            .background(bg),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -1375,13 +1377,13 @@ private fun DownloadButton(isDark: Boolean, ru: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(52.dp)
-            .clip(CircleShape)
-            .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
-            ),
+            )
+            .clip(CircleShape)
+            .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -1407,20 +1409,20 @@ private fun SeasonChip(
     val fill = if (season.ongoing) BrandOrangeBright else MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(fill)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
             )
+            .clip(CircleShape)
+            .background(fill)
             .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Rounded.PlayCircleFilled,
             contentDescription = null,
-            tint = Color.White,
+            tint = OnBrand,
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(7.dp))
@@ -1522,13 +1524,13 @@ private fun WatchStatusChip(status: WatchStatus, ru: Boolean, manga: Boolean, ga
     Row(
         modifier = Modifier
             .height(DetailsChipHeight)
-            .clip(CircleShape)
-            .background(accent.copy(alpha = if (isDark) 0.20f else 0.13f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
             )
+            .clip(CircleShape)
+            .background(accent.copy(alpha = if (isDark) 0.20f else 0.13f))
             .padding(start = 9.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1546,7 +1548,7 @@ private fun WatchStatusChip(status: WatchStatus, ru: Boolean, manga: Boolean, ga
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
             ),
-            color = accent,
+            color = accent.orNext(isDark) { ink },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
@@ -1593,13 +1595,13 @@ internal fun ActionButton(
     Row(
         modifier = modifier
             .height(52.dp)
-            .clip(CircleShape)
-            .background(bg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
-            ),
+            )
+            .clip(CircleShape)
+            .background(bg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -1655,7 +1657,7 @@ internal fun DetailsGlassBackButton(
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -1751,13 +1753,13 @@ internal fun MiniDockItem(
 
     Row(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(pillBg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
             )
+            .clip(CircleShape)
+            .background(pillBg)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

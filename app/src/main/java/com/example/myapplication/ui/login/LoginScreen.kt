@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.login
 
+import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -133,7 +134,7 @@ fun LoginScreen(
                     Spacer(Modifier.height(14.dp))
                     Text(
                         text = strings.appSubtitle,
-                        color = ink.copy(alpha = 0.62f),
+                        color = ink.faded(0.62f),
                         fontFamily = SnProFamily,
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center,
@@ -180,7 +181,7 @@ fun LoginScreen(
                             TextAction(strings.continueGuest, ink.copy(alpha = 0.72f), onGuest)
                             Text(
                                 text = strings.privacyNote,
-                                color = ink.copy(alpha = 0.45f),
+                                color = ink.faded(0.45f),
                                 fontFamily = SnProFamily,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp,
@@ -188,7 +189,7 @@ fun LoginScreen(
                             )
                         } else {
                             val field = if (isDark) Color(0xFF140B09) else Color.White
-                            val muted = ink.copy(alpha = 0.55f)
+                            val muted = ink.faded(0.55f)
                             SpringyOutlinedField(
                                 value = email,
                                 onValueChange = { email = it },
@@ -238,7 +239,7 @@ fun LoginScreen(
                             }
                             Text(
                                 text = strings.oauthPasswordHint,
-                                color = ink.copy(alpha = 0.45f),
+                                color = ink.faded(0.45f),
                                 fontFamily = SnProFamily,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp,

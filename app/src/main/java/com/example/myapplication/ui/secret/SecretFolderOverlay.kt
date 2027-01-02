@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.secret
 
+import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
@@ -133,7 +135,7 @@ private class SecretPalette(
                 surface = Color(0xFF1A1613),
                 ink = Color(0xFFF5F0EC),
                 muted = Color(0xFF9C928A),
-                onAccent = Color.White,
+                onAccent = OnBrand,
             )
         } else {
             SecretPalette(
@@ -609,13 +611,13 @@ private fun SecretHeader(palette: SecretPalette, ru: Boolean, count: Int, onClos
         Box(
             Modifier
                 .size(44.dp)
-                .clip(CircleShape)
-                .background(palette.surface)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    indication = touchOnly,
                     onClick = onClose,
-                ),
+                )
+                .clip(CircleShape)
+                .background(palette.surface),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Rounded.Close, contentDescription = if (ru) "Закрыть" else "Close", tint = palette.ink)

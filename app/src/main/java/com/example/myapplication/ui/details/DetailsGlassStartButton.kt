@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.shared.glassControl
 import androidx.compose.foundation.background
@@ -64,7 +65,7 @@ fun DetailsGlassStartButton(
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,

@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -154,7 +156,7 @@ fun WebLinkChipStack(
                 .trackPlacement(anchor)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    indication = touchOnly,
                 ) {
                     anchorBounds = anchor.boundsInWindow() ?: return@clickable
                     menuState.targetState = true
@@ -251,7 +253,7 @@ private fun WebLinkPopupMenu(
     val pillColor = if (inDark) Color(0xFF232329) else Color(0xFFF4F4F6)
     val pillRing = if (inDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f)
     val onPill = MaterialTheme.colorScheme.onSurface
-    val chevron = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    val chevron = MaterialTheme.colorScheme.onSurfaceVariant.faded(0.55f)
     val scrimColor = Color.Black.copy(alpha = if (inDark) 0.55f else 0.35f)
 
     // Popup по умолчанию позиционируется ОТНОСИТЕЛЬНО ЯКОРЯ — прибиваем окно к (0,0) окна
@@ -324,13 +326,9 @@ private fun WebLinkPopupMenu(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(MENU_ROW_HEIGHT)
-                                    .shadow(if (inDark) 0.dp else 6.dp, RoundedCornerShape(50))
-                                    .clip(RoundedCornerShape(50))
-                                    .background(pillColor)
-                                    .border(1.dp, pillRing, RoundedCornerShape(50))
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
+                                        indication = touchOnly,
                                     ) {
                                         runCatching {
                                             context.startActivity(
@@ -340,6 +338,10 @@ private fun WebLinkPopupMenu(
                                         }
                                         onDismiss()
                                     }
+                                    .shadow(if (inDark) 0.dp else 6.dp, RoundedCornerShape(50))
+                                    .clip(RoundedCornerShape(50))
+                                    .background(pillColor)
+                                    .border(1.dp, pillRing, RoundedCornerShape(50))
                                     .padding(horizontal = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {

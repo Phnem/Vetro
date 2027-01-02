@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details.share
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -106,13 +107,10 @@ internal fun RoundIconToggle(
                 scaleX = press.value
                 scaleY = press.value
             }
-            .clip(CircleShape)
-            .background(bg, CircleShape)
-            .border(1.dp, if (on) Color.Transparent else onSurface.copy(alpha = 0.12f), CircleShape)
             .toggleable(
                 value = on,
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 role = Role.Switch,
             ) { next ->
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -124,6 +122,9 @@ internal fun RoundIconToggle(
                 }
                 onChange(next)
             }
+            .clip(CircleShape)
+            .background(bg, CircleShape)
+            .border(1.dp, if (on) Color.Transparent else onSurface.copy(alpha = 0.12f), CircleShape)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -204,16 +205,16 @@ internal fun NickPill(
     Row(
         modifier
             .height(44.dp)
-            .clip(CircleShape)
-            .background(onSurface.copy(alpha = 0.08f), CircleShape)
-            .border(1.dp, onSurface.copy(alpha = 0.12f), CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 role = Role.Button,
                 onClickLabel = description,
                 onClick = onClick,
             )
+            .clip(CircleShape)
+            .background(onSurface.copy(alpha = 0.08f), CircleShape)
+            .border(1.dp, onSurface.copy(alpha = 0.12f), CircleShape)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = spacedBy(8.dp),

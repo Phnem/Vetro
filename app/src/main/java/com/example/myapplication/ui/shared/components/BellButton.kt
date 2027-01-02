@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.OnChosen
+import com.example.myapplication.ui.design.Chosen
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -146,12 +149,12 @@ fun BellButton(
 
     val onSurface = MaterialTheme.colorScheme.onSurface
     val bg by animateColorAsState(
-        targetValue = if (subscribed) BrandOrange else onSurface.copy(alpha = 0.08f),
+        targetValue = if (subscribed) Chosen else onSurface.copy(alpha = 0.08f),
         animationSpec = tween(200),
         label = "bellBg",
     )
     val fg by animateColorAsState(
-        targetValue = if (subscribed) Color.White else onSurface,
+        targetValue = if (subscribed) OnChosen else onSurface,
         animationSpec = tween(200),
         label = "bellFg",
     )
@@ -167,13 +170,10 @@ fun BellButton(
     Row(
         modifier = modifier
             .height(44.dp)
-            .clip(CircleShape)
-            .background(bg, CircleShape)
-            .border(1.dp, if (subscribed) Color.Transparent else onSurface.copy(alpha = 0.12f), CircleShape)
             .toggleable(
                 value = subscribed,
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 role = Role.Switch,
             ) { next ->
                 onSubscribedChange(next)
@@ -192,6 +192,9 @@ fun BellButton(
                     kick(-MUTE_KICK)
                 }
             }
+            .clip(CircleShape)
+            .background(bg, CircleShape)
+            .border(1.dp, if (subscribed) Color.Transparent else onSurface.copy(alpha = 0.12f), CircleShape)
             .semantics { contentDescription = if (subscribed) subscribedLabel else label }
             .then(if (icon) Modifier.width(44.dp) else Modifier.padding(start = 14.dp, end = 18.dp)),
         verticalAlignment = Alignment.CenterVertically,

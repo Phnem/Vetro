@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.PaddingValues
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -327,7 +328,7 @@ internal fun ShelfCardV2(
             if (note.isNotEmpty()) {
                 Text(
                     note,
-                    color = ink.copy(alpha = 0.6f),
+                    color = ink.faded(0.6f),
                     fontFamily = SnProFamily,
                     fontSize = 13.sp,
                     lineHeight = 17.sp,
@@ -351,9 +352,9 @@ internal fun ShelfCardV2(
             .padding(top = 14.dp, start = 16.dp, end = 16.dp, bottom = 12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(topStart, color = ink.copy(alpha = 0.45f), fontSize = 12.sp, fontFamily = SnProFamily)
+            Text(topStart, color = ink.faded(0.45f), fontSize = 12.sp, fontFamily = SnProFamily)
             Spacer(Modifier.weight(1f))
-            Text(topEnd, color = ink.copy(alpha = 0.45f), fontSize = 12.sp, fontFamily = SnProFamily)
+            Text(topEnd, color = ink.faded(0.45f), fontSize = 12.sp, fontFamily = SnProFamily)
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -367,7 +368,7 @@ internal fun ShelfCardV2(
         )
         Text(
             text = subtitle,
-            color = ink.copy(alpha = 0.55f),
+            color = ink.faded(0.55f),
             fontFamily = SnProFamily,
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
@@ -593,7 +594,7 @@ internal fun ShelfPageV2(
                         strings.books(shelf.books.size),
                         totalSec.takeIf { it > 0 }?.let { strings.duration(it) },
                     ).joinToString(" · ")
-                    Text(sub, color = ink.copy(alpha = 0.55f), fontFamily = SnProFamily, fontSize = 14.sp)
+                    Text(sub, color = ink.faded(0.55f), fontFamily = SnProFamily, fontSize = 14.sp)
                     Spacer(Modifier.height(14.dp))
                 }
             }
@@ -646,7 +647,7 @@ internal fun ShelfPageV2(
                             fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            book.authors.joinToString(", "), color = ink.copy(alpha = 0.55f), fontFamily = SnProFamily,
+                            book.authors.joinToString(", "), color = ink.faded(0.55f), fontFamily = SnProFamily,
                             fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -283,11 +284,11 @@ internal fun TrailerPlayButton(trailer: VideoClip, ru: Boolean) {
             .size(68.dp)
             .clip(CircleShape)
             // Тёмная подложка, а не стекло: арт лежит в слое layerBackdrop, читать его отсюда нельзя.
-            .background(Color.Black.copy(alpha = 0.42f))
-            .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = touchOnly) {
                 openYouTubeVideo(context, trailer.key)
-            },
+            }
+            .background(Color.Black.copy(alpha = 0.42f))
+            .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

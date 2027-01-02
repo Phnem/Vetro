@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandLightGray
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.BrandOrangeBright
@@ -342,7 +343,7 @@ fun WelcomeScreen(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = BrandOrange,
                     disabledContainerColor = BrandDarkGray,
-                    contentColor = Color.White,
+                    contentColor = OnBrand,
                     disabledContentColor = subtitleColor
                 )
             ) {

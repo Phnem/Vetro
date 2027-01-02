@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.BrandOrangeBright
 import com.example.myapplication.ui.design.Icon
@@ -447,7 +448,7 @@ private fun InputStep(
                     },
                     onClick = viewModel::submit,
                     background = if (ready) ByokCta else colors.quiet,
-                    foreground = if (ready) Color.White else colors.muted,
+                    foreground = if (ready) OnBrand else colors.muted,
                     height = 52.dp,
                     fontSize = 16.sp,
                     enabled = ready,

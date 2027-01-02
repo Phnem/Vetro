@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.touchOnly
 import androidx.compose.ui.graphics.SolidColor
 import com.example.myapplication.ui.design.TravelsWith
 import com.example.myapplication.ui.design.BrandOrange
@@ -945,7 +947,7 @@ fun SettingsScreen(
                             }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = touchOnly,
                                 onClick = { performHaptic(view, Haptic.Light); viewModel.shareApp(context) }
                             ),
                         contentAlignment = Alignment.Center
@@ -1411,7 +1413,7 @@ private fun TitleDubbingNoAiDialog(
     val accent = if (isDark) BrandOrangeBright else BrandDeepRed
     val surface = IosDesign.rowBackground(isDark)
     val onSurface = MaterialTheme.colorScheme.onSurface
-    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+    val muted = MaterialTheme.colorScheme.onSurface.faded(0.55f)
     val shape = SquircleShape(IosDesign.RadiusMd)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -1563,7 +1565,7 @@ fun CapsuleChipRow(
                             .fillMaxHeight()
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null
+                                indication = touchOnly
                             ) { onOptionClick(index) },
                         contentAlignment = Alignment.Center
                     ) {

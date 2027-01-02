@@ -1,5 +1,6 @@
 package com.example.myapplication.media.remote.ui
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrangeBright
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
@@ -202,16 +203,16 @@ private fun DeviceRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RowShape)
-            .background(Color.Black.copy(alpha = 0.35f))
-            .border(1.dp, accent.copy(alpha = if (active) 1f else 0.55f), RowShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 enabled = !busy,
                 role = Role.Button,
                 onClick = onClick,
             )
+            .clip(RowShape)
+            .background(Color.Black.copy(alpha = 0.35f))
+            .border(1.dp, accent.copy(alpha = if (active) 1f else 0.55f), RowShape)
             .semantics {
                 contentDescription = "$title, $subtitle"
                 stateDescription = if (active) "active" else ""

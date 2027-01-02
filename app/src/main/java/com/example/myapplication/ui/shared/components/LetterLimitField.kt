@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -138,7 +140,7 @@ fun LetterLimitField(
     val scope = rememberCoroutineScope()
     val measurer = rememberTextMeasurer()
     val onSurface = MaterialTheme.colorScheme.onSurface
-    val muted = onSurface.copy(alpha = 0.55f)
+    val muted = onSurface.faded(0.55f)
     val textStyle = MaterialTheme.typography.bodyLarge.copy(
         fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = (-0.01f * 16).sp, color = onSurface,
     )
@@ -306,10 +308,9 @@ fun LetterLimitField(
                                 scaleX = press.value
                                 scaleY = press.value
                             }
-                            .background(MaterialTheme.colorScheme.primary, CapsuleShape())
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = touchOnly,
                                 role = Role.Button,
                             ) {
                                 if (!reduced) {
@@ -320,6 +321,7 @@ fun LetterLimitField(
                                 }
                                 onAction()
                             }
+                            .background(MaterialTheme.colorScheme.primary, CapsuleShape())
                             .padding(horizontal = 18.dp),
                         contentAlignment = Alignment.Center,
                     ) {

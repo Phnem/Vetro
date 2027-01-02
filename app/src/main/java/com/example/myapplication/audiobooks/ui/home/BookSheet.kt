@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.padding
@@ -75,7 +76,7 @@ internal fun BookSheet(
                     Text(current.authors.joinToString(", "), color = ink.copy(alpha = 0.7f), fontFamily = SnProFamily, fontSize = 14.sp)
                     if (current.narrators.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
-                        Text(current.narrators.joinToString(", "), color = ink.copy(alpha = 0.55f), fontFamily = SnProFamily, fontSize = 13.sp)
+                        Text(current.narrators.joinToString(", "), color = ink.faded(0.55f), fontFamily = SnProFamily, fontSize = 13.sp)
                     }
                     if (LocalNewDesign.current) {
                         Column(Modifier.padding(top = 12.dp), verticalArrangement = spacedBy(6.dp)) {
@@ -93,7 +94,7 @@ internal fun BookSheet(
                     ).joinToString(" · ")
                     if (meta.isNotEmpty()) {
                         Spacer(Modifier.height(4.dp))
-                        Text(meta, color = ink.copy(alpha = 0.55f), fontFamily = SnProFamily, fontSize = 13.sp)
+                        Text(meta, color = ink.faded(0.55f), fontFamily = SnProFamily, fontSize = 13.sp)
                     }
                 }
             }
@@ -113,7 +114,7 @@ internal fun BookSheet(
             ) { onListen(current) }
             if (status != null) {
                 Spacer(Modifier.height(10.dp))
-                Text(status, color = ink.copy(alpha = 0.6f), fontFamily = SnProFamily, fontSize = 13.sp)
+                Text(status, color = ink.faded(0.6f), fontFamily = SnProFamily, fontSize = 13.sp)
             }
         }
     }

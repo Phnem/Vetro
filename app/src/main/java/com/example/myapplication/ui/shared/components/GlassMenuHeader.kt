@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -101,7 +102,7 @@ fun GlassMenuHeader(
                 }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    indication = touchOnly,
                     onClick = { performHaptic(view, Haptic.Light); onBack() },
                 ),
             contentAlignment = Alignment.Center,

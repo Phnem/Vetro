@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.design
 
+import androidx.compose.foundation.Indication
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
@@ -123,6 +124,9 @@ internal object TouchIndication : IndicationNodeFactory {
     override fun equals(other: Any?) = other === this
     override fun hashCode() = 0x70C4
 }
+
+/** Для элементов, у которых в прежнем виде отклика на палец нет вовсе: в новом он появляется, в прежнем — по-прежнему null. */
+internal val touchOnly: Indication? get() = if (isNext) TouchIndication else null
 
 /** Значок внутри нажатого элемента: получает толчок и качается на своей, более живой пружине. */
 private class SymbolNode : Modifier.Node(), LayoutModifierNode, TraversableNode {

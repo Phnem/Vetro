@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.workspace
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.orNext
@@ -260,7 +261,7 @@ private fun TtmMenuRow(
             .height(ROW_HEIGHT)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
             )
             .padding(horizontal = 16.dp)

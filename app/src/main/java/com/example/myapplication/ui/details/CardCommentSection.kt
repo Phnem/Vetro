@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -151,15 +152,15 @@ private fun CommentBody(
                 Box(
                     Modifier
                         .size(36.dp)
-                        .clip(CircleShape)
-                        .background(lerp(surface, BrandDeepRed.copy(alpha = 0.18f), red.value))
                         .clickable(
                             enabled = !leaving,
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
+                            indication = touchOnly,
                             onClickLabel = if (ru) "Удалить комментарий" else "Delete comment",
                             onClick = onAskDelete,
-                        ),
+                        )
+                        .clip(CircleShape)
+                        .background(lerp(surface, BrandDeepRed.copy(alpha = 0.18f), red.value)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Icons.Rounded.Delete, contentDescription = null, tint = trashTint, modifier = Modifier.size(20.dp))
@@ -170,16 +171,16 @@ private fun CommentBody(
                 Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(lerp(surface, BrandDeepRed.copy(alpha = 0.20f), red.value))
-                    .border(1.dp, BrandDeepRed.copy(alpha = 0.65f * red.value), RoundedCornerShape(22.dp))
                     .clickable(
                         enabled = !leaving,
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
+                        indication = touchOnly,
                         onClickLabel = if (ru) "Изменить комментарий" else "Edit comment",
                         onClick = onEdit,
                     )
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(lerp(surface, BrandDeepRed.copy(alpha = 0.20f), red.value))
+                    .border(1.dp, BrandDeepRed.copy(alpha = 0.65f * red.value), RoundedCornerShape(22.dp))
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalArrangement = spacedBy(12.dp),
             ) {

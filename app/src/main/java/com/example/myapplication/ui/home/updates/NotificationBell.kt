@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home.updates
 
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
@@ -125,7 +126,7 @@ fun NotificationBellButton(
             ) {
                 Text(
                     text = label,
-                    color = Color.White,
+                    color = OnBrand,
                     fontSize = 11.sp,
                     lineHeight = 11.sp,
                     fontWeight = FontWeight.Bold,

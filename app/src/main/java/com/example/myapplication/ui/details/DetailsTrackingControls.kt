@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrangeBright
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -66,7 +68,7 @@ internal fun TrackingChip(label: String, description: String, icon: ImageVector,
             .clip(CircleShape)
             .background(accent.copy(alpha = if (isDark) 0.20f else 0.13f))
             .semantics { contentDescription = "$description: $label" }
-            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(remember { MutableInteractionSource() }, indication = touchOnly, role = Role.Button, onClick = onClick)
             .padding(start = 9.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -184,7 +186,7 @@ internal fun ColumnScope.WatchDatesContent(
         Button(
             onClick = { start?.let { onSave(it, finish) } }, enabled = start != null && !invalid,
             modifier = Modifier.fillMaxWidth(), shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = BrandOrangeBright, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = BrandOrangeBright, contentColor = OnBrand),
         ) { Text(if (ru) "Сохранить" else "Save", fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold) }
     }
 }

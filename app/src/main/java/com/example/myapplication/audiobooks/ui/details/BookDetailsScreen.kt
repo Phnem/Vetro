@@ -1,5 +1,8 @@
 package com.example.myapplication.audiobooks.ui.details
 
+import com.example.myapplication.ui.design.OnChosen
+import com.example.myapplication.ui.design.Chosen
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
@@ -533,9 +536,9 @@ private fun InfoPage(
                                 if (expanded) strings.showLess else strings.showMore,
                                 color = onBg, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                                 modifier = Modifier
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = touchOnly) { expanded = !expanded }
                                     .clip(CircleShape)
                                     .background(onBg.copy(alpha = 0.08f))
-                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = !expanded }
                                     .padding(horizontal = 18.dp, vertical = 10.dp),
                             )
                             Spacer(Modifier.height(24.dp))
@@ -781,15 +784,15 @@ private fun NarrationChip(text: String, selected: Boolean, isDark: Boolean, onCl
     Row(
         Modifier
             .clip(CircleShape)
-            .background(if (selected) BrandOrange else if (isDark) Color.White.copy(alpha = 0.08f) else if (LightPalette.warm) LightPalette.Fill else Color.Black.copy(alpha = 0.05f))
+            .background(if (selected) Chosen else if (isDark) Color.White.copy(alpha = 0.08f) else if (LightPalette.warm) LightPalette.Fill else Color.Black.copy(alpha = 0.05f))
             .clickable(onClick = onClick)
             .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ph_microphone), null, tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+        Icon(painterResource(R.drawable.ph_microphone), null, tint = if (selected) OnChosen else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(text, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = SnProFamily,
+        Text(text, color = if (selected) OnChosen else MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = SnProFamily,
             fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
     }
 }

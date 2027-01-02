@@ -1,5 +1,7 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandGray
 import com.example.myapplication.ui.design.BrandLightGray
 import com.example.myapplication.ui.design.BrandOrangeBright
@@ -163,7 +165,7 @@ internal fun NottifSyncServiceGrid(
             text = if (ru) "Свайп вниз — следующая карта" else "Swipe down for the next card",
             fontFamily = SnProFamily,
             fontSize = 12.sp,
-            color = onSurface.copy(alpha = 0.45f),
+            color = onSurface.faded(0.45f),
             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
@@ -174,12 +176,12 @@ internal fun NottifSyncServiceGrid(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
+                        indication = touchOnly,
                         onClick = onLogoutClick,
                     )
+                    .clip(CircleShape)
                     .defaultMinSize(minHeight = 40.dp)
                     .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center,
@@ -215,14 +217,14 @@ private fun StatusDonePill(
     val bg = ConnectedGreen.copy(alpha = 0.16f)
     Row(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(bg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 enabled = !syncing,
                 onClick = onClick,
             )
+            .clip(CircleShape)
+            .background(bg)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -468,7 +470,7 @@ private fun SyncServiceCardStack(
                 // пролистывания (не резкий перескок): пролистываем вперёд на index позиций.
                 Modifier.clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    indication = touchOnly,
                 ) { commitTo(index) }
             }
 

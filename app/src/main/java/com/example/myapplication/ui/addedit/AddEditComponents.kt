@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.addedit
 
+import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -341,7 +342,7 @@ fun PillTextField(
                             style = TextStyle(
                                 fontSize = 16.sp,
                                 fontFamily = SnProFamily,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                                color = MaterialTheme.colorScheme.onSurface.faded(0.35f)
                             )
                         )
                     }

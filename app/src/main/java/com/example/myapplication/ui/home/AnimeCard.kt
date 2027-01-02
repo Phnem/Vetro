@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandLightGray
 import com.example.myapplication.ui.design.BrandOrangeBright
 import com.example.myapplication.ui.design.Icon
@@ -199,7 +201,7 @@ internal fun AiringProgressSection(
                             lineHeight = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = SnProFamily,
-                            color = Color.White,
+                            color = OnBrand,
                         )
                     }
                 }
@@ -303,7 +305,7 @@ internal fun Modifier.ratingChipTap(
         .onGloballyPositioned { holder.coordinates = it }
         .combinedClickable(
             interactionSource = remember { MutableInteractionSource() },
-            indication = null,
+            indication = touchOnly,
             onLongClick = onLongClick,
             onClick = {
                 holder.coordinates?.takeIf { it.isAttached }?.let { onRatingClick(it.boundsInRoot()) }
@@ -355,10 +357,10 @@ fun AnimeCardBody(
         else -> SolidColor(LightBorder)
     }
     val borderWidth = 1.dp
-    val cardBg = if (isDark) Color(0xFF1C1C1C) else MaterialTheme.colorScheme.surface
+    val cardBg = (if (isDark) Color(0xFF1C1C1C) else MaterialTheme.colorScheme.surface).orNext(isDark) { pane }
     val cardShadowColor = if (isDark) Color.Black.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.08f)
-    val subtitleColor = if (isDark) BrandLightGray else Color(0xFF8E8E93)
-    val chipBg = if (isDark) Color.Black.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.08f)
+    val subtitleColor = (if (isDark) BrandLightGray else Color(0xFF8E8E93)).orNext(isDark) { inkSoft }
+    val chipBg = (if (isDark) Color.Black.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.08f)).orNext(isDark) { idle }
 
     Box(
         modifier = modifier

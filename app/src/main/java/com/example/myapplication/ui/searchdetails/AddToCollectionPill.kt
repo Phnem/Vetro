@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.searchdetails
 
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.Text
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -148,7 +149,7 @@ fun AddToCollectionPill(
         Text(
             text = label,
             style = labelStyle,
-            color = Color.White,
+            color = OnBrand,
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.graphicsLayer {

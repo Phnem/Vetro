@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home.updates
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -618,13 +619,13 @@ internal fun EpisodeUpdateCard(
             .height(CARD_HEIGHT)
             // Тень, кант и подсветка живут внутри материала: отдельный `shadow` поверх стекла
             // рисовал бы вторую тень по тому же контуру.
-            .clip(tileShape)
-            .frostedGlass(backdrop = backdrop, shape = tileShape, material = material)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 enabled = clickEnabled,
             ) { onClick() }
+            .clip(tileShape)
+            .frostedGlass(backdrop = backdrop, shape = tileShape, material = material)
             .drawWithContent {
                 drawContent()
                 val amount = dim()

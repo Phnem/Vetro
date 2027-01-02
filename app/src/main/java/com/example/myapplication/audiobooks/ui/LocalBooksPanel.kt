@@ -1,5 +1,7 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
@@ -168,7 +170,7 @@ fun LocalBooksPanel(
     }
 
     val isDark = com.example.myapplication.ui.shared.theme.isAppInDarkTheme()
-    val muted = ink.copy(alpha = 0.6f)
+    val muted = ink.faded(0.6f)
     LazyVerticalGrid(
         flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(),
         columns = GridCells.Adaptive(minSize = 160.dp),
@@ -222,7 +224,7 @@ fun LocalBooksPanel(
                             .padding(horizontal = 24.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(strings.chooseFolder, color = Color.White, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        Text(strings.chooseFolder, color = OnBrand, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     }
                 }
             }

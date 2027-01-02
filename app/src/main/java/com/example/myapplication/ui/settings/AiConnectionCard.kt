@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrangeBright
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -147,7 +148,7 @@ fun AiConnectionCard(
                     text = strings.connect,
                     onClick = onClick,
                     background = ByokCta,
-                    foreground = Color.White,
+                    foreground = OnBrand,
                     modifier = Modifier.weight(1f),
                 )
                 ByokCapsule(

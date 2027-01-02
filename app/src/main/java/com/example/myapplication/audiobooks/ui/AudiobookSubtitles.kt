@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -288,7 +289,7 @@ private fun OptionRow(title: String, subtitle: String?, selected: Boolean, onCli
 @Composable
 private fun SmallAction(text: String, primary: Boolean, onClick: () -> Unit) {
     Text(
-        text, color = Color.White, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1,
+        text, color = if (primary) OnBrand else Color.White, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1,
         modifier = Modifier
             .clip(CircleShape)
             .background(if (primary) BrandOrange else Color.White.copy(alpha = 0.12f))

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home.stats
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -89,7 +90,7 @@ internal fun statsText(size: TextUnit, weight: FontWeight = FontWeight.Normal, c
 
 /** Нажатие без ряби: выделение само по себе и есть отклик. Событие не доходит до переворота карточки. */
 internal fun Modifier.statsTap(onClick: () -> Unit): Modifier = composed {
-    clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+    clickable(interactionSource = remember { MutableInteractionSource() }, indication = touchOnly, onClick = onClick)
 }
 
 /**

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.inspect
 
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
@@ -541,13 +542,13 @@ private fun FramePicker(
                         Icon(
                             painter = painterResource(R.drawable.ph_image),
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = OnBrand,
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = chooseLabel,
-                            color = Color.White,
+                            color = OnBrand,
                             fontFamily = SnProFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
@@ -777,7 +778,7 @@ private fun AiConnectPromptCard(
         ) {
             Text(
                 text = buttonLabel,
-                color = Color.White,
+                color = OnBrand,
                 fontFamily = SnProFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,

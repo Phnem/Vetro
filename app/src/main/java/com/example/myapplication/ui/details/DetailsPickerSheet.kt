@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.BrandOrangeBright
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
@@ -388,7 +389,7 @@ private fun StatusRow(
                 text = status.hint(ru, manga, game),
                 fontFamily = SnProFamily,
                 fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                color = MaterialTheme.colorScheme.onSurface.faded(0.5f),
             )
         }
         Spacer(Modifier.width(10.dp))

@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.redesign
 
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -266,7 +268,7 @@ private fun CardProgress(progress: AiringCardInfo, strings: RedesignStrings, isD
                 text = "+${progress.newItems}",
                 isDark = isDark,
                 fill = MaterialTheme.colorScheme.primary,
-                content = Color.White,
+                content = OnBrand,
                 modifier = Modifier.padding(start = 6.dp),
             )
         }
@@ -276,7 +278,7 @@ private fun CardProgress(progress: AiringCardInfo, strings: RedesignStrings, isD
         SoftProgress(
             fraction = progress.airedEpisodes.toFloat() / total,
             isDark = isDark,
-            color = if (own) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+            color = if (own) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.faded(0.55f),
             modifier = Modifier.padding(top = 6.dp),
         )
     }

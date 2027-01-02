@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.searchdetails
 
+import com.example.myapplication.ui.design.touchOnly
 import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -350,7 +351,7 @@ private fun PreviewContent(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
+                                    indication = touchOnly,
                                 ) { descriptionExpanded = !descriptionExpanded },
                             )
                         }

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.calendar
 
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -785,7 +786,7 @@ private fun PosterStack(
             ) {
                 Text(
                     text = all.size.toString(),
-                    color = Color.White,
+                    color = OnBrand,
                     fontFamily = SnProFamily,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,

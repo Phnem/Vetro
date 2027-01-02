@@ -180,7 +180,7 @@ private fun CountPillRow(
             val content by animateColorAsState(
                 targetValue = when {
                     active -> (if (isDark) Color.Black else Color.White).orNext(isDark) { ink }
-                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
+                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f).orNext(isDark) { inkSoft }
                 },
                 animationSpec = MotionTokens.tweenFast(),
                 label = "typePillContent",
@@ -206,7 +206,7 @@ private fun CountPillRow(
                 )
                 Text(
                     text = option.count.toString(),
-                    color = content.copy(alpha = content.alpha * 0.55f),
+                    color = content.copy(alpha = content.alpha * 0.55f).orNext(isDark) { inkSoft },
                     fontFamily = SnProFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,

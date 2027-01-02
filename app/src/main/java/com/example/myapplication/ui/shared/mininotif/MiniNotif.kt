@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.shared.mininotif
 
+import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.BrandGreen
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -456,11 +457,11 @@ fun MiniNotifHost(
         ),
         tag = base.copy(
             fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
-            letterSpacing = 0.sp, color = onSurface.copy(alpha = 0.45f),
+            letterSpacing = 0.sp, color = onSurface.faded(0.45f),
         ),
         subtitle = base.copy(
             fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Normal,
-            letterSpacing = (-0.005f * 13).sp, color = onSurface.copy(alpha = 0.65f),
+            letterSpacing = (-0.005f * 13).sp, color = onSurface.faded(0.65f),
         ),
     )
     val cardWidth by rememberUpdatedState((screenWidthDp.dp - CardSideMargin * 2).coerceAtLeast(240.dp))

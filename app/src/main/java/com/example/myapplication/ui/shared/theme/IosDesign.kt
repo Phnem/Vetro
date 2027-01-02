@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.theme
 
+import com.example.myapplication.ui.design.TouchIndication
+import androidx.compose.foundation.Indication
 import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.isNext
 import com.example.myapplication.ui.design.designTones
@@ -304,5 +306,5 @@ private class IosHighlightNode(
 /**
  * Удобный хелпер: highlight для строки списка на текущей теме.
  */
-fun iosRowHighlight(isDark: Boolean, shape: Shape): IosHighlightIndication =
-    IosHighlightIndication(color = IosDesign.rowHighlight(isDark), shape = shape)
+fun iosRowHighlight(isDark: Boolean, shape: Shape): Indication =
+    if (isNext) TouchIndication else IosHighlightIndication(color = IosDesign.rowHighlight(isDark), shape = shape)

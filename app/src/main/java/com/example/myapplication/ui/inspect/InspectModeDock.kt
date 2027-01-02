@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.inspect
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -102,13 +103,13 @@ private fun InspectModeItem(
 
     Row(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(pillBg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
             )
+            .clip(CircleShape)
+            .background(pillBg)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

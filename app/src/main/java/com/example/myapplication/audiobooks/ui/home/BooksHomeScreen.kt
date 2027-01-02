@@ -1,5 +1,8 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.touchOnly
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.graphics.SolidColor
 import com.example.myapplication.ui.design.TravelsWith
@@ -343,7 +346,7 @@ private fun HomeList(
                     weekMs >= 60_000 -> strings.thisWeek(strings.duration(weekMs / 1000))
                     else -> strings.subtitleEmpty
                 }
-                Text(subtitle, color = ink.copy(alpha = 0.55f), fontFamily = SnProFamily, fontSize = 15.sp)
+                Text(subtitle, color = ink.faded(0.55f), fontFamily = SnProFamily, fontSize = 15.sp)
             }
         }
         // Мини-плеер живёт сутки после последнего воспроизведения: брошенная книга не висит на доме вечно.
@@ -373,7 +376,7 @@ private fun HomeList(
                 .onPlaced { morph.cardCoords[shelf.key] = it }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    indication = touchOnly,
                     enabled = shelf.books.isNotEmpty() || shelf.key in failed,
                 ) { if (shelf.books.isEmpty()) onRetry(shelf.key) else onOpenShelf(shelf) }
             // До 3 книг под углом, больше — корешками вперёд, внутри полки — почти плоско.
@@ -617,7 +620,7 @@ internal fun OrangeButton(text: String, modifier: Modifier = Modifier, enabled: 
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = Color.White, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Text(text, color = OnBrand, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
     }
 }
 

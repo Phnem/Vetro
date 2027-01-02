@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.OnChosen
+import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.Chosen
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -92,12 +95,12 @@ private class StepStrings(private val ru: Boolean) {
 private fun LetterTile(name: String, active: Boolean = false) {
     val isDark = isAppInDarkTheme()
     Box(
-        Modifier.size(44.dp).clip(Redesign.InnerShape).background(if (active) BrandOrange else Redesign.inset(isDark)),
+        Modifier.size(44.dp).clip(Redesign.InnerShape).background(if (active) Chosen else Redesign.inset(isDark)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?",
-            color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+            color = if (active) OnChosen else MaterialTheme.colorScheme.onSurface,
             fontFamily = SnProFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 18.sp,
@@ -140,7 +143,7 @@ private fun StepAction(text: String, onClick: () -> Unit, enabled: Boolean = tru
         text = text,
         onClick = onClick,
         background = if (enabled) ByokCta else Redesign.inset(isDark),
-        foreground = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+        foreground = if (enabled) OnBrand else MaterialTheme.colorScheme.onSurfaceVariant,
         height = 52.dp,
         fontSize = 16.sp,
         enabled = enabled,

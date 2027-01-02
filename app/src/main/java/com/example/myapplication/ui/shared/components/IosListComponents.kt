@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
@@ -358,7 +360,7 @@ fun IosRow(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    color = MaterialTheme.colorScheme.onSurface.faded(0.45f),
                     fontFamily = SnProFamily,
                     fontSize = 13.sp,
                     lineHeight = if (LocalNewDesign.current) 17.sp else TextUnit.Unspecified,
@@ -375,7 +377,7 @@ fun IosRow(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = value,
-                color = valueColor ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                color = valueColor ?: MaterialTheme.colorScheme.onSurface.faded(0.45f),
                 fontFamily = SnProFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 15.sp,
@@ -459,12 +461,12 @@ fun IosSegmentedControl(
                         modifier = Modifier
                             .width(segWidth)
                             .height(28.dp)
-                            .clip(SquircleShape(8.dp, smoothing = 0.5f))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = touchOnly,
                                 onClick = { onSelect(i) },
-                            ),
+                            )
+                            .clip(SquircleShape(8.dp, smoothing = 0.5f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         segment(i, i == selectedIndex)
@@ -555,13 +557,13 @@ fun IosSelectionSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
-                    .clip(SquircleShape(27.dp))
-                    .background(doneAccent)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
+                        indication = touchOnly,
                         onClick = onDone,
-                    ),
+                    )
+                    .clip(SquircleShape(27.dp))
+                    .background(doneAccent),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -612,20 +614,20 @@ private fun IosSelectionCard(
 
     // Активный пункт «наливается» с задержкой 50мс после касания; предыдущий пассивно гаснет за 160мс.
     val normalBg = IosDesign.elevatedCard(isDark)
-    val selectedBg = option.accent.copy(alpha = if (isDark) 0.22f else 0.14f)
+    val selectedBg = option.accent.copy(alpha = if (isDark) 0.22f else 0.14f).orNext(isDark) { active }
     val cardBg by animateColorAsState(
         targetValue = if (selected) selectedBg else normalBg,
         animationSpec = if (selected) MotionTokens.tweenStandard(delayMillis = 50) else MotionTokens.tweenFast(),
         label = "selectionCardBg",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) option.accent else MaterialTheme.colorScheme.onSurface,
+        targetValue = if (selected) option.accent.orNext(isDark) { ink } else MaterialTheme.colorScheme.onSurface,
         animationSpec = if (selected) MotionTokens.tweenStandard(delayMillis = 50) else MotionTokens.tweenFast(),
         label = "selectionCardContent",
     )
     val subtitleColor by animateColorAsState(
-        targetValue = if (selected) option.accent.copy(alpha = 0.85f)
-            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+        targetValue = if (selected) option.accent.copy(alpha = 0.85f).orNext(isDark) { inkSoft }
+            else MaterialTheme.colorScheme.onSurface.faded(0.5f),
         animationSpec = if (selected) MotionTokens.tweenStandard(delayMillis = 50) else MotionTokens.tweenFast(),
         label = "selectionCardSubtitle",
     )

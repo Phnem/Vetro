@@ -96,6 +96,15 @@ internal inline fun Color.orNext(dark: Boolean, next: DesignTones.() -> Color): 
 val BrandOrange: Color get() = if (isNext) tones.action else ClassicOrange
 val BrandOrangeBright: Color get() = if (isNext) tones.action else ClassicOrangeBright
 val BrandTan: Color get() = BrandOrange
+
+/** Заливка выбранного пункта. Раньше это тот же оранжевый, что у главной кнопки; в новом дизайне роли разные. */
+val Chosen: Color get() = if (isNext) tones.active else ClassicOrange
+val OnChosen: Color get() = if (isNext) tones.ink else Color.White
+/** Текст и значки на [BrandOrange]: ночью фирменный оранжевый светлый, белое на нём не читается. */
+val OnBrand: Color get() = if (isNext) tones.onAction else Color.White
+
+/** Второстепенный текст «основным цветом с прозрачностью»: в новом дизайне он не бледнее, чем 4,5:1. */
+fun Color.faded(alpha: Float): Color = copy(alpha = if (isNext) maxOf(alpha, .68f) else alpha)
 val BrandSand: Color get() = if (isNext) tones.accent[if (tones.isDark) 100 else 50] else ClassicSand
 val BrandGreen: Color get() = if (isNext) tones.success else ClassicGreen
 val StatusSuccess: Color get() = BrandGreen

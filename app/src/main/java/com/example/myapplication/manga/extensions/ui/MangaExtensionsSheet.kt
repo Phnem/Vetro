@@ -1,5 +1,6 @@
 package com.example.myapplication.manga.extensions.ui
 
+import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
@@ -335,16 +336,16 @@ private fun PrimaryAction(
             when {
                 done -> Icon(Icons.Rounded.Check, contentDescription = null, tint = BrandOrange, modifier = Modifier.size(18.dp))
                 loading -> CircularProgressIndicator(
-                    color = Color.White,
+                    color = OnBrand,
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(16.dp),
                 )
-                else -> Icon(Icons.Rounded.Extension, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                else -> Icon(Icons.Rounded.Extension, contentDescription = null, tint = OnBrand, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(8.dp))
             Text(
                 text = label,
-                color = if (done) BrandOrange else Color.White,
+                color = if (done) BrandOrange else OnBrand,
                 fontFamily = SnProFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp,

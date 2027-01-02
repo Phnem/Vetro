@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings.help
 
+import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -123,7 +124,7 @@ fun SettingHelpSheet(
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = point.body,
-                        color = onSurface.copy(alpha = 0.62f),
+                        color = onSurface.faded(0.62f),
                         fontFamily = SnProFamily,
                         fontSize = 14.5.sp,
                         lineHeight = 20.sp,
@@ -148,7 +149,7 @@ fun SettingHelpSheet(
             ) {
                 Text(
                     text = note,
-                    color = onSurface.copy(alpha = 0.66f),
+                    color = onSurface.faded(0.66f),
                     fontFamily = SnProFamily,
                     fontSize = 13.5.sp,
                     lineHeight = 19.sp,

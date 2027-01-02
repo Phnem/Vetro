@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home.updates
 
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.PaddingValues
 import com.example.myapplication.ui.design.Text
@@ -333,14 +334,14 @@ private fun ClearAllGlassButton(
     Box(
         modifier = modifier
             .height(48.dp)
-            .clip(CircleShape)
-            .frostedGlass(backdrop = backdrop, shape = CircleShape, material = FrostedMaterials.notification())
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 enabled = enabled,
                 onClick = onClick,
             )
+            .clip(CircleShape)
+            .frostedGlass(backdrop = backdrop, shape = CircleShape, material = FrostedMaterials.notification())
             .padding(horizontal = 28.dp),
         contentAlignment = Alignment.Center,
     ) {

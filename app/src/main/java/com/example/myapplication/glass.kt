@@ -1,5 +1,9 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -530,7 +534,7 @@ private fun DockItem(
     } else {
         Modifier.clickable(
             interactionSource = remember { MutableInteractionSource() },
-            indication = null,
+            indication = touchOnly,
             onClick = onClick,
         )
     }
@@ -778,9 +782,9 @@ internal fun SortOptionRow(
     onClick: () -> Unit
 ) {
     val shape = SquircleShape(18.dp)
-    val cardBg = if (selected) accent.copy(alpha = if (isDark) 0.20f else 0.13f) else IosDesign.elevatedCard(isDark)
+    val cardBg = if (selected) accent.copy(alpha = if (isDark) 0.20f else 0.13f).orNext(isDark) { active } else IosDesign.elevatedCard(isDark)
     val wellBg = if (isDark) Color.Black.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.75f)
-    val titleColor = if (selected) accent else MaterialTheme.colorScheme.onSurface
+    val titleColor = if (selected) accent.orNext(isDark) { ink } else MaterialTheme.colorScheme.onSurface
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -825,7 +829,7 @@ internal fun SortOptionRow(
                 text = subtitle,
                 fontFamily = SnProFamily,
                 fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                color = MaterialTheme.colorScheme.onSurface.faded(0.5f),
                 maxLines = 1
             )
         }
@@ -840,7 +844,7 @@ internal fun SortOptionRow(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            if (selected) Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White))
+            if (selected) Box(Modifier.size(8.dp).clip(CircleShape).background(OnBrand))
         }
     }
 }
@@ -933,7 +937,7 @@ fun GenreFilterOverlay(
                     ) {
                         Text(
                             text = strings.genreFilterDone,
-                            color = Color.White,
+                            color = OnBrand,
                             fontWeight = FontWeight.Bold,
                             fontFamily = SnProFamily,
                             fontSize = 17.sp

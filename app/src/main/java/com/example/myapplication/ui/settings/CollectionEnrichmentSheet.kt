@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -164,16 +166,16 @@ private fun PromptButton(
     val bg = if (fill) BrandOrange else {
         if (sheetInDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
     }
-    val fg = if (fill) Color.White else MaterialTheme.colorScheme.onSurface
+    val fg = if (fill) OnBrand else MaterialTheme.colorScheme.onSurface
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
             )
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg)
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {

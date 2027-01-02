@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.redesign
 
+import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.OnChosen
+import com.example.myapplication.ui.design.Chosen
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.BrandSand
 import com.example.myapplication.ui.design.Icon
@@ -123,12 +126,12 @@ private val HeaderAction = 44.dp
 fun SheetIconTile(icon: Painter, selected: Boolean = false) {
     val isDark = isAppInDarkTheme()
     val fill by animateColorAsState(
-        if (selected) BrandOrange else Redesign.inset(isDark),
+        if (selected) Chosen else Redesign.inset(isDark),
         MotionTokens.springSurface(),
         label = "sheetTileFill",
     )
     val tint by animateColorAsState(
-        if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+        if (selected) OnChosen else MaterialTheme.colorScheme.onSurface,
         MotionTokens.springSurface(),
         label = "sheetTileTint",
     )
@@ -215,10 +218,10 @@ private fun ChoiceMark(selected: Boolean, isDark: Boolean) {
                     scaleY = amount.value
                     alpha = amount.value.coerceIn(0f, 1f)
                 }
-                .background(BrandOrange, CircleShape),
+                .background(Chosen, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ph_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+            Icon(painterResource(R.drawable.ph_check), contentDescription = null, tint = OnChosen, modifier = Modifier.size(14.dp))
         }
     }
 }
@@ -280,7 +283,7 @@ fun SheetPrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = 
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = Color.White, fontFamily = SnProFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text(label, color = OnBrand, fontFamily = SnProFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp)
     }
 }
 
@@ -302,12 +305,12 @@ internal fun LanguageSheet(title: String, russian: Boolean, isDark: Boolean, onS
                 val selected = russian == isRu
                 ChoiceCard(name, null, selected, isDark, { onSelect(isRu) }) {
                     val fill by animateColorAsState(
-                        if (selected) BrandOrange else Redesign.inset(isDark), MotionTokens.springSurface(), label = "langFill",
+                        if (selected) Chosen else Redesign.inset(isDark), MotionTokens.springSurface(), label = "langFill",
                     )
                     Box(Modifier.size(46.dp).clip(Redesign.InnerShape).background(fill), contentAlignment = Alignment.Center) {
                         Text(
                             code,
-                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                            color = if (selected) OnChosen else MaterialTheme.colorScheme.onSurface,
                             fontFamily = SnProFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,

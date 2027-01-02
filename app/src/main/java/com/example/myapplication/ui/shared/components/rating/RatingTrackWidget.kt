@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.shared.components.rating
 
+import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -282,7 +283,7 @@ fun RatingTrackWidget(
         val mutedColor = if (inkLabels) {
             faceInkColor(accentColor).copy(alpha = 0.5f)
         } else {
-            onSurface.copy(alpha = 0.45f)
+            onSurface.faded(0.45f)
         }
         val currentColor = if (inkLabels) faceInkColor(accentColor) else accentColor
         Row(

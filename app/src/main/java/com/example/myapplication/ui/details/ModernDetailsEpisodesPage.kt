@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.faded
+import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -597,7 +600,7 @@ private fun HeaderQualityChip(
             .onGloballyPositioned { onAnchorChanged(it.boundsInWindow()) }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 enabled = !loading,
                 onClick = onClick,
             )
@@ -711,7 +714,7 @@ private fun SeasonHeaderCard(
                 .fillMaxWidth()
                 .combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    indication = touchOnly,
                     onLongClick = onLongPress?.let { open ->
                         { bounds.boundsOrNull()?.let(open) }
                     },
@@ -770,7 +773,7 @@ private fun SeasonHeaderCard(
             Icon(
                 imageVector = Icons.Rounded.ExpandMore,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.faded(0.62f),
                 modifier = Modifier
                     .size(20.dp)
                     .graphicsLayer { rotationZ = chevronRotation },
@@ -890,7 +893,7 @@ private fun EpisodeRow(
             // Тап запускает серию, удержание поднимает её над списком с кнопками оценки и отметок.
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 enabled = selection != null || !streaming,
                 onLongClick = onLongPress?.let { open ->
                     { bounds.boundsOrNull()?.let(open) }
@@ -1078,7 +1081,7 @@ private fun Artwork(
         Icon(
             imageVector = Icons.Rounded.Movie,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.faded(0.45f),
             modifier = Modifier.size(24.dp),
         )
         if (request != null) {
@@ -1129,13 +1132,13 @@ private fun DownloadAction(
     Box(
         modifier = Modifier
             .size(42.dp)
-            .clip(CircleShape)
-            .background(tint.copy(alpha = 0.11f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
-            ),
+            )
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.11f)),
         contentAlignment = Alignment.Center,
     ) {
         when (state) {
@@ -1183,13 +1186,13 @@ private fun ActiveDownload(
             modifier = Modifier
                 .padding(top = 4.dp)
                 .size(34.dp)
-                .clip(CircleShape)
-                .background(muted.copy(alpha = 0.12f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    indication = touchOnly,
                     onClick = downloads.cancel,
-                ),
+                )
+                .clip(CircleShape)
+                .background(muted.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -1204,14 +1207,14 @@ private fun ActiveDownload(
             Box(
                 modifier = Modifier
                     .size(42.dp)
-                    .clip(CircleShape)
-                    .background(primary.copy(alpha = 0.11f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
+                        indication = touchOnly,
                         enabled = state !is EpisodeActionState.Resolving,
                         onClick = if (paused) downloads.resume else downloads.pause,
-                    ),
+                    )
+                    .clip(CircleShape)
+                    .background(primary.copy(alpha = 0.11f)),
                 contentAlignment = Alignment.Center,
             ) {
                 val ring = Modifier.size(36.dp)
@@ -1447,23 +1450,23 @@ private fun FindMoreSeasonsButton(
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Row(
             modifier = Modifier
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
                 .clickable(
                     enabled = !loading,
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    indication = touchOnly,
                     onClick = {
                         performHaptic(view, Haptic.Light)
                         onClick()
                     },
                 )
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
                 .padding(horizontal = 22.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (loading) {
                 CircularProgressIndicator(
-                    color = Color.White,
+                    color = OnBrand,
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(16.dp),
                 )

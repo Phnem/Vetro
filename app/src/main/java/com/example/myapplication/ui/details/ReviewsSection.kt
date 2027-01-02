@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandGreen
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -129,10 +131,10 @@ private fun ReviewsBody(state: ReviewsUiState.Shown, ru: Boolean, isDark: Boolea
                         style = MaterialTheme.typography.labelLarge.copy(fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold),
                         color = onBg,
                         modifier = Modifier
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = touchOnly, onClick = onLoadMore)
                             .clip(CircleShape)
                             .background(if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f))
                             .border(1.dp, onBg.copy(alpha = 0.09f), CircleShape)
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onLoadMore)
                             .padding(horizontal = 18.dp, vertical = 10.dp),
                     )
                 }
@@ -268,7 +270,7 @@ private fun ReviewCard(review: Review, ru: Boolean, isDark: Boolean, onBg: Color
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .then(if (hidden) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { revealed = true } else Modifier),
+                .then(if (hidden) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = touchOnly) { revealed = true } else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -321,7 +323,7 @@ private fun ReviewCard(review: Review, ru: Boolean, isDark: Boolean, onBg: Color
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = BrandOrange,
-                    modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { showOriginal = !showOriginal },
+                    modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = touchOnly) { showOriginal = !showOriginal },
                 )
             }
         }
@@ -441,7 +443,7 @@ internal fun ShareReviewSheet(
                     fontFamily = SnProFamily,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
+                    color = OnBrand,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .weight(1f)

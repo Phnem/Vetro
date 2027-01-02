@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.DesignSwitch
+import com.example.myapplication.ui.design.Chosen
+import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
@@ -79,12 +82,12 @@ internal fun SearchTypeChips(
 private fun SearchTypeChipView(chip: SearchTypeChip, backdrop: Backdrop) {
     val onSurface = MaterialTheme.colorScheme.onSurface
     val fill by animateColorAsState(
-        if (chip.selected) BrandOrange else BrandOrange.copy(alpha = 0f),
+        if (chip.selected) Chosen else Chosen.copy(alpha = 0f),
         MotionTokens.menuPop(),
         label = "searchChipFill",
     )
     val content by animateColorAsState(
-        if (chip.selected) Color.Black else onSurface.copy(alpha = 0.85f),
+        if (chip.selected) Color.Black.orNext(DesignSwitch.dark) { ink } else onSurface.copy(alpha = 0.85f),
         MotionTokens.menuPop(),
         label = "searchChipContent",
     )
