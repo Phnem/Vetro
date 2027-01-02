@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.home.stats
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.corner
 import com.example.myapplication.ui.design.DesignTones
 import com.example.myapplication.ui.design.DesignSwitch
 import com.example.myapplication.ui.design.orNext
@@ -168,7 +170,7 @@ internal fun BoxScope.StatsTooltipLayer(tip: StatsTip?) {
                         drawRoundRect(
                             color = StatsColors.Bubble,
                             size = Size(size.width, body),
-                            cornerRadius = CornerRadius(12.dp.toPx()),
+                            cornerRadius = CornerRadius(12.dp.corner().toPx()),
                         )
                         drawPath(
                             Path().apply {
@@ -201,7 +203,7 @@ internal fun StatsCardHeader(title: String, trailing: @Composable () -> Unit = {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(text = title, style = statsText(17.sp, FontWeight.Bold), modifier = Modifier.weight(1f))
         trailing()
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(6.dp.step()))
         Box(
             modifier = Modifier.size(26.dp).clip(CircleShape).background(StatsColors.Chip),
             contentAlignment = Alignment.Center,

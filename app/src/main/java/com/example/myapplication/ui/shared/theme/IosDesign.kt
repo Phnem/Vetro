@@ -4,6 +4,7 @@ import com.example.myapplication.ui.design.TouchIndication
 import androidx.compose.foundation.Indication
 import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import com.example.myapplication.ui.design.designTones
 import com.example.myapplication.ui.design.DesignSwitch
 import androidx.compose.foundation.interaction.InteractionSource
@@ -111,7 +112,7 @@ object IosDesign {
      */
     fun screenGradient(isDark: Boolean): Brush {
         val bg = groupedBackground(isDark)
-        if (isNext) return Brush.verticalGradient(0f to designTones(isDark).main[20], .45f to bg, 1f to bg)
+        if (nextColors) return Brush.verticalGradient(0f to designTones(isDark).main[20], .45f to bg, 1f to bg)
         return if (isDark) {
             Brush.verticalGradient(
                 colorStops = arrayOf(
@@ -145,7 +146,7 @@ object IosDesign {
     fun groupBackground(isDark: Boolean): Color =
         when {
             // Карточки лежат прямо на фоне: второй плиты под ними нет.
-            isNext -> Color.Transparent
+            nextColors -> Color.Transparent
             isDark -> Color.White.copy(alpha = 0.045f)
             LightPalette.warm -> BrandSand.copy(alpha = 0.34f)
             else -> Color.Black.copy(alpha = 0.035f)
@@ -159,7 +160,7 @@ object IosDesign {
      */
     fun groupRowBackground(isDark: Boolean): Color =
         when {
-            isNext -> designTones(isDark).pane
+            nextColors -> designTones(isDark).pane
             isDark -> Color.White.copy(alpha = 0.055f)
             LightPalette.warm -> Color.White.copy(alpha = 0.92f)
             else -> Color.White.copy(alpha = 0.55f)
@@ -197,7 +198,7 @@ object IosDesign {
     /** Плитка под значок внутри карточки: нейтральная, как в листе статуса; значок на ней белый. */
     fun iconTile(isDark: Boolean): Color =
         when {
-            isNext -> designTones(isDark).idle
+            nextColors -> designTones(isDark).idle
             isDark -> Color.Black.copy(alpha = 0.28f)
             LightPalette.warm -> LightPalette.Fill
             else -> Color.Black.copy(alpha = 0.05f)
@@ -206,7 +207,7 @@ object IosDesign {
     /** Заливка вложенной карточки-опции поверх [rowBackground] (ещё на тон светлее). */
     fun elevatedCard(isDark: Boolean): Color =
         when {
-            isNext -> designTones(isDark).main[30]
+            nextColors -> designTones(isDark).main[30]
             isDark -> DarkSurfaceVariant
             LightPalette.warm -> LightSurface
             else -> Color(0xFFF0F0F0)

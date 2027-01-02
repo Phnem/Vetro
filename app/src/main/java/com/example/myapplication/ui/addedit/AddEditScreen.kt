@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.addedit
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -270,7 +271,7 @@ fun AddEditScreen(
                         )
                     }
 
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(28.dp.step()))
 
                     // ── Title ──
                     AnimatedFormRow(index = 2, collisionState = collisionState) {
@@ -292,7 +293,7 @@ fun AddEditScreen(
                     AnimatedFormRow(index = 3, collisionState = collisionState) {
                         if (uiState.showTitleEn) {
                             Column {
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(12.dp.step()))
                                 AddEditSectionLabel(
                                     if (currentLanguage == AppLanguage.RU) "АНГЛИЙСКОЕ НАЗВАНИЕ" else "ENGLISH TITLE"
                                 )
@@ -334,7 +335,7 @@ fun AddEditScreen(
                         )
                     }
 
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(20.dp.step()))
 
                     // ── Quick select ──
                     AnimatedFormRow(index = 6, collisionState = collisionState) {
@@ -350,7 +351,7 @@ fun AddEditScreen(
                         )
                     }
 
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(28.dp.step()))
 
                     // ── Format category ──
                     AnimatedFormRow(index = 8, collisionState = collisionState) {
@@ -398,7 +399,7 @@ fun AddEditScreen(
                         )
                     }
 
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(28.dp.step()))
 
                     // ── Rating ──
                     AnimatedFormRow(index = 10, collisionState = collisionState) {

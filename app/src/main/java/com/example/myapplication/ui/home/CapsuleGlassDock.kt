@@ -21,7 +21,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import com.example.myapplication.ui.design.rememberFollower
 import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.isNext
-import com.example.myapplication.ui.design.designTones
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.padding
@@ -282,6 +281,7 @@ private fun GlideHighlight(grip: DockGrip, index: Int, position: (() -> Float)?,
         if (grip.held >= 0f) grip.held else position?.invoke() ?: index.toFloat()
     }
     val lift = animateFloatAsState(if (grip.held >= 0f) 1f else 0f, MotionTokens.touchUp(), label = "dockPillLift")
+    val fill = highlightFill(isDark).orNext(isDark) { active }
     Spacer(modifier.drawBehind {
         grip.at = pill.value
         val slot = SLOT_WIDTH.toPx()
@@ -289,12 +289,19 @@ private fun GlideHighlight(grip: DockGrip, index: Int, position: (() -> Float)?,
         val w = slot * (1f + rush) + 8.dp.toPx() * lift.value
         val h = SLOT_SIZE.toPx() * (1f - rush * .3f) + 6.dp.toPx() * lift.value
         drawRoundRect(
-            color = designTones(isDark).active,
+            color = fill,
             topLeft = Offset(DOCK_SIDE_PADDING.toPx() + slot * (pill.value + .5f) - w / 2f, (size.height - h) / 2f),
             size = Size(w, h),
             cornerRadius = CornerRadius(h / 2f),
         )
     })
+}
+
+@Composable
+private fun highlightFill(isDark: Boolean): Color = when {
+    com.example.myapplication.ui.shared.LocalNewDesign.current -> BrandOrange.copy(alpha = if (isDark) 0.24f else 0.16f)
+    isDark -> Color.White.copy(alpha = 0.16f)
+    else -> Color.White.copy(alpha = 0.82f)
 }
 
 /** Зазор между капсулой и отдельным пузырьком справа. */
@@ -324,11 +331,7 @@ private fun SlidingHighlight(
         label = "dockHighlightX",
     )
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val fill = when {
-        com.example.myapplication.ui.shared.LocalNewDesign.current -> BrandOrange.copy(alpha = if (isDark) 0.24f else 0.16f)
-        isDark -> Color.White.copy(alpha = 0.16f)
-        else -> Color.White.copy(alpha = 0.82f)
-    }
+    val fill = highlightFill(isDark)
 
     Box(
         modifier = modifier

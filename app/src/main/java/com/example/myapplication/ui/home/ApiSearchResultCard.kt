@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.exactPadding
+import com.example.myapplication.ui.design.corner
 import com.example.myapplication.ui.design.BrandLightGray
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -168,7 +171,7 @@ fun ApiSearchResultCard(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(12.dp)
+                .exactPadding(12.dp.corner(next = 8.dp))
         ) {
             Box(
                 modifier = Modifier
@@ -318,7 +321,7 @@ fun ApiSearchResultCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(6.dp.step()))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

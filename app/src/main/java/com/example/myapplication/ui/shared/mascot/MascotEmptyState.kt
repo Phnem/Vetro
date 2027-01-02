@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.shared.mascot
 
+import com.example.myapplication.ui.design.step
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -8,11 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import com.example.myapplication.ui.design.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.example.myapplication.ui.design.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -125,7 +126,7 @@ fun MascotEmptyState(
                 translationY = (1f - textIn.value) * 16.dp.toPx()
             },
         ) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(4.dp.step()))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontFamily = SnProFamily),
@@ -142,7 +143,7 @@ fun MascotEmptyState(
                 )
             }
             if (actionLabel != null && onAction != null) {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(20.dp.step()))
                 Box(
                     Modifier
                         .fluidClickable(onClick = onAction)

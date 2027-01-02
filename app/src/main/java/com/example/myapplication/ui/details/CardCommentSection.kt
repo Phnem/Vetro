@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -166,7 +167,7 @@ private fun CommentBody(
                     Icon(Icons.Rounded.Delete, contentDescription = null, tint = trashTint, modifier = Modifier.size(20.dp))
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp.step()))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -238,7 +239,7 @@ internal fun DeleteCardCommentSheet(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(6.dp.step()))
             Text(
                 if (ru) "«$comment»\nОн пропадёт и с экрана тайтла, и с карточки для друзей."
                 else "“$comment”\nIt will disappear from the title screen and from the share card.",
@@ -247,7 +248,7 @@ internal fun DeleteCardCommentSheet(
                 lineHeight = 20.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(20.dp.step()))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (ru) "Отмена" else "Cancel",

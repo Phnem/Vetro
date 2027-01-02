@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.BrandOrangeBright
@@ -468,7 +469,7 @@ private fun InputStep(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp.step()))
             val groupShape = RoundedCornerShape(24.dp)
             val rowShape = RoundedCornerShape(18.dp)
             Column(
@@ -629,7 +630,7 @@ private fun KeyField(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Key, contentDescription = null, tint = colors.muted, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(10.dp.step()))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) {
                 Text(screen.placeholder, color = colors.muted.copy(alpha = 0.75f), fontFamily = SnProFamily, fontSize = 15.sp, maxLines = 1)

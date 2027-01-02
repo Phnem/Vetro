@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui.details
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
@@ -86,7 +87,7 @@ internal fun BookPeopleSheet(
             Modifier.padding(horizontal = 20.dp).padding(top = 28.dp).navigationBarsPadding().imePadding().padding(bottom = 20.dp),
         ) {
             SheetHeader(strings.peopleTitle, strings.peopleHint)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp.step()))
             PeopleField(author, strings.authorField) { author = it }
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Box(
@@ -105,7 +106,7 @@ internal fun BookPeopleSheet(
                 }
             }
             PeopleField(narrator, strings.narratorField) { narrator = it }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(18.dp.step()))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     strings.cancel,
@@ -158,7 +159,7 @@ internal fun BookCoverSheet(
         var query by remember { mutableStateOf(picker.query) }
         Column(Modifier.padding(top = 28.dp).navigationBarsPadding().imePadding()) {
             Column(Modifier.padding(horizontal = 20.dp)) { SheetHeader(strings.coverTitle, strings.coverHint) }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp.step()))
             SpringyOutlinedField(
                 value = query,
                 onValueChange = { query = it },
@@ -257,6 +258,6 @@ internal fun BookCoverSheet(
 @Composable
 private fun SheetHeader(title: String, hint: String) {
     Text(title, fontFamily = SnProFamily, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(4.dp.step()))
     Text(hint, fontFamily = SnProFamily, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

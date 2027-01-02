@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.update
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -197,7 +198,7 @@ fun UpdateSheet(language: AppLanguage, manual: Boolean, onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     is Center.Glyph -> Icon(c.icon, contentDescription = null, tint = c.tint, modifier = Modifier.size(46.dp))
-                    Center.Nothing -> Spacer(Modifier.size(1.dp))
+                    Center.Nothing -> Spacer(Modifier.size(1.dp.step()))
                 }
             }
         }
@@ -449,7 +450,7 @@ private fun SecurityCard(strings: UpdateStrings, fingerprint: String?) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Shield, contentDescription = null, tint = StatusSuccess, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(10.dp.step()))
             Column {
                 Text(strings.securityTitle, fontFamily = SnProFamily, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
                 Text(strings.signedByAuthor, fontFamily = SnProFamily, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

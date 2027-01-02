@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.DesignSwitch
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.BrandOrangeBright
@@ -125,7 +126,7 @@ internal fun ByokCapsule(
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(6.dp.step()))
         }
         Text(
             text = text,

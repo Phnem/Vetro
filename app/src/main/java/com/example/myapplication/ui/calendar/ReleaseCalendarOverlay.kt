@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.calendar
 
+import com.example.myapplication.ui.design.step
+import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
+import com.example.myapplication.ui.design.exactPadding
+import com.example.myapplication.ui.design.corner
 import com.example.myapplication.ui.design.isNext
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
@@ -283,7 +287,7 @@ private fun CalendarContent(language: AppLanguage, isDark: Boolean, onOpenTitle:
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp.step()))
 
         MonthHeader(
             // В режиме недели заголовок — по выбранному дню: неделя может принадлежать соседнему месяцу.
@@ -301,7 +305,7 @@ private fun CalendarContent(language: AppLanguage, isDark: Boolean, onOpenTitle:
         )
         Spacer(Modifier.height(8.dp))
         WeekdayHeader(locale, muted)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(4.dp.step()))
 
         if (releases == null) {
             Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
@@ -391,7 +395,7 @@ private fun CalendarContent(language: AppLanguage, isDark: Boolean, onOpenTitle:
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp.step()))
     }
 }
 
@@ -531,7 +535,7 @@ private fun DayCards(
             style = OverlayThemeTokens.SectionLabel,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = OverlayThemeTokens.LabelMutedAlpha),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(10.dp.step()))
         if (items.isEmpty()) {
             MascotEmptyState(
                 scene = MascotScene.Shrug,
@@ -675,6 +679,10 @@ internal fun MonthGrid(
     }
 }
 
+/** Обложка в ячейке скруглена на поле меньше, поэтому просвет вокруг неё ровный и на углах. */
+/** Ячейка узкая: при 16 dp она стала бы пилюлей, а число на обложке попало бы в закругление. */
+private val DayCorner get() = 12.dp.corner(next = 8.dp)
+
 @Composable
 private fun DayCell(
     date: LocalDate,
@@ -688,7 +696,7 @@ private fun DayCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(DayCorner)
     val base = if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f)
     val ink = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
     val titles = items.distinctBy { it.animeId }
@@ -741,7 +749,7 @@ private fun PosterStack(
 ) {
     val shown = titles.take(3)
     val context = LocalContext.current
-    Box(modifier = Modifier.fillMaxSize().padding(3.dp)) {
+    Box(modifier = Modifier.fillMaxSize().exactPadding(3.dp)) {
         // Нижние обложки рисуются первыми и выглядывают из-за верхней со сдвигом и небольшим наклоном.
         shown.asReversed().forEachIndexed { reversedIndex, release ->
             val depth = shown.size - 1 - reversedIndex // 0 — верхняя
@@ -751,7 +759,7 @@ private fun PosterStack(
                     .fillMaxSize()
                     .offset(x = (depth * 5).dp, y = (-depth * 3).dp)
                     .rotate(depth * 4f)
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(FreeCornerShape(DayCorner - 3.dp))
                     .background(Color(0xFF2A2A2A)),
             ) {
                 if (path != null) {

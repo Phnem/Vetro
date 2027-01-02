@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.shared
 
+import com.example.myapplication.ui.design.corner
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -165,7 +166,7 @@ fun Modifier.gradientHighlightBorder(cornerRadiusDp: Dp, isDark: Boolean): Modif
     drawWithContent {
         drawContent()
         val strokeWidth = 1.dp.toPx()
-        val cornerRadius = (cornerRadiusDp.toPx() - strokeWidth / 2f).coerceAtLeast(0f)
+        val cornerRadius = (cornerRadiusDp.corner().toPx() - strokeWidth / 2f).coerceAtLeast(0f)
         val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
         val rectSize = Size(size.width - strokeWidth, size.height - strokeWidth)
         val gradientBrush = if (isDark) Brush.verticalGradient(

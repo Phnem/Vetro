@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -901,11 +902,11 @@ private fun FullPlayerContent(
                 Column(Modifier.weight(1f)) {
                     Text(book.title, color = Color.White, fontFamily = SnProFamily, fontWeight = FontWeight.Bold,
                         fontSize = 30.sp, lineHeight = 34.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp.step()))
                     Text(book.author.ifBlank { book.narrator }, color = Color.White.copy(alpha = 0.66f),
                         fontFamily = SnProFamily, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(12.dp.step()))
                 // Маркер — прямо над сердцем. Оба белые, оранжевые только в активном состоянии.
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     GlassCircleButton(
@@ -913,7 +914,7 @@ private fun FullPlayerContent(
                         strings.addMarker, 52.dp, 22.dp, tint = if (markedHere) BrandOrange else Color.White,
                         enabled = interactive, onClick = onAddMarker,
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(10.dp.step()))
                     GlassCircleButton(
                         backdrop, if (favorite) R.drawable.ph_heart_fill else R.drawable.ph_heart, strings.favorite,
                         52.dp, 24.dp, tint = if (favorite) BrandOrange else Color.White, enabled = interactive, onClick = onFavorite,
@@ -924,7 +925,7 @@ private fun FullPlayerContent(
                 AudiobookSubtitleLine(v, state, remember(strings.russian) { subtitleStrings(if (strings.russian) AppLanguage.RU else AppLanguage.EN) },
                     Modifier.padding(top = 14.dp))
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(22.dp.step()))
             SeekBar(
                 fraction = fraction,
                 markers = markerFractions,
@@ -962,7 +963,7 @@ private fun FullPlayerContent(
                 }
                 Text(pos.durationMs?.let(::formatClock) ?: "", color = Color.White.copy(alpha = 0.72f), fontFamily = SnProFamily, fontSize = 13.sp)
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(20.dp.step()))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 SkipButton(backdrop, R.drawable.ph_arrow_counter_clockwise, "15", strings.back15, interactive) { state.seekBack() }
                 GlassCircleButton(
@@ -1017,7 +1018,7 @@ private fun PlayerTile(
     GlassSurface(backdrop, RoundedCornerShape(24.dp), modifier.height(80.dp), description = label, enabled = enabled, onClick = onClick) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.height(28.dp), contentAlignment = Alignment.Center) { top() }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(6.dp.step()))
             Text(label, color = Color.White.copy(alpha = 0.78f), fontFamily = SnProFamily, fontSize = 12.sp, maxLines = 1)
         }
     }

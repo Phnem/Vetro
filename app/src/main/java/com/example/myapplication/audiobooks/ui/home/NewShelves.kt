@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.PaddingValues
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -335,7 +336,7 @@ internal fun ShelfCardV2(
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(18.dp.step()))
             Box(stageModifier.fillMaxWidth().heightIn(min = StageMinHeight), contentAlignment = Alignment.BottomCenter) {
                 ShelfStage(books, bookModifier, onFaces)
             }
@@ -374,7 +375,7 @@ internal fun ShelfCardV2(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(18.dp.step()))
         Box(
             stageModifier.fillMaxWidth().heightIn(min = StageMinHeight),
             contentAlignment = Alignment.BottomCenter,
@@ -584,7 +585,7 @@ internal fun ShelfPageV2(
                             .background(ink.copy(alpha = 0.25f))
                             .clickable(onClick = onClose),
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(14.dp.step()))
                     Text(
                         shelf.title, color = ink, fontFamily = SnProFamily, fontWeight = FontWeight.Bold,
                         fontSize = 28.sp, textAlign = TextAlign.Center,
@@ -595,7 +596,7 @@ internal fun ShelfPageV2(
                         totalSec.takeIf { it > 0 }?.let { strings.duration(it) },
                     ).joinToString(" · ")
                     Text(sub, color = ink.faded(0.55f), fontFamily = SnProFamily, fontSize = 14.sp)
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(14.dp.step()))
                 }
             }
             itemsIndexed(shelf.books, key = { _, b -> bookKey(b) }) { index, book ->
@@ -632,7 +633,7 @@ internal fun ShelfPageV2(
                             Modifier
                         },
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(10.dp.step()))
                     // Подпись держится прозрачной, пока книга летит, и проявляется на последних 20%
                     // её пути: садящаяся книга не перекрывает уже видимый текст.
                     Column(

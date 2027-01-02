@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
@@ -189,7 +190,7 @@ fun LocalBooksPanel(
                 }
                 PanelButton(R.drawable.ph_folder_plus, strings.chooseFolder, isDark, enabled = !busy) { picker.launch(null) }
                 if (onClose != null) {
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(10.dp.step()))
                     PanelButton(R.drawable.ph_x, strings.collapse, isDark, onClick = onClose)
                 }
             }

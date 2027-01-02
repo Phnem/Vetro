@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.login
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -131,7 +132,7 @@ fun LoginScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(top))
                     TitleWithMascot(covered = emailMode && passwordFocused, isDark = isDark, compact = emailMode)
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(14.dp.step()))
                     Text(
                         text = strings.appSubtitle,
                         color = ink.faded(0.62f),

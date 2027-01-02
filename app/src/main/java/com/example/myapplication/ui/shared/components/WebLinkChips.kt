@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.Icon
@@ -353,7 +354,7 @@ private fun WebLinkPopupMenu(
                                         .clip(CircleShape)
                                         .border(1.dp, pillRing, CircleShape),
                                 )
-                                Spacer(Modifier.width(13.dp))
+                                Spacer(Modifier.width(13.dp.step()))
                                 Text(
                                     text = name,
                                     modifier = Modifier.weight(1f),

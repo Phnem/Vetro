@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.shared.theme
 
+import com.example.myapplication.ui.design.corner
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -66,7 +67,7 @@ fun Modifier.glassEdge(
     width: Dp = OverlayThemeTokens.GlassEdgeWidth
 ): Modifier = if (!isDark) this else this.drawWithCache {
     val strokeWidth = width.toPx()
-    val cornerPx = (cornerRadius.toPx() - strokeWidth / 2f).coerceAtLeast(0f)
+    val cornerPx = (cornerRadius.corner().toPx() - strokeWidth / 2f).coerceAtLeast(0f)
     val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
     val rectSize = Size(size.width - strokeWidth, size.height - strokeWidth)
     val edgeBrush = Brush.linearGradient(
@@ -105,7 +106,7 @@ fun Modifier.glassRim(
     }
     drawContent()
     val strokeWidth = 0.75.dp.toPx()
-    val cornerPx = (cornerRadius.toPx() - strokeWidth / 2f).coerceAtLeast(0f)
+    val cornerPx = (cornerRadius.corner().toPx() - strokeWidth / 2f).coerceAtLeast(0f)
     val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
     val rectSize = Size(size.width - strokeWidth, size.height - strokeWidth)
     val color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
@@ -165,7 +166,7 @@ fun OverlayGlassPanel(
     panelBg: Color,
     cornerRadius: Dp,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(cornerRadius),
+    shape: Shape = RoundedCornerShape(cornerRadius.corner()),
     edgeWidth: Dp = OverlayThemeTokens.GlassEdgeWidth,
     showRim: Boolean = true,
     content: @Composable BoxScope.() -> Unit

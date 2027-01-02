@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.BrandLightGray
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.BrandOrangeBright
@@ -446,7 +447,7 @@ fun VetroWorkspaceTopBar(
             )
             Spacer(modifier = Modifier.width(88.dp))
         }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(2.dp.step()))
         Text(
             text = strings.statsSubtitle,
             style = MaterialTheme.typography.bodyMedium.copy(

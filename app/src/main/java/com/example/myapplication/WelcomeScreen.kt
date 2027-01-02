@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandLightGray
 import com.example.myapplication.ui.design.BrandOrange
@@ -174,7 +175,7 @@ fun WelcomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(10.dp.step()))
 
             Text(
                 text = strings.supabaseHint,
@@ -216,7 +217,7 @@ fun WelcomeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp.step()))
 
             OutlinedButton(
                 onClick = onGithubSignInClick,
@@ -258,7 +259,7 @@ fun WelcomeScreen(
                 )
                 HorizontalDivider(modifier = Modifier.weight(1f), color = Color.DarkGray)
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(20.dp.step()))
 
             SpringyOutlinedField(
                 value = email,
@@ -281,7 +282,7 @@ fun WelcomeScreen(
                 shape = RoundedCornerShape(12.dp)
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp.step()))
 
             SpringyOutlinedField(
                 value = password,

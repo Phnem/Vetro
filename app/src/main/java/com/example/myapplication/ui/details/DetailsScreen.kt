@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.DesignSwitch
 import com.example.myapplication.ui.design.OnChosen
 import com.example.myapplication.ui.design.touchOnly
@@ -939,7 +940,7 @@ private fun DetailsInfoPage(
             ) {
             // Grab-индикатор как у обычной шторки: сразу читается, что лист «наезжает» на арт.
             if (!softHero) GrabberHandle(isDark)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(6.dp.step()))
             // Прозрачный логотип тайтла (TMDb / Fanart.tv) вместо текста, если он есть и загрузился.
             DetailsTitle(
                 displayTitle = displayTitle,
@@ -959,7 +960,7 @@ private fun DetailsInfoPage(
             // Статус просмотра, режимы и колокольчик — одной строкой. Колокольчик закреплён справа.
             // Когда тесно, сначала обрезается название статуса («Просм…»), и только если не хватает
             // и этого (узкий экран, длинные даты, крупный шрифт), чипы прокручиваются.
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp.step()))
             Row(
                 horizontalArrangement = spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1023,7 +1024,7 @@ private fun DetailsInfoPage(
             // карточку «Релиз», число серий — карточку «Эпизоды», а рейтинг переехал в сетку
             // фактов отдельной карточкой (см. buildDetailFacts, ключ "rating").
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(18.dp.step()))
 
             // ——— Действия: широкая «Смотреть», рядом круги «Скачать» и «В избранное» ———
             Row(
@@ -1091,7 +1092,7 @@ private fun DetailsInfoPage(
             }
             if (facts.isNotEmpty()) {
                 SectionHeader(text = if (ru) "Информация" else "Information", color = onBg)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp.step()))
                 DetailFactGrid(facts = facts, isDark = isDark)
                 Spacer(Modifier.height(24.dp))
             }
@@ -1101,7 +1102,7 @@ private fun DetailsInfoPage(
                 ?: anime.tags.takeIf { it.isNotEmpty() }
             if (!genres.isNullOrEmpty()) {
                 SectionHeader(text = if (ru) "Жанры" else "Genres", color = onBg)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp.step()))
                 FlowRow(
                     horizontalArrangement = spacedBy(8.dp),
                     verticalArrangement = spacedBy(8.dp),
@@ -1117,7 +1118,7 @@ private fun DetailsInfoPage(
             val dubs = enrichment?.russianDubs.orEmpty()
             if (ru && dubs.isNotEmpty()) {
                 SectionHeader(text = "Русская озвучка", color = onBg)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp.step()))
                 FlowRow(
                     horizontalArrangement = spacedBy(8.dp),
                     verticalArrangement = spacedBy(8.dp),
@@ -1130,7 +1131,7 @@ private fun DetailsInfoPage(
             // ——— Сезоны: число серий каждого сезона (фоновый резолв AniList→Shikimori→MAL) ———
             if (seasons.isNotEmpty()) {
                 SectionHeader(text = if (ru) "Сезоны" else "Seasons", color = onBg)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp.step()))
                 FlowRow(
                     horizontalArrangement = spacedBy(8.dp),
                     verticalArrangement = spacedBy(8.dp),
@@ -1211,7 +1212,7 @@ private fun DetailsInfoPage(
                     val descText = details?.description?.takeIf { it.isNotBlank() && it != "null" }
                     if (descText != null) {
                         SectionHeader(text = if (ru) "Описание" else "Description", color = onBg)
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(12.dp.step()))
                         // Описание лежит в плашке; рост плашки при «Подробнее» идёт той же пружиной, что и текст.
                         // Кнопка нужна, только когда текст реально не влез в 5 строк (замер при свёрнутом виде).
                         var descriptionOverflows by remember(descText) { mutableStateOf(false) }
@@ -1268,7 +1269,7 @@ private fun DetailsInfoPage(
                                         ),
                                         color = onBg,
                                     )
-                                    Spacer(Modifier.width(6.dp))
+                                    Spacer(Modifier.width(6.dp.step()))
                                     Icon(
                                         Icons.Rounded.KeyboardArrowDown,
                                         contentDescription = null,
@@ -1288,7 +1289,7 @@ private fun DetailsInfoPage(
                 ReviewsSection(state = reviewsState, ru = ru, isDark = isDark, onLoadMore = onLoadMoreReviews)
 
                 // Запас под мини-док.
-                Spacer(Modifier.height(140.dp))
+                Spacer(Modifier.height(140.dp.step()))
             }
         }
     }
@@ -1305,7 +1306,7 @@ internal fun SectionHeader(text: String, color: Color) {
                 .clip(RoundedCornerShape(2.dp))
                 .background(MaterialTheme.colorScheme.primary),
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(10.dp.step()))
         Text(
             text = text,
             style = MaterialTheme.typography.titleMedium.copy(
@@ -1426,7 +1427,7 @@ private fun SeasonChip(
             tint = OnChosen,
             modifier = Modifier.size(18.dp),
         )
-        Spacer(Modifier.width(7.dp))
+        Spacer(Modifier.width(7.dp.step()))
         Text(
             text = if (ru) {
                 "${season.shortLabel(true)} · ${season.episodes} эп."
@@ -1541,7 +1542,7 @@ private fun WatchStatusChip(status: WatchStatus, ru: Boolean, manga: Boolean, ga
             tint = accent,
             modifier = Modifier.size(15.dp),
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(4.dp.step()))
         Text(
             text = status.label(ru, manga, game),
             style = MaterialTheme.typography.labelLarge.copy(
@@ -1554,7 +1555,7 @@ private fun WatchStatusChip(status: WatchStatus, ru: Boolean, manga: Boolean, ga
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        Spacer(Modifier.width(1.dp))
+        Spacer(Modifier.width(1.dp.step()))
         Icon(
             imageVector = Icons.Rounded.KeyboardArrowDown,
             contentDescription = null,
@@ -1778,7 +1779,7 @@ internal fun MiniDockItem(
                 fadeOut(animationSpec = androidx.compose.animation.core.tween(120)),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(7.dp.step()))
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge.copy(

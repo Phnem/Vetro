@@ -88,28 +88,28 @@ internal val tones: DesignTones get() = designTones(DesignSwitch.dark)
 
 /** Цвет, записанный для прежнего вида, и то, что стоит на его месте в новом. */
 internal inline fun Color.orNext(dark: Boolean, next: DesignTones.() -> Color): Color =
-    if (isNext) designTones(dark).next() else this
+    if (nextColors) designTones(dark).next() else this
 
 // Брендовые цвета под прежними именами: экран получает их вместо исходных, когда импортирует отсюда. Плееры,
 // читалки и виджеты импортируют исходные, поэтому их новый дизайн не перекрашивает.
 
-val BrandOrange: Color get() = if (isNext) tones.action else ClassicOrange
-val BrandOrangeBright: Color get() = if (isNext) tones.action else ClassicOrangeBright
+val BrandOrange: Color get() = if (nextColors) tones.action else ClassicOrange
+val BrandOrangeBright: Color get() = if (nextColors) tones.action else ClassicOrangeBright
 val BrandTan: Color get() = BrandOrange
 
 /** Заливка выбранного пункта. Раньше это тот же оранжевый, что у главной кнопки; в новом дизайне роли разные. */
-val Chosen: Color get() = if (isNext) tones.active else ClassicOrange
-val OnChosen: Color get() = if (isNext) tones.ink else Color.White
+val Chosen: Color get() = if (nextColors) tones.active else ClassicOrange
+val OnChosen: Color get() = if (nextColors) tones.ink else Color.White
 /** Текст и значки на [BrandOrange]: ночью фирменный оранжевый светлый, белое на нём не читается. */
-val OnBrand: Color get() = if (isNext) tones.onAction else Color.White
+val OnBrand: Color get() = if (nextColors) tones.onAction else Color.White
 
 /** Второстепенный текст «основным цветом с прозрачностью»: в новом дизайне он не бледнее, чем 4,5:1. */
-fun Color.faded(alpha: Float): Color = copy(alpha = if (isNext) maxOf(alpha, .68f) else alpha)
-val BrandSand: Color get() = if (isNext) tones.accent[if (tones.isDark) 100 else 50] else ClassicSand
-val BrandGreen: Color get() = if (isNext) tones.success else ClassicGreen
+fun Color.faded(alpha: Float): Color = copy(alpha = if (nextColors) maxOf(alpha, .68f) else alpha)
+val BrandSand: Color get() = if (nextColors) tones.accent[if (tones.isDark) 100 else 50] else ClassicSand
+val BrandGreen: Color get() = if (nextColors) tones.success else ClassicGreen
 val StatusSuccess: Color get() = BrandGreen
-val BrandGray: Color get() = if (isNext) tones.inkSoft else ClassicGray
-val BrandLightGray: Color get() = if (isNext) tones.inkSoft else ClassicLightGray
+val BrandGray: Color get() = if (nextColors) tones.inkSoft else ClassicGray
+val BrandLightGray: Color get() = if (nextColors) tones.inkSoft else ClassicLightGray
 
 /** Роли Material из тех же тонов: экраны продолжают читать `MaterialTheme.colorScheme`. */
 internal fun nextColorScheme(dark: Boolean): ColorScheme {

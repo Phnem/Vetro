@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -275,7 +276,7 @@ internal fun FullBleedAnimeCardBody(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp.step()))
 
             Text(
                 text = state.title,
@@ -363,7 +364,7 @@ internal fun FullBleedAnimeCardBody(
                         )
                     }
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(12.dp.step()))
                 FilledTonalButton(
                     onClick = { onEditClick?.invoke() },
                     enabled = onEditClick != null,

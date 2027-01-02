@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
@@ -220,7 +221,7 @@ internal fun PanelRowCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             leading()
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(14.dp.step()))
             Column(modifier = Modifier.weight(1f), verticalArrangement = spacedBy(2.dp)) {
                 Text(title, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold)
                 if (summary != null) {
@@ -242,7 +243,7 @@ internal fun PanelRowCard(
                 }
             }
             if (trailing != null) {
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(12.dp.step()))
                 trailing()
             }
         }
@@ -373,7 +374,7 @@ internal fun PanelPillField(
                 Box(Modifier.size(48.dp).raisedBubble(CircleShape), contentAlignment = Alignment.Center) {
                     Icon(icon, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(22.dp))
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(14.dp.step()))
             }
         }
         // Без значка тексту нужен свой отступ от скруглённого края капсулы.
@@ -382,7 +383,7 @@ internal fun PanelPillField(
             enter = expandHorizontally(),
             exit = shrinkHorizontally(),
         ) {
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(12.dp.step()))
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) {

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home.stats
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -131,9 +132,9 @@ private fun ActivityCard(events: List<ActivityEvent>, strings: StatsInsightsStri
 
     StatsFlipTile(backTitle = strings.activityTitle, description = strings.activityDesc) {
         StatsCardHeader(strings.activityTitle)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp.step()))
         FilterChips(filter, strings) { filter = it }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(14.dp.step()))
         if (heatmap.isEmpty) {
             MutedText(strings.activityEmpty)
         } else {
@@ -146,7 +147,7 @@ private fun ActivityCard(events: List<ActivityEvent>, strings: StatsInsightsStri
                 onToggle = { selected = if (selected == it.date) null else it.date },
                 tip = { "${it.date.format(shortDate)} · ${it.units}" },
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp.step()))
             HeatmapScale(strings)
             Spacer(Modifier.height(8.dp))
             val summary = buildList {
@@ -253,7 +254,7 @@ private fun MonthlyCard(events: List<ActivityEvent>, strings: StatsInsightsStrin
                 onSelect = { period = it },
             )
         }
-        Spacer(Modifier.height(34.dp))
+        Spacer(Modifier.height(34.dp.step()))
         if (peak == null) {
             MutedText(strings.monthlyEmpty)
         } else {
@@ -363,7 +364,7 @@ private fun ReturnsCard(returns: ReturnsSummary, strings: StatsInsightsStrings) 
             }
             StatsTooltipLayer(tip)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(10.dp.step()))
         MutedText(strings.returnsCaption)
     }
 }
@@ -386,10 +387,10 @@ private fun GenreQualityCard(
     ) {
         StatsCardHeader(strings.genreQualityTitle)
         if (genres.isEmpty()) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp.step()))
             MutedText(strings.genreQualityEmpty)
         } else {
-            Spacer(Modifier.height(60.dp))
+            Spacer(Modifier.height(60.dp.step()))
             StatsColumns(
                 items = genres.mapIndexed { i, g ->
                     StatsColumnItem(
@@ -401,7 +402,7 @@ private fun GenreQualityCard(
                 selected = selected,
                 onToggle = { selected = if (selected == it) null else it },
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp.step()))
             MutedText(strings.genreQualityNote)
         }
     }
@@ -425,7 +426,7 @@ private fun ProfileCard(profile: ProfileShift, strings: StatsInsightsStrings, ge
     ) {
         StatsCardHeader(strings.profileTitle)
         if (genres.isEmpty()) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp.step()))
             MutedText(strings.profileNotEnough)
         } else {
             Spacer(Modifier.height(56.dp))
@@ -440,7 +441,7 @@ private fun ProfileCard(profile: ProfileShift, strings: StatsInsightsStrings, ge
                 selected = selected,
                 onToggle = { selected = if (selected == it) null else it },
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp.step()))
             MutedText(strings.profileNote)
             MutedText(strings.profileSummary(profile.recentTitles, profile.totalTitles))
             val recent = profile.recentAvgRating
@@ -487,7 +488,7 @@ private fun SourceStandingsCard(strings: StatsInsightsStrings, appLanguage: AppL
                 selected = selected,
                 onTap = { selected = if (selected == it) null else it },
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp.step()))
             MutedText(strings.sourcesNote)
         }
     }

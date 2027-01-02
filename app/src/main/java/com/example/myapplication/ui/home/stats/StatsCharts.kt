@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.home.stats
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.corner
 import com.example.myapplication.ui.design.DesignSwitch
 import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.Icon
@@ -131,7 +133,7 @@ internal fun StatsColumns(items: List<StatsColumnItem>, selected: Int?, onToggle
                                 .background(fill),
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(10.dp.step()))
                     StatsAxisLabel(item.label, isSelected)
                 }
             }
@@ -198,7 +200,7 @@ internal fun StatsRows(rows: List<StatsRow>, selected: Int?, onTap: (Int) -> Uni
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(12.dp.corner(next = 8.dp)))
                             .background(
                                 if (active) StatsColors.Card.copy(alpha = 0.22f).orNext(DesignSwitch.dark) { onAction.copy(alpha = .16f) } else StatsColors.OnCard.copy(alpha = 0.45f),
                             ),
@@ -211,7 +213,7 @@ internal fun StatsRows(rows: List<StatsRow>, selected: Int?, onTap: (Int) -> Uni
                             Text("${i + 1}", style = statsText(15.sp, FontWeight.Bold, tint))
                         }
                     }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(12.dp.step()))
                     Text(
                         text = if (row.icon != null) row.label.uppercase() else row.label,
                         style = statsText(13.sp, FontWeight.SemiBold, content),

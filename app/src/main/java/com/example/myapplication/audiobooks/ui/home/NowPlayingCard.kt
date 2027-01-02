@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -122,7 +123,7 @@ internal fun NowPlayingCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BookArt(item.coverUrl, Modifier.size(34.dp).clip(CircleShape))
-                    Spacer(Modifier.width(9.dp))
+                    Spacer(Modifier.width(9.dp.step()))
                     // Две строки обязаны уместиться в капсулу при любом масштабе шрифта: высота строк
                     // задана явно и без шрифтовых полей, масштаб ограничен — иначе чтец выпадал из
                     // капсулы вниз, прямо на название книги (как было в мини-плеере до той же правки).
@@ -159,7 +160,7 @@ internal fun NowPlayingCard(
             // (высота карточки подобрана под это), крупнее — название наезжало на капсулу.
             Text(item.title, color = Color.White, fontFamily = SnProFamily, fontWeight = FontWeight.Bold,
                 fontSize = 20.sp, lineHeight = 23.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp.step()))
             Row {
                 Text(formatClock(elapsedMs), color = Color.White, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 Spacer(Modifier.weight(1f))
@@ -168,11 +169,11 @@ internal fun NowPlayingCard(
                         fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
             }
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(5.dp.step()))
             Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
                 Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(3.dp).background(Color.White))
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp.step()))
             Row(horizontalArrangement = spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassCircleButton(backdrop, R.drawable.ph_rewind_fill, "−15", 40.dp, 17.dp) {
                     if (live != null) player.seekBack() else onResume()

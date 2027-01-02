@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandGray
@@ -125,7 +126,7 @@ internal fun NottifSyncServiceGrid(
             ) {
                 Icon(Icons.Filled.Person, null, tint = Color.White, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(10.dp.step()))
             Text(
                 text = strings.nottifAccountTitle,
                 fontFamily = SnProFamily,
@@ -136,7 +137,7 @@ internal fun NottifSyncServiceGrid(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(10.dp.step()))
             // Зелёная пилюля-статус (Done / идёт синхронизация) — тап запускает синхронизацию.
             StatusDonePill(
                 connected = connected,
@@ -150,7 +151,7 @@ internal fun NottifSyncServiceGrid(
             Spacer(Modifier.weight(1f))
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(20.dp.step()))
 
         // ——— Стопка карточек сервисов ———
         SyncServiceCardStack(
@@ -160,7 +161,7 @@ internal fun NottifSyncServiceGrid(
         )
 
         // ——— Подсказка про свайп ———
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(10.dp.step()))
         Text(
             text = if (ru) "Свайп вниз — следующая карта" else "Swipe down for the next card",
             fontFamily = SnProFamily,
@@ -199,7 +200,7 @@ internal fun NottifSyncServiceGrid(
             }
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(4.dp.step()))
     }
 }
 
@@ -233,7 +234,7 @@ private fun StatusDonePill(
         } else {
             Icon(Icons.Rounded.Check, null, tint = ConnectedGreen, modifier = Modifier.size(13.dp))
         }
-        Spacer(Modifier.width(5.dp))
+        Spacer(Modifier.width(5.dp.step()))
         Text(
             text = doneText,
             fontFamily = SnProFamily,
@@ -543,7 +544,7 @@ private fun SyncServiceCard(
                         modifier = Modifier.size(24.dp),
                     )
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(12.dp.step()))
                 Text(
                     text = model.name,
                     fontFamily = SnProFamily,
@@ -576,7 +577,7 @@ private fun SyncServiceCard(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp.step()))
 
             // —— Строки-действия (заменяют попап) ——
             Column(verticalArrangement = spacedBy(10.dp)) {
@@ -615,7 +616,8 @@ private fun SyncActionRow(
                 performHaptic(view, Haptic.Light)
                 onClick()
             }
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            // Высота карточки задана: при 16 dp третья строка в неё не помещается.
+            .padding(12.dp.step(next = 8.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -627,7 +629,7 @@ private fun SyncActionRow(
         ) {
             Icon(icon, contentDescription = null, tint = model.onCard, modifier = Modifier.size(22.dp))
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(14.dp.step(next = 8.dp)))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,

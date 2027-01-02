@@ -1,5 +1,8 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.groupSeam
+import com.example.myapplication.ui.design.groupRowShape
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.PaddingValues
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -240,7 +243,7 @@ internal fun ColumnScope.SleepTimerSheetContent(
     var minutes by remember { mutableIntStateOf(DEFAULT_SLEEP_MINUTES) }
     val remaining = state.sleepRemainingMs
     SheetTitle(strings.sleepTitle, if (remaining >= 0) strings.stopsIn(formatClock(remaining)) else null)
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(18.dp.step()))
     Text(
         strings.duration(minutes),
         color = Ink,
@@ -249,7 +252,7 @@ internal fun ColumnScope.SleepTimerSheetContent(
         fontSize = 44.sp,
         modifier = Modifier.align(Alignment.CenterHorizontally),
     )
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(10.dp.step()))
     TickRuler(count = MAX_SLEEP_MINUTES, selected = minutes - 1, majorEvery = 5, onSelected = { minutes = it + 1 })
     Spacer(Modifier.height(16.dp))
     Row(
@@ -275,7 +278,7 @@ internal fun ColumnScope.SleepTimerSheetContent(
             }
         }
     }
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(18.dp.step()))
     PrimaryCapsule(strings.start) {
         start(controller, minutes)
         onDismiss()
@@ -296,7 +299,7 @@ internal fun ColumnScope.SpeedSheetContent(state: AudiobookPlayerState, strings:
     val controller = state.controller ?: return
     val speed = state.book?.speed ?: 1f
     SheetTitle(strings.speedTitle)
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(18.dp.step()))
     Text(
         formatSpeed(speed),
         color = BrandOrange,
@@ -305,14 +308,14 @@ internal fun ColumnScope.SpeedSheetContent(state: AudiobookPlayerState, strings:
         fontSize = 44.sp,
         modifier = Modifier.align(Alignment.CenterHorizontally),
     )
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(10.dp.step()))
     TickRuler(
         count = SPEED_STEPS,
         selected = ((speed - MIN_SPEED) / SPEED_STEP).roundToInt(),
         majorEvery = 10,
         onSelected = { controller.setPlaybackSpeed(MIN_SPEED + it * SPEED_STEP) },
     )
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(18.dp.step()))
     Row(horizontalArrangement = spacedBy(8.dp)) {
         listOf(0.8f, 1f, 1.25f, 1.5f, 2f).forEach { preset ->
             Pill(formatSpeed(preset), selected = kotlin.math.abs(speed - preset) < 0.01f) {
@@ -320,7 +323,7 @@ internal fun ColumnScope.SpeedSheetContent(state: AudiobookPlayerState, strings:
             }
         }
     }
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(20.dp.step()))
     Row(
         Modifier
             .fillMaxWidth()
@@ -346,7 +349,7 @@ private fun SkipSilenceLevels(
     Column(Modifier.fillMaxWidth()) {
         Text(strings.skipSilence, color = Ink, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         Text(strings.skipSilenceHint, color = Muted, fontFamily = SnProFamily, fontSize = 12.sp)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(10.dp.step()))
         Row(horizontalArrangement = spacedBy(6.dp)) {
             strings.skipSilenceLevels.forEachIndexed { index, label ->
                 val selected = state.skipSilenceLevel == index
@@ -404,18 +407,18 @@ internal fun ColumnScope.ChaptersSheetContent(
 
     Text(book.title, color = Ink, fontFamily = SnProFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp,
         maxLines = 2, overflow = TextOverflow.Ellipsis)
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(10.dp.step()))
     Row(horizontalArrangement = spacedBy(8.dp)) {
         MetaPill(strings.chapterCount(timeline.chapters.size))
         timeline.totalMs?.let { MetaPill(formatClock(it)) }
         if (book.narrator.isNotBlank()) MetaPill(book.narrator)
     }
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(14.dp.step()))
     Row(horizontalArrangement = spacedBy(8.dp)) {
         Pill(strings.allChapters, selected = !onlyNotListened) { onlyNotListened = false }
         Pill(strings.notListened, selected = onlyNotListened) { onlyNotListened = true }
     }
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(14.dp.step()))
     com.example.myapplication.audiobooks.domain.model.TrackUriCodec.decode(book.uri)?.variant?.let { variant ->
         ChapterRecoveryPanel(variant, timeline, strings)
     }
@@ -423,7 +426,7 @@ internal fun ColumnScope.ChaptersSheetContent(
     LazyColumn(
         flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(),
         state = listState,
-        verticalArrangement = spacedBy(3.dp),
+        verticalArrangement = groupSeam(),
         modifier = Modifier.heightIn(max = 460.dp),
     ) {
         itemsIndexed(chapters, key = { _, c -> c.value.index }) { i, (index, chapter) ->
@@ -447,7 +450,7 @@ internal fun ColumnScope.ChaptersSheetContent(
                     m.globalMs >= chapter.startMs && (chapter.durationMs == null || m.globalMs < chapter.startMs + chapter.durationMs!!)
                 },
                 progress = if (isCurrent) current.durationMs?.let { d -> current.positionMs.toFloat() / d } else null,
-                shape = groupRowShape(i, chapters.size),
+                shape = groupRowShape(first = i == 0, last = i == chapters.lastIndex),
             ) {
                 state.seekToGlobal(chapter.startMs)
                 onDismiss()
@@ -495,17 +498,17 @@ private fun ChapterRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(3.dp.step()))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Оранжевая точка — ещё не прослушано; у прослушанных её роль берёт галочка.
                 if (!listened) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(BrandOrange))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(6.dp.step()))
                 }
                 Text(subtitle, color = Muted, fontFamily = SnProFamily, fontSize = 11.sp, maxLines = 1)
             }
             if (progress != null) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(6.dp.step()))
                 Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))) {
                     Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(2.dp).background(BrandOrange))
                 }
@@ -528,13 +531,6 @@ private fun ChapterRow(
     }
 }
 
-/** Как у оглавления манги: крайние строки скруглены наружу, группа читается одной карточкой. */
-private fun groupRowShape(index: Int, size: Int): Shape {
-    val top = if (index == 0) 22.dp else 6.dp
-    val bottom = if (index == size - 1) 22.dp else 6.dp
-    return androidx.compose.foundation.shape.RoundedCornerShape(topStart = top, topEnd = top, bottomEnd = bottom, bottomStart = bottom)
-}
-
 // ---------- Озвучки ----------
 
 @Composable
@@ -544,30 +540,30 @@ internal fun ColumnScope.NarrationSheetContent(
     onPick: (NarrationOption) -> Unit,
 ) {
     SheetTitle(strings.narrationTitle)
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(14.dp.step()))
     when {
         model.loading -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(color = BrandOrange, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(10.dp.step()))
             Text(strings.narrationSearching, color = Muted, fontFamily = SnProFamily, fontSize = 14.sp)
         }
         model.options.size <= 1 -> Text(strings.narrationNone, color = Muted, fontFamily = SnProFamily, fontSize = 14.sp)
     }
     if (model.options.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
-        LazyColumn(flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(), verticalArrangement = spacedBy(3.dp), modifier = Modifier.heightIn(max = 460.dp)) {
+        LazyColumn(flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(), verticalArrangement = groupSeam(), modifier = Modifier.heightIn(max = 460.dp)) {
             itemsIndexed(model.options, key = { _, o -> o.key }) { i, option ->
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(groupRowShape(i, model.options.size))
+                        .clip(groupRowShape(first = i == 0, last = i == model.options.lastIndex))
                         .background(Color.Black.copy(alpha = if (option.current) 0.34f else 0.22f))
                         .clickable(enabled = !option.current) { onPick(option) }
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PhIcon(R.drawable.ph_microphone, 20.dp, if (option.current) BrandOrange else Muted)
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(12.dp.step()))
                     Column(Modifier.weight(1f)) {
                         Text(option.narrators.ifBlank { "—" }, color = Ink, fontFamily = SnProFamily,
                             fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -583,7 +579,7 @@ internal fun ColumnScope.NarrationSheetContent(
         }
     }
     model.message?.let {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(10.dp.step()))
         Text(it, color = Muted, fontFamily = SnProFamily, fontSize = 13.sp)
     }
 }
@@ -624,24 +620,24 @@ internal fun ColumnScope.MoreSheetContent(
 ) {
     val controller = state.controller ?: return
     SheetTitle(strings.moreTitle)
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(14.dp.step()))
     if (subtitlesLabel != null) {
         NavRow(subtitlesLabel, R.drawable.ph_subtitles, onSubtitles)
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(3.dp.step(next = 8.dp)))
     }
     // Пункт есть, только когда у книги есть хотя бы один маркер.
     if (markerCount > 0) {
         NavRow(strings.backToMarker(markerCount), R.drawable.ph_bookmark_simple_fill, onMarkers)
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(3.dp.step(next = 8.dp)))
     }
     ActionRow(strings.reloadCover, R.drawable.ph_arrow_clockwise, enabled = !coverBusy, onClick = onReloadCover)
-    Spacer(Modifier.height(3.dp))
+    Spacer(Modifier.height(3.dp.step(next = 8.dp)))
     ActionRow(strings.importCover, R.drawable.ph_folder_plus, enabled = !coverBusy, onClick = onImportCover)
-    Spacer(Modifier.height(3.dp))
+    Spacer(Modifier.height(3.dp.step(next = 8.dp)))
     SettingRow(strings.favorite, checked = favorite, onChange = { onFavorite() })
-    Spacer(Modifier.height(3.dp))
+    Spacer(Modifier.height(3.dp.step(next = 8.dp)))
     SmartRewindRow(strings)
-    Spacer(Modifier.height(3.dp))
+    Spacer(Modifier.height(3.dp.step(next = 8.dp)))
     Box(
         Modifier
             .fillMaxWidth()
@@ -667,7 +663,7 @@ private fun ActionRow(title: String, icon: Int, enabled: Boolean, onClick: () ->
     ) {
         val tint = if (enabled) Ink else Muted
         PhIcon(icon, 18.dp, tint)
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp.step()))
         Text(title, color = tint, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
             modifier = Modifier.weight(1f))
     }
@@ -685,7 +681,7 @@ private fun NavRow(title: String, icon: Int, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PhIcon(icon, 18.dp, Ink)
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp.step()))
         Text(title, color = Ink, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
             modifier = Modifier.weight(1f))
         PhIcon(R.drawable.ph_caret_right, 16.dp, Muted)
@@ -704,15 +700,15 @@ internal fun ColumnScope.MarkersSheetContent(
     onDismiss: () -> Unit,
 ) {
     SheetTitle(strings.markersTitle, trailing = markers.size.toString())
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(14.dp.step()))
     val timeline = state.timeline
-    LazyColumn(flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(), verticalArrangement = spacedBy(3.dp), modifier = Modifier.heightIn(max = 460.dp)) {
+    LazyColumn(flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(), verticalArrangement = groupSeam(), modifier = Modifier.heightIn(max = 460.dp)) {
         itemsIndexed(markers, key = { _, m -> m.id }) { i, marker ->
             val chapter = timeline?.chapterAt(marker.globalMs)
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(groupRowShape(i, markers.size))
+                    .clip(groupRowShape(first = i == 0, last = i == markers.lastIndex))
                     .background(Color.Black.copy(alpha = 0.22f))
                     .clickable {
                         state.seekToGlobal(marker.globalMs)
@@ -722,7 +718,7 @@ internal fun ColumnScope.MarkersSheetContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PhIcon(R.drawable.ph_bookmark_simple_fill, 16.dp, Ink)
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(12.dp.step()))
                 Column(Modifier.weight(1f)) {
                     Text(formatClock(marker.globalMs), color = Ink, fontFamily = SnProFamily,
                         fontWeight = FontWeight.SemiBold, fontSize = 15.sp)

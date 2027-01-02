@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.inspect
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -8,7 +9,7 @@ import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.design.spacedBy
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import org.koin.compose.koinInject
 import com.example.myapplication.data.models.typeSeriesPlural
 import com.example.myapplication.data.models.typeMoviesPlural
@@ -157,7 +158,7 @@ fun InspectScreen(
     val aiConnectStrings = getAiConnectStrings(lang)
     val ink = MaterialTheme.colorScheme.onBackground
     val muted = if (isDark) OverlayThemeTokens.LabelMutedDark else MaterialTheme.colorScheme.onSurfaceVariant
-    val background = remember(isDark, isNext) { IosDesign.screenGradient(isDark) }
+    val background = remember(isDark, nextColors) { IosDesign.screenGradient(isDark) }
     // Режимы только включённых разделов: выключенный в настройках не показывается ни вкладкой, ни страницей.
     val sections by koinInject<ContentSections>().enabled.collectAsStateWithLifecycle()
     val modes = remember(sections) {
@@ -265,7 +266,7 @@ fun InspectScreen(
                         backContentDescription = strings.inspectBack,
                         isDark = isDark,
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(14.dp.step()))
                     // Shared Axis X, как в Details: режимы — страницы одного пейджера, палец
                     // тянет контент за собой.
                     HorizontalPager(
@@ -399,7 +400,7 @@ fun InspectScreen(
 /** Оболочка окна гаснет, пока схлопывается в кнопку: к гнезду она подлетает уже прозрачной. */
 private const val WINDOW_SHELL_FADE_MS = 200
 
-private val PickerShape = SquircleShape(28.dp, smoothing = 0.6f)
+private val PickerShape get() = SquircleShape(28.dp, smoothing = 0.6f)
 
 /**
  * Зона кадра. Пусто — приглашение с иконкой сканера и оранжевой кнопкой; кадр выбран — он сам во
@@ -478,7 +479,7 @@ private fun FramePicker(
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp),
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(6.dp.step()))
                             Text(
                                 text = anotherLabel,
                                 color = Color.White,
@@ -521,7 +522,7 @@ private fun FramePicker(
                         fontSize = 20.sp,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp.step()))
                     Text(
                         text = hint,
                         color = muted,
@@ -529,7 +530,7 @@ private fun FramePicker(
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(18.dp.step()))
                     Row(
                         modifier = Modifier
                             .height(44.dp)
@@ -554,7 +555,7 @@ private fun FramePicker(
                             fontSize = 15.sp,
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(10.dp.step()))
                     Text(
                         text = formats,
                         color = muted.copy(alpha = 0.7f),
@@ -699,7 +700,7 @@ private fun InspectHeader(
                 )
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(14.dp.step()))
         Text(
             text = title,
             color = MaterialTheme.colorScheme.onBackground,
@@ -709,7 +710,7 @@ private fun InspectHeader(
             letterSpacing = (-0.6).sp,
             lineHeight = 36.sp,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(4.dp.step()))
         Text(
             text = subtitle,
             color = muted,
@@ -750,7 +751,7 @@ private fun AiConnectPromptCard(
                 modifier = Modifier.size(22.dp),
             )
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(14.dp.step()))
         Text(
             text = title,
             color = MaterialTheme.colorScheme.onBackground,
@@ -758,7 +759,7 @@ private fun AiConnectPromptCard(
             fontWeight = FontWeight.Bold,
             fontSize = 18.sp,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(6.dp.step()))
         Text(
             text = body,
             color = muted,

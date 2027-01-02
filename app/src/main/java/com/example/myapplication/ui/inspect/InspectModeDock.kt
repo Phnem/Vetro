@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.inspect
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
@@ -125,7 +126,7 @@ private fun InspectModeItem(
             exit = shrinkHorizontally(animationSpec = MotionTokens.sheetDismissForced()) + fadeOut(tween(120)),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(7.dp.step()))
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge.copy(

@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.corner
 import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
@@ -83,7 +85,7 @@ fun ListSyncLoadingOverlay(
             .padding(horizontal = 28.dp),
         contentAlignment = Alignment.Center
     ) {
-        val corner = 28.dp
+        val corner = 28.dp.corner()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -144,7 +146,7 @@ fun ListSyncLoadingOverlay(
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(4.dp.step()))
                         Text(
                             text = strings.listSyncLoadingSubtitle,
                             color = muted.copy(alpha = 0.9f),
@@ -156,7 +158,7 @@ fun ListSyncLoadingOverlay(
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(18.dp.step()))
 
                 GradientLinearProgress(
                     fraction = if (total > 0) animatedFrac else null,
@@ -167,7 +169,7 @@ fun ListSyncLoadingOverlay(
                     colors = listOf(blue, cyan)
                 )
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(18.dp.step()))
 
                 Text(
                     text = strings.listSyncLoadingFooter,

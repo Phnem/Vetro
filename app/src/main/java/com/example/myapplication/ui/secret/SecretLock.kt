@@ -2,7 +2,7 @@ package com.example.myapplication.ui.secret
 
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.StatusSuccess
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -81,7 +81,7 @@ internal fun SecretLock(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = remember(dark, isNext) { LockColors.of(dark) }
+    val colors = remember(dark, nextColors) { LockColors.of(dark) }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val held = pressed || touched

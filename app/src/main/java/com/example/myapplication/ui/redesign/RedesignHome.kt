@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.redesign
 
+import com.example.myapplication.ui.design.step
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
@@ -9,6 +10,7 @@ import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -96,7 +98,7 @@ internal fun RedesignHomeHeader(
     val isDark = isAppInDarkTheme()
     val local = remember(ru) { RedesignStrings(ru) }
     val total = counts.values.sum()
-    val ambient = remember(isDark, isNext) { Redesign.ambient(isDark) }
+    val ambient = remember(isDark, nextColors) { Redesign.ambient(isDark) }
     Column(
         modifier
             .fillMaxWidth()
@@ -140,7 +142,7 @@ internal fun RedesignHomeHeader(
         if (options.size > 2 || selected != null) {
             CountPillRow(options, selected, isDark, onSelect, Modifier.padding(top = 16.dp).revealOnce(1))
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(4.dp.step()))
     }
 }
 
@@ -242,7 +244,7 @@ internal fun ContinueStrip(
     val state = rememberLazyListState()
     Column(modifier.fillMaxWidth().padding(top = 6.dp)) {
         SoftSectionTitle(strings.continueTitle, Modifier.padding(horizontal = 20.dp), count = items.size)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp.step()))
         LazyRow(
             state = state,
             flingBehavior = IosScroll.flingBehavior(),

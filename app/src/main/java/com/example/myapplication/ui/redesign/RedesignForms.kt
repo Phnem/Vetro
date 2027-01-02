@@ -1,6 +1,6 @@
 package com.example.myapplication.ui.redesign
 
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import com.example.myapplication.ui.design.OnChosen
 import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.OnBrand
@@ -72,7 +72,7 @@ fun ChoiceChip(
     val content by animateColorAsState(
         when {
             !selected -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
-            isNext -> OnChosen
+            nextColors -> OnChosen
             solid.luminance() > 0.35f -> Color.Black
             else -> Color.White
         },

@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.corner
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.touchOnly
@@ -10,7 +12,7 @@ import com.example.myapplication.ui.design.StatusSuccess
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.design.spacedBy
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import com.example.myapplication.ui.shared.theme.LightPalette
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.combine
@@ -266,7 +268,7 @@ fun ModernDetailsEpisodesPage(
     }
 
     // Общий с настройками и меню глав градиент — значение живёт в теме, а не копией на экран.
-    val episodeBackground = remember(isDark, isNext) { IosDesign.screenGradient(isDark) }
+    val episodeBackground = remember(isDark, nextColors) { IosDesign.screenGradient(isDark) }
     val listState = rememberLazyListState()
     val reveals = normalizedSeasons.associate { season ->
         key(season.seasonNumber) {
@@ -305,18 +307,18 @@ fun ModernDetailsEpisodesPage(
                     onQualityClick = viewModel::openQualityPicker,
                     onQualityAnchorChanged = onQualityAnchorChanged,
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp.step()))
             }
             if (onFindTitle != null) {
                 item(key = "unlinked_title", contentType = "unlinked_title") {
                     UnlinkedTitleNotice(ru = ru, isDark = isDark, onFindTitle = onFindTitle)
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(12.dp.step()))
                 }
             }
             if (notYetReleased) {
                 item(key = "not_released", contentType = "not_released") {
                     NotReleasedNotice(releaseYear = releaseYear, ru = ru, isDark = isDark)
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(12.dp.step()))
                 }
             }
             // Раскрытый сезон разложен на ОТДЕЛЬНЫЕ элементы списка, а не лежит одним блоком
@@ -458,7 +460,7 @@ fun ModernDetailsEpisodesPage(
                 }
 
                 item(key = "season_gap_${season.seasonNumber}") {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(12.dp.step()))
                 }
             }
 
@@ -509,7 +511,7 @@ private fun SeasonMenuHeader(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(11.dp))
+        Spacer(Modifier.height(11.dp.step()))
         // «0 сезонов, 0 эп.» у анонса ничего не сообщает — вместо чипов стоит пояснение ниже.
         if (seasonCount > 0) FlowRow(
             horizontalArrangement = spacedBy(8.dp),
@@ -574,7 +576,7 @@ private fun HeaderMetaChip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = foreground, modifier = Modifier.size(15.dp))
-        Spacer(Modifier.width(5.dp))
+        Spacer(Modifier.width(5.dp.step()))
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium.copy(
@@ -621,7 +623,7 @@ private fun HeaderQualityChip(
                 modifier = Modifier.size(15.dp),
             )
         }
-        Spacer(Modifier.width(5.dp))
+        Spacer(Modifier.width(5.dp.step()))
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium.copy(
@@ -630,7 +632,7 @@ private fun HeaderQualityChip(
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.width(5.dp))
+        Spacer(Modifier.width(5.dp.step()))
         Icon(
             imageVector = Icons.Rounded.Edit,
             contentDescription = null,
@@ -729,7 +731,7 @@ private fun SeasonHeaderCard(
                 cornerRadius = 16.dp,
                 isDark = isDark,
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(14.dp.step()))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -753,14 +755,14 @@ private fun SeasonHeaderCard(
                         )
                     }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(4.dp.step()))
                 Text(
                     text = seasonEpisodesLabel(season, ru),
                     style = MaterialTheme.typography.bodyMedium.copy(fontFamily = SnProFamily),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 season.title?.takeIf { it.isNotBlank() }?.let { title ->
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(2.dp.step()))
                     Text(
                         text = title,
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = SnProFamily),
@@ -778,7 +780,7 @@ private fun SeasonHeaderCard(
                     .size(20.dp)
                     .graphicsLayer { rotationZ = chevronRotation },
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(6.dp.step()))
             DownloadAction(
                 state = action,
                 contentDescription = if (ru) "Скачать сезон" else "Download season",
@@ -907,14 +909,14 @@ private fun EpisodeRow(
             Artwork(
                 model = visual?.imageUrl ?: fallbackImage,
                 modifier = Modifier.width(92.dp).aspectRatio(16f / 10f),
-                cornerRadius = 12.dp,
+                cornerRadius = 12.dp.corner(next = 8.dp),
                 isDark = isDark,
             )
             if (streaming) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(12.dp.corner(next = 8.dp)))
                         .background(Color.Black.copy(alpha = 0.48f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -925,7 +927,7 @@ private fun EpisodeRow(
                 }
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp.step()))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -938,7 +940,7 @@ private fun EpisodeRow(
                     maxLines = 1,
                 )
                 if (watched) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(6.dp.step()))
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = if (ru) "Просмотрено" else "Watched",
@@ -955,7 +957,7 @@ private fun EpisodeRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(6.dp.step()))
             FlowRow(
                 horizontalArrangement = spacedBy(5.dp),
                 verticalArrangement = spacedBy(4.dp),
@@ -983,7 +985,7 @@ private fun EpisodeRow(
                 }
                 EpisodeMetaChip(text = statusText, accent = statusColor)
             }
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(5.dp.step()))
             LinearProgressIndicator(
                 progress = { if (watched) 1f else progress?.fraction ?: 0f },
                 modifier = Modifier
@@ -1202,7 +1204,7 @@ private fun ActiveDownload(
                 modifier = Modifier.size(18.dp),
             )
         }
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(6.dp.step()))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
@@ -1384,7 +1386,7 @@ internal fun UnlinkedTitleNotice(ru: Boolean, isDark: Boolean, onFindTitle: () -
             style = MaterialTheme.typography.titleMedium.copy(fontFamily = SnProFamily, fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(6.dp.step()))
         Text(
             text = if (ru) {
                 "По этому названию ничего не нашлось, поэтому нет ни описания, ни серий. Выберите тайтл из списка: отметки о просмотре сохранятся."
@@ -1394,7 +1396,7 @@ internal fun UnlinkedTitleNotice(ru: Boolean, isDark: Boolean, onFindTitle: () -
             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = SnProFamily),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp.step()))
         Text(
             text = if (ru) "Выбрать тайтл" else "Pick the title",
             style = MaterialTheme.typography.labelLarge.copy(fontFamily = SnProFamily, fontWeight = FontWeight.Bold),
@@ -1425,7 +1427,7 @@ private fun NotReleasedNotice(releaseYear: Int?, ru: Boolean, isDark: Boolean) {
             style = MaterialTheme.typography.titleMedium.copy(fontFamily = SnProFamily, fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(6.dp.step()))
         val year = releaseYear?.takeIf { it > 0 }
         Text(
             text = if (ru) {
@@ -1470,7 +1472,7 @@ private fun FindMoreSeasonsButton(
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(16.dp),
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(10.dp.step()))
             }
             Text(
                 text = when {

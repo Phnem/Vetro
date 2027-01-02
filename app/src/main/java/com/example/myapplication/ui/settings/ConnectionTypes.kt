@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.corner
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.runtime.rememberCoroutineScope
@@ -268,7 +270,7 @@ private fun StremioPage(host: ConnectionHost) {
             link = ""
         },
         enabled = !state.isInstalling && link.isNotBlank(),
-        shape = SquircleShape(18.dp),
+        shape = SquircleShape(18.dp.corner(next = 999.dp)),
     ) {
         if (state.isInstalling) {
             CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
@@ -350,7 +352,7 @@ private fun VetroPackagePage(host: ConnectionHost) {
             pickVetroFile.launch(arrayOf("*/*"))
         },
         enabled = !state.isInstalling,
-        shape = SquircleShape(18.dp),
+        shape = SquircleShape(18.dp.corner(next = 999.dp)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(if (ru) "Импортировать .vetro" else "Import .vetro", fontFamily = SnProFamily)
@@ -362,14 +364,14 @@ private fun VetroPackagePage(host: ConnectionHost) {
     Row(horizontalArrangement = spacedBy(10.dp)) {
         OutlinedButton(
             onClick = { runCatching { uriHandler.openUri(COMMUNITY_SOURCES_URL) } },
-            shape = SquircleShape(18.dp),
+            shape = SquircleShape(18.dp.corner(next = 999.dp)),
             modifier = Modifier.weight(1f),
         ) {
             Text("Community sources", fontFamily = SnProFamily, maxLines = 1)
         }
         OutlinedButton(
             onClick = { runCatching { uriHandler.openUri(SUBMIT_SOURCE_URL) } },
-            shape = SquircleShape(18.dp),
+            shape = SquircleShape(18.dp.corner(next = 999.dp)),
             modifier = Modifier.weight(1f),
         ) {
             Text(if (ru) "Предложить источник" else "Submit a source", fontFamily = SnProFamily, maxLines = 1)
@@ -395,7 +397,7 @@ private fun VetroPackagePage(host: ConnectionHost) {
                 input = ""
             },
             enabled = !state.isInstalling && input.isNotBlank(),
-            shape = SquircleShape(18.dp),
+            shape = SquircleShape(18.dp.corner(next = 999.dp)),
         ) {
             if (state.isInstalling) {
                 CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
@@ -406,7 +408,7 @@ private fun VetroPackagePage(host: ConnectionHost) {
         OutlinedButton(
             onClick = { pickFile.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
             enabled = !state.isInstalling,
-            shape = SquircleShape(18.dp),
+            shape = SquircleShape(18.dp.corner(next = 999.dp)),
         ) {
             Text(if (ru) "Выбрать файл" else "Pick a file", fontFamily = SnProFamily)
         }
@@ -419,7 +421,7 @@ private fun VetroPackagePage(host: ConnectionHost) {
 private fun InstalledList(host: ConnectionHost, family: CustomSourceFamily) {
     val list = host.state.customSources.filter { it.family == family }
     if (list.isEmpty()) return
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(4.dp.step()))
     SectionLabel(if (host.ru) "Подключено" else "Connected")
     Column(verticalArrangement = spacedBy(10.dp)) {
         list.forEach { source ->
@@ -450,14 +452,14 @@ internal fun PackageReviewSection(host: ConnectionHost) {
             Button(
                 onClick = host.viewModel::confirmAllPackages,
                 enabled = !state.isInstalling,
-                shape = SquircleShape(18.dp),
+                shape = SquircleShape(18.dp.corner(next = 999.dp)),
                 modifier = Modifier.weight(1f),
             ) {
                 Text(if (ru) "Установить все" else "Install all", fontFamily = SnProFamily)
             }
             OutlinedButton(
                 onClick = host.viewModel::dismissAllPackages,
-                shape = SquircleShape(18.dp),
+                shape = SquircleShape(18.dp.corner(next = 999.dp)),
                 modifier = Modifier.weight(1f),
             ) {
                 Text(if (ru) "Отменить все" else "Dismiss all", fontFamily = SnProFamily)

@@ -1,7 +1,7 @@
 package com.example.myapplication.ui.shared
 
 import com.example.myapplication.ui.design.orNext
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.foundation.background
@@ -109,7 +109,7 @@ object FrostedMaterials {
     @Composable
     fun notification(): FrostedMaterial {
         val isDark = isAppInDarkTheme()
-        return remember(isDark, isNext) {
+        return remember(isDark, nextColors) {
             if (isDark) {
                 FrostedMaterial(
                     blur = 24.dp,
@@ -156,7 +156,7 @@ object FrostedMaterials {
     fun stackedNotification(): FrostedMaterial {
         val base = notification()
         val isDark = isAppInDarkTheme()
-        return remember(base, isDark, isNext) {
+        return remember(base, isDark, nextColors) {
             base.copy(
                 blur = 0.dp,
                 saturation = 1f,
@@ -201,7 +201,7 @@ object FrostedMaterials {
     @Composable
     fun dock(): FrostedMaterial {
         val isDark = isAppInDarkTheme()
-        return remember(isDark, isNext) {
+        return remember(isDark, nextColors) {
             if (isDark) {
                 FrostedMaterial(
                     blur = 20.dp,

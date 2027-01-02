@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details.share
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.design.spacedBy
@@ -133,7 +134,7 @@ fun WatchingCardSheet(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(4.dp.step()))
             Text(
                 if (ru) "Тема и язык — из настроек приложения" else "Theme and language follow the app settings",
                 fontFamily = SnProFamily,
@@ -141,14 +142,14 @@ fun WatchingCardSheet(
                 lineHeight = 18.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp.step()))
             CardPreview(
                 data = previewData,
                 full = !minimal,
                 showBubble = bubbleShown,
                 description = if (ru) "Предпросмотр карточки" else "Card preview",
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp.step()))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 NickPill(
                     nick = nick,

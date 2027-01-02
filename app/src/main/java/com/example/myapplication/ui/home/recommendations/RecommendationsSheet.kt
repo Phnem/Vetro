@@ -1,6 +1,7 @@
 package com.example.myapplication.ui.home.recommendations
 
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.nextColors
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
@@ -341,7 +342,7 @@ private fun UndoRow(
             tint = if (approved) StatusSuccess else BrandDeepRed,
             modifier = Modifier.size(16.dp),
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(6.dp.step()))
         Text(
             text = if (approved) strings.approvedLabel else strings.rejectedLabel,
             fontFamily = SnProFamily,
@@ -349,7 +350,7 @@ private fun UndoRow(
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp.step()))
         Text(
             text = strings.undoAction,
             fontFamily = SnProFamily,
@@ -388,7 +389,7 @@ private fun CaughtUpPanel(
             fontSize = 20.sp,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(6.dp.step()))
         Text(
             text = strings.caughtUpBody,
             fontFamily = SnProFamily,
@@ -501,8 +502,8 @@ private fun BoxScope.SwipeCardContent(
                         0f to Color.Black.copy(alpha = 0.08f),
                         // В новом дизайне тень поднимается до первой строки подписи: на светлой обложке
                         // она начиналась ниже текста, и «Похоже на …» терялось в рисунке.
-                        (if (isNext) 0.40f else 0.55f) to Color.Black.copy(alpha = 0.12f),
-                        (if (isNext) 0.58f else 0.99f) to Color.Black.copy(alpha = if (isNext) 0.62f else 0.765f),
+                        (if (nextColors) 0.40f else 0.55f) to Color.Black.copy(alpha = 0.12f),
+                        (if (nextColors) 0.58f else 0.99f) to Color.Black.copy(alpha = if (nextColors) 0.62f else 0.765f),
                         1f to Color.Black.copy(alpha = 0.78f),
                     )
                 )
@@ -533,7 +534,7 @@ private fun BoxScope.SwipeCardContent(
                     tint = BrandOrange,
                     modifier = Modifier.size(14.dp)
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(4.dp.step()))
                 Text(
                     text = String.format(java.util.Locale.US, "%.1f", rating10 ?: 0f),
                     fontFamily = SnProFamily,
@@ -587,7 +588,7 @@ private fun BoxScope.SwipeCardContent(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
                         // Поверх рисунка оранжевый теряется, а затемнение под текстом тёмное в обеих темах.
-                        color = if (isNext) Color.White else BrandOrange.copy(alpha = 0.95f),
+                        color = if (nextColors) Color.White else BrandOrange.copy(alpha = 0.95f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -613,7 +614,7 @@ private fun BoxScope.SwipeCardContent(
                     )
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp.step()))
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
@@ -628,7 +629,7 @@ private fun BoxScope.SwipeCardContent(
                         tint = if (isAdded) Color.White else OnBrand,
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(6.dp.step()))
                     Text(
                         text = if (isAdded) strings.addedLabel else strings.addAction,
                         fontFamily = SnProFamily,

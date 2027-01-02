@@ -19,11 +19,17 @@ private const val STEP = 8f
 /** Ближайшее кратное 8dp. Отступ меньше 4dp исчезает, всё крупнее сохраняет хотя бы один шаг. */
 fun Dp.onGrid(): Dp = if (value < 4f) 0.dp else (floor(value / STEP + .5f) * STEP).dp
 
-/** То же для угла. Угол не теряется никогда, а радиус со смыслом «совсем круглый» таким и остаётся. */
-fun Dp.cornerOnGrid(): Dp = when {
-    value <= 0f || value >= 100f -> this
-    else -> maxOf(onGrid(), STEP.dp)
-}
+/**
+ * То же для угла. Радиус «совсем круглый» таким и остаётся, а меньше 6dp — это закругление самой детали (полоска,
+ * метка в легенде, переплёт книги): на сетке она превратилась бы в кружок.
+ */
+fun Dp.cornerOnGrid(): Dp = if (value < 6f || value >= 100f) this else maxOf(onGrid(), STEP.dp)
+
+/**
+ * Радиус для мест, где он хранится числом: константа, обводка, рисование. [next] называют, когда угол лежит внутри
+ * другого: внутренний радиус равен внешнему минус поле, иначе просвет между ними на повороте не ровный.
+ */
+internal fun Dp.corner(next: Dp = cornerOnGrid()): Dp = if (isNext) next else this
 
 internal val NextShapes = Shapes(
     extraSmall = FoundationCornerShape(16.dp),
@@ -32,7 +38,8 @@ internal val NextShapes = Shapes(
     large = FoundationCornerShape(24.dp),
 )
 
-internal fun Dp.step(): Dp = if (isNext) onGrid() else this
+/** [next] называют там, где сетка поняла бы просвет неверно: щель между самостоятельными карточками — не ноль, а шаг. */
+internal fun Dp.step(next: Dp = onGrid()): Dp = if (isNext) next else this
 
 internal fun Modifier.padding(all: Dp): Modifier = layoutPadding(all.step())
 
@@ -41,6 +48,12 @@ internal fun Modifier.padding(horizontal: Dp = 0.dp, vertical: Dp = 0.dp): Modif
 
 internal fun Modifier.padding(start: Dp = 0.dp, top: Dp = 0.dp, end: Dp = 0.dp, bottom: Dp = 0.dp): Modifier =
     layoutPadding(start.step(), top.step(), end.step(), bottom.step())
+
+/** Поле, от которого зависит посадка детали внутри капсулы (ползунок, пилюля, кружок): сетка его не трогает. */
+internal fun Modifier.exactPadding(all: Dp): Modifier = layoutPadding(all)
+
+internal fun Modifier.exactPadding(start: Dp = 0.dp, top: Dp = 0.dp, end: Dp = 0.dp, bottom: Dp = 0.dp): Modifier =
+    layoutPadding(start, top, end, bottom)
 
 /** Готовые поля (инсеты, поля списка) приходят уже посчитанными: их сетка не трогает. */
 internal fun Modifier.padding(paddingValues: PaddingValues): Modifier = layoutPadding(paddingValues)
@@ -61,6 +74,16 @@ internal fun spacedBy(space: Dp, alignment: Alignment.Horizontal): Arrangement.H
 
 internal fun spacedBy(space: Dp, alignment: Alignment.Vertical): Arrangement.Vertical =
     Arrangement.spacedBy(space.step(), alignment)
+
+/** Шов между строками одной группы — линия, а не отступ: сетка его не убирает. */
+internal fun groupSeam(): Arrangement.HorizontalOrVertical = Arrangement.spacedBy(3.dp)
+
+/** Строка группы: крайние скруглены наружу, как вся карточка, у соседних углы мелкие, и группа читается цельной. */
+internal fun groupRowShape(first: Boolean, last: Boolean): FoundationCornerShape {
+    val top = (if (first) 22.dp else 6.dp).corner()
+    val bottom = (if (last) 22.dp else 6.dp).corner()
+    return FoundationCornerShape(topStart = top, topEnd = top, bottomEnd = bottom, bottomStart = bottom)
+}
 
 internal fun RoundedCornerShape(size: Dp): FoundationCornerShape =
     FoundationCornerShape(if (isNext) size.cornerOnGrid() else size)

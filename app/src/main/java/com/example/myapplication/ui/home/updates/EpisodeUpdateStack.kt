@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.home.updates
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.corner
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -643,7 +645,7 @@ internal fun EpisodeUpdateCard(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(12.dp.corner(next = 8.dp)))
                     .background(if (isDark) Color(0xFF2C2C2E) else Color(0xFFEFEFF0)),
                 contentAlignment = Alignment.Center
             ) {
@@ -667,7 +669,7 @@ internal fun EpisodeUpdateCard(
                     )
                 }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(12.dp.step()))
 
             // —— Название (fade на переполнении) + счётчик серий —— //
             Column(modifier = Modifier.weight(1f)) {
@@ -675,7 +677,7 @@ internal fun EpisodeUpdateCard(
                     text = update.title,
                     color = onCard,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(2.dp.step()))
                 Text(
                     text = episodeLabel ?: String.format(
                         Locale.getDefault(),

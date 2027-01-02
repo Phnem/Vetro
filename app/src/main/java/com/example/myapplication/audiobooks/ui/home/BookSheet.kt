@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.orNext
@@ -72,10 +73,10 @@ internal fun BookSheet(
                 Column(Modifier.weight(1f)) {
                     Text(current.title, color = ink, fontFamily = SnProFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp,
                         maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp.step()))
                     Text(current.authors.joinToString(", "), color = ink.copy(alpha = 0.7f), fontFamily = SnProFamily, fontSize = 14.sp)
                     if (current.narrators.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(10.dp.step()))
                         Text(current.narrators.joinToString(", "), color = ink.faded(0.55f), fontFamily = SnProFamily, fontSize = 13.sp)
                     }
                     if (LocalNewDesign.current) {
@@ -93,12 +94,12 @@ internal fun BookSheet(
                         current.narrations.takeIf { it > 1 }?.let { strings.narrations(it) },
                     ).joinToString(" · ")
                     if (meta.isNotEmpty()) {
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(4.dp.step()))
                         Text(meta, color = ink.faded(0.55f), fontFamily = SnProFamily, fontSize = 13.sp)
                     }
                 }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(20.dp.step()))
             val starting = launch is BooksHomeViewModel.LaunchState.Starting
             val status = when {
                 !current.playable -> strings.notFoundYet
@@ -113,7 +114,7 @@ internal fun BookSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) { onListen(current) }
             if (status != null) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(10.dp.step()))
                 Text(status, color = ink.faded(0.6f), fontFamily = SnProFamily, fontSize = 13.sp)
             }
         }

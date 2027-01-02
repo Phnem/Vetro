@@ -1,5 +1,7 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.corner
 import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.OnBrand
@@ -803,7 +805,7 @@ internal fun SortOptionRow(
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(SquircleShape(12.dp))
+                .clip(SquircleShape(12.dp.corner(next = 8.dp)))
                 .background(wellBg),
             contentAlignment = Alignment.Center
         ) {
@@ -814,7 +816,7 @@ internal fun SortOptionRow(
                 modifier = Modifier.size(22.dp)
             )
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(14.dp.step()))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -833,7 +835,7 @@ internal fun SortOptionRow(
                 maxLines = 1
             )
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(10.dp.step()))
         Box(
             modifier = Modifier
                 .size(24.dp)
@@ -920,14 +922,14 @@ fun GenreFilterOverlay(
                         )
                     }
 
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(20.dp.step()))
 
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
                             .inertialCollision(state = collisionState, index = 2, baseMultiplier = 2.5f)
-                            .clip(SquircleShape(26.dp))
+                            .clip(SquircleShape(999.dp))
                             .background(BrandOrange)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.inspect
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -136,7 +137,7 @@ fun InspectResultCard(
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(14.dp.step()))
         Text(
             text = result.title,
             style = MaterialTheme.typography.titleLarge.copy(
@@ -150,7 +151,7 @@ fun InspectResultCard(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         result.altTitle?.takeIf { it.isNotBlank() && it != result.title }?.let { alt ->
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(2.dp.step()))
             Text(
                 text = alt,
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = SnProFamily),
@@ -163,7 +164,7 @@ fun InspectResultCard(
 
         val genres = result.genres.filter { it.isNotBlank() }.take(3)
         if (genres.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp.step()))
             FlowRow(
                 modifier = Modifier.padding(horizontal = 4.dp),
                 horizontalArrangement = spacedBy(6.dp),
@@ -188,7 +189,7 @@ fun InspectResultCard(
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(14.dp.step()))
         AddToCollectionButton(
             isAdded = isAdded,
             isLoading = isLoading,
@@ -223,7 +224,7 @@ private fun OverlayChip(
                 tint = content,
                 modifier = Modifier.size(12.dp),
             )
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(4.dp.step()))
         }
         Text(
             text = text,

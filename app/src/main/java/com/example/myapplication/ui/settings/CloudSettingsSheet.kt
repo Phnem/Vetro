@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.design.spacedBy
@@ -93,7 +94,7 @@ fun CloudSettingsSheet(
             PanelCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PanelGlyphTile(Icons.Filled.Sync)
-                    Spacer(Modifier.size(14.dp))
+                    Spacer(Modifier.size(14.dp.step()))
                     Column(Modifier.weight(1f)) {
                         Text(
                             if (ru) "Синхронизация с облаком" else "Cloud sync",
@@ -147,7 +148,7 @@ fun CloudSettingsSheet(
             PanelCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PanelGlyphTile(Icons.Filled.Person)
-                    Spacer(Modifier.size(14.dp))
+                    Spacer(Modifier.size(14.dp.step()))
                     Column(Modifier.weight(1f)) {
                         Text(
                             if (ru) "Способы входа" else "Sign-in methods",
@@ -292,7 +293,7 @@ private fun PasswordCard(ru: Boolean, onSave: suspend (String) -> Boolean) {
     PanelCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PanelGlyphTile(Icons.Filled.Lock)
-            Spacer(Modifier.size(14.dp))
+            Spacer(Modifier.size(14.dp.step()))
             Column(Modifier.weight(1f)) {
                 Text(
                     if (ru) "Пароль для входа по email" else "Email sign-in password",

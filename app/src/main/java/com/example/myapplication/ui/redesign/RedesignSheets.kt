@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.redesign
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.OnChosen
 import com.example.myapplication.ui.design.Chosen
@@ -366,7 +367,7 @@ internal fun ThemeSheet(
                                 }
                             },
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(10.dp.step()))
                     Text(
                         labels[index],
                         color = MaterialTheme.colorScheme.onSurface,

@@ -1,6 +1,7 @@
 package com.example.myapplication.ui.home
 
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -244,7 +245,7 @@ private fun StatsContent(
                 )
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(6.dp.step()))
 
             Box(
                 modifier = Modifier
@@ -259,7 +260,7 @@ private fun StatsContent(
             }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp.step()))
 
             Box(
                 modifier = Modifier
@@ -282,7 +283,7 @@ private fun StatsContent(
                 appLanguage = appLanguage,
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(20.dp.step()))
 
             // Закрывает крестик в шапке: до кнопки в конце длинной прокрутки было не дотянуться.
             if (!newDesign) Box(
@@ -324,7 +325,7 @@ private fun StatsDoneButton(
             .fillMaxWidth()
             .height(52.dp)
             .clip(RoundedCornerShape(50))
-            .glassEdge(cornerRadius = 26.dp, isDark = isDark)
+            .glassEdge(cornerRadius = 999.dp, isDark = isDark)
     ) {
         Button(
             onClick = onClick,

@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.corner
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.BrandOrangeBright
 import com.example.myapplication.ui.design.Icon
@@ -173,7 +175,7 @@ private fun SheetTitle(title: String, subtitle: String) {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(Modifier.size(4.dp))
+        Spacer(Modifier.size(4.dp.step()))
         Text(
             subtitle,
             fontFamily = SnProFamily,
@@ -365,7 +367,7 @@ private fun StatusRow(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp.corner(next = 8.dp)))
                 .background(if (isDark) Color.Black.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.75f)),
             contentAlignment = Alignment.Center,
         ) {
@@ -376,7 +378,7 @@ private fun StatusRow(
                 modifier = Modifier.size(22.dp),
             )
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(14.dp.step()))
         Column(Modifier.weight(1f)) {
             Text(
                 text = status.label(ru, manga, game),
@@ -392,7 +394,7 @@ private fun StatusRow(
                 color = MaterialTheme.colorScheme.onSurface.faded(0.5f),
             )
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(10.dp.step()))
         Box(
             modifier = Modifier
                 .size(24.dp)
@@ -488,7 +490,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SourcesContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Rounded.Close, contentDescription = null, tint = BrandOrangeBright, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(12.dp.step()))
                         Column {
                             Text(
                                 if (ru) "Ни один из них" else "None of these",
@@ -537,7 +539,7 @@ private fun CandidateRow(candidate: TitleCandidate, enabled: Boolean, onClick: (
                 .clip(RoundedCornerShape(8.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp.step()))
         Column(Modifier.weight(1f), verticalArrangement = spacedBy(2.dp)) {
             Text(
                 candidate.titleEn,

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -357,7 +358,7 @@ private fun DownloadRing(fraction: Float, phase: Phase, modifier: Modifier = Mod
                     tint = BrandOrange,
                     modifier = Modifier.size(46.dp),
                 )
-                Phase.Ready -> Spacer(Modifier.size(1.dp)) // галочку рисует сам Canvas
+                Phase.Ready -> Spacer(Modifier.size(1.dp.step())) // галочку рисует сам Canvas
             }
         }
     }
@@ -432,7 +433,7 @@ private fun StepRow(title: String, size: String, state: StepState, fraction: Flo
                 )
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp.step()))
         Text(
             text = title,
             modifier = Modifier.weight(1f),

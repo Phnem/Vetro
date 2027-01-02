@@ -1,5 +1,6 @@
 package com.example.myapplication.agent
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.PaddingValues
@@ -9,7 +10,7 @@ import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.design.spacedBy
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -100,7 +101,7 @@ internal class AgentPalette(val dark: Boolean) {
 @Composable
 internal fun rememberAgentPalette(): AgentPalette {
     val dark = isAppInDarkTheme()
-    return remember(dark, isNext) { AgentPalette(dark) }
+    return remember(dark, nextColors) { AgentPalette(dark) }
 }
 
 /** Сжатие под пальцем: тот же отклик, что у остальных нажимаемых плиток приложения. */
@@ -411,7 +412,7 @@ internal fun AgentConversation(
                     )
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(4.dp.step()))
         }
     }
 }

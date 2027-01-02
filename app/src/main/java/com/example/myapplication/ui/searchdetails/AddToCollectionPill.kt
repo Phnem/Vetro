@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.searchdetails
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.Text
 import androidx.compose.animation.core.Animatable
@@ -145,7 +146,7 @@ fun AddToCollectionPill(
         horizontalArrangement = Arrangement.Center,
     ) {
         // Место под плюс: сам значок рисуется поверх на Canvas, чтобы уехать в центр.
-        Spacer(Modifier.width(28.dp))
+        Spacer(Modifier.width(28.dp.step()))
         Text(
             text = label,
             style = labelStyle,

@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -193,9 +194,9 @@ internal fun ColumnScope.SubtitlesSheetContent(
     }
 
     Text(strings.title, color = Ink, fontFamily = SnProFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(14.dp.step()))
     OptionRow(strings.off, null, selected = mode == AudiobookSubtitleMode.OFF) { modes.set(variant, AudiobookSubtitleMode.OFF) }
-    Spacer(Modifier.height(3.dp))
+    Spacer(Modifier.height(3.dp.step(next = 8.dp)))
 
     // Текст книги — основной источник.
     val bookLine = when (val s = bookState) {
@@ -227,7 +228,7 @@ internal fun ColumnScope.SubtitlesSheetContent(
             }
         }
     }
-    Spacer(Modifier.height(3.dp))
+    Spacer(Modifier.height(3.dp.step(next = 8.dp)))
 
     // Whisper — отдельный пункт, сам не включается.
     val deviceLine = when (val s = deviceState) {
@@ -270,11 +271,11 @@ private fun OptionRow(title: String, subtitle: String?, selected: Boolean, onCli
         Column(Modifier.weight(1f)) {
             Text(title, color = Ink, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             if (subtitle != null) {
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(3.dp.step()))
                 Text(subtitle, color = Muted, fontFamily = SnProFamily, fontSize = 12.sp, lineHeight = 16.sp)
             }
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(10.dp.step()))
         // Выбранное — оранжевое (правило «активное — оранжевое»).
         Box(
             Modifier.size(20.dp).clip(CircleShape)

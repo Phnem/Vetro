@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings.help
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -90,7 +91,7 @@ fun SettingHelpSheet(
             fontSize = 16.sp,
             lineHeight = 22.sp,
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(20.dp.step()))
 
         text.points.forEachIndexed { index, point ->
             Row(
@@ -112,7 +113,7 @@ fun SettingHelpSheet(
                         fontSize = 13.sp,
                     )
                 }
-                Spacer(Modifier.size(14.dp))
+                Spacer(Modifier.size(14.dp.step()))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = point.heading,
@@ -121,7 +122,7 @@ fun SettingHelpSheet(
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(3.dp.step()))
                     Text(
                         text = point.body,
                         color = onSurface.faded(0.62f),
@@ -158,7 +159,7 @@ fun SettingHelpSheet(
             Spacer(Modifier.height(16.dp))
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(4.dp.step()))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = spacedBy(12.dp),

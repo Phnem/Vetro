@@ -1,6 +1,7 @@
 package com.example.myapplication.ui.home
 
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.nextColors
 import com.example.myapplication.ui.design.TravelsWith
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -879,7 +880,7 @@ fun HomeScreen(
                     }
                     .homeScrollBlur { blurAmount.value }
             ) {
-                Box(modifier = Modifier.fillMaxSize().weight(1f).background(if (isNext && hostedInWorkspace) Color.Transparent else bgColor)) {
+                Box(modifier = Modifier.fillMaxSize().weight(1f).background(if (nextColors && hostedInWorkspace) Color.Transparent else bgColor)) {
                     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
                     val apiSearchModels by viewModel.apiSearchWithStatus.collectAsStateWithLifecycle()
                     // Тап по результату поиска открывает страницу тайтла до записи в коллекцию.
@@ -1223,7 +1224,7 @@ fun HomeScreen(
                                     }
                                 }
                                 item(key = "home_bottom_dock_spacer") {
-                                    Spacer(Modifier.height(220.dp))
+                                    Spacer(Modifier.height(220.dp.step()))
                                 }
                             }
                         }
@@ -1340,7 +1341,7 @@ fun HomeScreen(
                             decorationBox = { innerTextField ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = BrandOrange)
-                                    Spacer(Modifier.width(12.dp))
+                                    Spacer(Modifier.width(12.dp.step()))
                                     Box {
                                         if (uiState.searchQuery.isEmpty()) {
                                             Text("Search in collection...", color = MaterialTheme.colorScheme.secondary, fontSize = 16.sp, fontFamily = SnProFamily)
@@ -1357,7 +1358,7 @@ fun HomeScreen(
                         )
                     }
                     if (hostedInWorkspace && agentAvailable) {
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(10.dp.step()))
                         AgentQuickBubble(
                             backdrop = backdrop,
                             contentDescription = agentQuick.strings.quickOpen,

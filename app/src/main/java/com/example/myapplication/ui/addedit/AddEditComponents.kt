@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.addedit
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.corner
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -111,7 +113,7 @@ fun SharedTransitionScope.AddEditCoverPhotoSlot(
     } else {
         scheme.surfaceVariant
     }
-    val corner = 28.dp
+    val corner = 28.dp.corner()
     val shape = RoundedCornerShape(corner)
     val dashColor = scheme.outline.copy(alpha = if (isDark) 0.45f else 0.55f)
     val slotModifier = modifier
@@ -171,7 +173,7 @@ fun SharedTransitionScope.AddEditCoverPhotoSlot(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = 16.dp),
+                    .padding(horizontal = 14.dp.step(next = 8.dp), vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -215,7 +217,7 @@ fun SharedTransitionScope.AddEditCoverPhotoSlot(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(22.dp.step()))
                 val addCoverShape = RoundedCornerShape(14.dp)
                 Box(
                     modifier = Modifier
@@ -230,7 +232,7 @@ fun SharedTransitionScope.AddEditCoverPhotoSlot(
                         tonalElevation = 0.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp.step(next = 8.dp), vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = spacedBy(8.dp)
                         ) {

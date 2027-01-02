@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.exactPadding
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandLightGray
@@ -653,7 +655,7 @@ internal fun MediaTypePill(
             .height(height)
             .clip(CircleShape)
             .background(capsule)
-            .padding(start = 2.dp, end = 8.dp),
+            .exactPadding(start = 2.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -670,7 +672,7 @@ internal fun MediaTypePill(
                 modifier = Modifier.size(12.dp),
             )
         }
-        Spacer(Modifier.width(5.dp))
+        Spacer(Modifier.width(5.dp.step()))
         // Строка обязана поместиться в капсулу фиксированной высоты при любом масштабе шрифта
         // (как в капсуле мини-плеера): масштаб в крошечной капсуле ограничен.
         val density = LocalDensity.current

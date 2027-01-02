@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrangeBright
@@ -73,9 +74,9 @@ internal fun TrackingChip(label: String, description: String, icon: ImageVector,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = accent, modifier = Modifier.size(15.dp))
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(4.dp.step()))
         Text(label, style = MaterialTheme.typography.labelLarge.copy(fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp), color = accent, maxLines = 1)
-        Spacer(Modifier.width(1.dp))
+        Spacer(Modifier.width(1.dp.step()))
         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = accent.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
     }
 }
@@ -101,7 +102,7 @@ internal fun TrackingModeContent(rating: Boolean, manual: Boolean, ru: Boolean, 
             else { if (ru) "Выбрать начало и окончание в календаре" else "Choose start and finish in the calendar" },
             selected = manual, isDark = isDark, onClick = { onPick(true) },
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(6.dp.step()))
     }
 }
 

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -198,7 +199,7 @@ internal fun WatchPanel(
                         color = muted,
                     )
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(4.dp.step()))
                 CountdownValue(remaining = remaining, ru = ru, color = onBg)
             }
         } else {

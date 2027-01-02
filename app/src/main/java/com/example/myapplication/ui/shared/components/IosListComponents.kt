@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.exactPadding
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
@@ -357,7 +359,7 @@ fun IosRow(
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(2.dp.step()))
                 Text(
                     text = subtitle,
                     color = MaterialTheme.colorScheme.onSurface.faded(0.45f),
@@ -390,7 +392,7 @@ fun IosRow(
                 animationSpec = MotionTokens.standard(),
                 label = "iosRowChevronRotation",
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(6.dp.step()))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
@@ -400,7 +402,7 @@ fun IosRow(
                     .graphicsLayer { rotationZ = rotation },
             )
         } else if (showChevron) {
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(6.dp.step()))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
@@ -438,7 +440,7 @@ fun IosSegmentedControl(
             .height(32.dp)
             .clip(SquircleShape(9.dp, smoothing = 0.5f))
             .background(trackColor)
-            .padding(2.dp),
+            .exactPadding(2.dp),
     ) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             val segWidth = maxWidth / optionCount
@@ -552,7 +554,7 @@ fun IosSelectionSheet(
         }
         if (doneLabel != null && onDone != null) {
             val doneAccent = options.getOrNull(selectedIndex)?.accent ?: BrandOrange
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(6.dp.step()))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -562,7 +564,7 @@ fun IosSelectionSheet(
                         indication = touchOnly,
                         onClick = onDone,
                     )
-                    .clip(SquircleShape(27.dp))
+                    .clip(SquircleShape(999.dp))
                     .background(doneAccent),
                 contentAlignment = Alignment.Center,
             ) {
@@ -671,7 +673,7 @@ private fun IosSelectionCard(
                 modifier = Modifier.size(26.dp),
             )
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(14.dp.step()))
         Column(Modifier.weight(1f)) {
             Text(
                 text = option.title,
@@ -693,7 +695,7 @@ private fun IosSelectionCard(
                 )
             }
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(10.dp.step()))
         IosRadioDot(progress = fill, accent = option.accent, isDark = isDark)
     }
 }
@@ -784,7 +786,7 @@ fun IosSwitch(
                     )
                 } else Modifier,
             )
-            .padding(2.dp),
+            .exactPadding(2.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(

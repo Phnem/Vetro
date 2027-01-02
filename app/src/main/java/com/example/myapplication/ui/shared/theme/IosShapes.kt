@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.shared.theme
 
+import com.example.myapplication.ui.design.corner
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -25,9 +26,11 @@ import androidx.compose.ui.geometry.Size
  * @param smoothing 0..1, доля «растекания» кривой на прямой участок; iOS ≈ 0.6 (гайдбук §3.1).
  */
 class SquircleShape(
-    private val radius: Dp,
+    radius: Dp,
     private val smoothing: Float = 0.6f,
 ) : Shape {
+    // Здесь, а не в createOutline: вид приложения обязан прочитать тот, кто создаёт форму, иначе она его не заметит.
+    private val radius = radius.corner()
 
     override fun createOutline(
         size: Size,
@@ -43,12 +46,16 @@ class SquircleShape(
  * Squircle с индивидуальными радиусами углов (для асимметричного морфинга капсула→лист, §7).
  */
 class SquircleCornerShape(
-    private val topStart: Dp,
-    private val topEnd: Dp,
-    private val bottomEnd: Dp,
-    private val bottomStart: Dp,
+    topStart: Dp,
+    topEnd: Dp,
+    bottomEnd: Dp,
+    bottomStart: Dp,
     private val smoothing: Float = 0.6f,
 ) : Shape {
+    private val topStart = topStart.corner()
+    private val topEnd = topEnd.corner()
+    private val bottomEnd = bottomEnd.corner()
+    private val bottomStart = bottomStart.corner()
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,

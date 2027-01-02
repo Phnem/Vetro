@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings.help
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -181,7 +182,7 @@ fun SettingsSpotlightOverlay(
                 ) {
                     Icon(Icons.Filled.TouchApp, contentDescription = null, tint = OnBrand, modifier = Modifier.size(24.dp))
                 }
-                Spacer(Modifier.size(14.dp))
+                Spacer(Modifier.size(14.dp.step()))
                 Text(
                     text = if (ru) {
                         "Удерживайте палец на любом пункте настроек, чтобы прочитать, что он делает"

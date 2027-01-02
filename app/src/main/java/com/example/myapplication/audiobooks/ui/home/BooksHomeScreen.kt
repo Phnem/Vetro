@@ -14,7 +14,7 @@ import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.design.spacedBy
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import com.example.myapplication.ui.redesign.tactile
 import com.example.myapplication.ui.redesign.Redesign
 import com.example.myapplication.ui.shared.LocalNewDesign
@@ -203,7 +203,7 @@ fun BooksHomeScreen(
 
     // Свой фон обязателен: без него сквозь страницу просвечивала «вдавленная» соседняя страница
     // рабочей области. Тот же тёплый градиент, что у настроек и страницы серий.
-    val background = remember(isDark, isNext) { IosDesign.screenGradient(isDark) }
+    val background = remember(isDark, nextColors) { IosDesign.screenGradient(isDark) }
     // «Глава 8 · 37%» на обложках начатых книг — по сохранённому месту (source:key → прогресс).
     val progressLabels = remember(continueItems, strings) {
         continueItems.mapNotNull { item ->
@@ -223,7 +223,7 @@ fun BooksHomeScreen(
     Box(
         modifier
             .fillMaxSize()
-            .background(if (isNext) SolidColor(Color.Transparent) else background)
+            .background(if (nextColors) SolidColor(Color.Transparent) else background)
             .onPlaced { morph.root = it },
     ) {
         HomeList(

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.login
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.orNext
@@ -93,7 +94,7 @@ fun BiometricOfferScreen(
                 verticalArrangement = Arrangement.Center,
             ) {
                 FingerprintMascot(isDark, Modifier.widthIn(max = 380.dp).fillMaxWidth())
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(20.dp.step()))
                 Text(
                     text = if (ru) "Входить по отпечатку?" else "Sign in with your fingerprint?",
                     color = ink,
@@ -103,7 +104,7 @@ fun BiometricOfferScreen(
                     lineHeight = 30.sp,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(10.dp.step()))
                 Text(
                     text = if (ru) {
                         "Vetro будет открываться по отпечатку или лицу. Это можно изменить в настройках."

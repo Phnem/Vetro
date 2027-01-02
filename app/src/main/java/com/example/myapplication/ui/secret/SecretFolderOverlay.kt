@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.secret
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrange
@@ -8,7 +9,7 @@ import com.example.myapplication.ui.design.PaddingValues
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.design.spacedBy
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import androidx.compose.runtime.mutableFloatStateOf
 import com.example.myapplication.ui.shared.mascot.MascotEmptyState
 import com.example.myapplication.ui.shared.mascot.MascotScene
@@ -212,7 +213,7 @@ fun SecretFolderOverlay(
     if (!visible) return
 
     val isDark = isAppInDarkTheme()
-    val palette = remember(isDark, isNext) { SecretPalette.of(isDark) }
+    val palette = remember(isDark, nextColors) { SecretPalette.of(isDark) }
     val ru = language == AppLanguage.RU
     val context = LocalContext.current
     val view = LocalView.current
@@ -444,14 +445,14 @@ private fun SecretLockScreen(
             color = palette.ink,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(10.dp.step()))
         Text(
             text = message ?: if (ru) "Подтвердите отпечатком пальца или лицом, чтобы открыть замок" else "Confirm with your fingerprint or face to open the lock",
             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = SnProFamily),
             color = palette.muted,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(28.dp.step()))
         // Сканер вызывается сам, поэтому кнопка нужна только после отмены или ошибки.
         // Место под ней занято всегда, чтобы замок не прыгал.
         val retry = message != null && !running && !unlocked
@@ -470,7 +471,7 @@ private fun SecretLockScreen(
                 color = palette.onAccent,
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp.step()))
         Text(
             text = if (ru) "Закрыть" else "Close",
             style = MaterialTheme.typography.labelLarge.copy(fontFamily = SnProFamily),
@@ -600,14 +601,14 @@ private fun SecretHeader(palette: SecretPalette, ru: Boolean, count: Int, onClos
                 ),
                 color = palette.ink,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(2.dp.step()))
             Text(
                 text = titlesCountLabel(count, ru),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = SnProFamily),
                 color = palette.accent,
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp.step()))
         Box(
             Modifier
                 .size(44.dp)

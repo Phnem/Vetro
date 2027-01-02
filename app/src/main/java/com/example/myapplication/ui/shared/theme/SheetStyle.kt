@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.theme
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.corner
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,13 +23,13 @@ object SheetStyle {
     const val scrimFactor: Float = 0.75f
 
     /** Отступ парящей панели от боков экрана. */
-    val FloatInset: Dp = 10.dp
+    val FloatInset: Dp get() = 10.dp.step()
 
     /** Отступ парящей панели от нижней кромки (поверх инсета навигации). */
     val FloatBottom: Dp = 8.dp
 
     /** Скругление парящей панели — со всех четырёх сторон. */
-    val FloatCorner: Dp = 34.dp
+    val FloatCorner: Dp get() = 34.dp.corner()
 
     /**
      * Насколько дальше обычного панель уезжает вниз при закрытии: с отступом от низа обычный ход

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home.recommendations
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -204,7 +205,7 @@ fun DiscoveryCard(
                     color = Color.White.copy(alpha = 0.7f),
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(12.dp.step()))
             Box(
                 modifier = Modifier
                     .size(38.dp)

@@ -1,5 +1,12 @@
 package com.example.myapplication.manga.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
+import androidx.compose.animation.core.animateDpAsState
+import com.example.myapplication.ui.design.corner
+import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.touchOnly
+import com.example.myapplication.ui.design.groupRowShape
 import com.example.myapplication.ui.shared.components.SpringyOutlinedField
 import com.example.myapplication.ui.shared.mascot.MascotScene
 import com.example.myapplication.ui.shared.mascot.MascotEmptyState
@@ -15,16 +22,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import com.example.myapplication.ui.design.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import com.example.myapplication.ui.design.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,12 +56,12 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import com.example.myapplication.ui.design.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.example.myapplication.ui.design.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -173,7 +180,8 @@ fun MangaChaptersPage(
             .fillMaxSize()
             .background(IosDesign.screenGradient(isDark))
             .statusBarsPadding()
-            .padding(top = 56.dp),
+            // В новом дизайне кнопки шапки стоят на 4 dp ниже и заканчиваются на 64.
+            .padding(top = 56.dp.step(next = 64.dp)),
     ) {
         when (val current = state) {
             MangaLibraryUiState.Loading -> CircularProgressIndicator(
@@ -308,7 +316,7 @@ private fun SourcePickerContent(
                 end = 16.dp,
                 bottom = DockClearance,
             ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = spacedBy(8.dp),
         ) {
             state.results.forEach { group: MangaSourceResults ->
                 item(key = "header_${group.sourceId.value}") {
@@ -384,7 +392,7 @@ private fun SearchResultRow(item: MangaItem, onClick: () -> Unit) {
                 .clip(SquircleShape(10.dp))
                 .background(Color.Black.copy(alpha = 0.2f)),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp.step()))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.title,
@@ -496,7 +504,7 @@ internal fun ChaptersContent(
                     .weight(1f)
                     .horizontalScroll(rememberScrollState(), flingBehavior = IosScroll.flingBehavior())
                     .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = spacedBy(8.dp),
             ) {
                 FilterPill(
                     label = if (ru) "Все главы" else "All chapters",
@@ -536,7 +544,7 @@ internal fun ChaptersContent(
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState(), flingBehavior = IosScroll.flingBehavior())
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = spacedBy(8.dp),
             ) {
                 LanguageChip(
                     label = if (ru) "Все" else "All",
@@ -581,7 +589,7 @@ internal fun ChaptersContent(
                 top = 8.dp,
                 bottom = DockClearance,
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = spacedBy(12.dp.step(next = 8.dp)),
         ) {
             groups.forEach { group ->
                 // Группа без заголовка — это тайтл, у которого источник не проставил тома
@@ -598,7 +606,7 @@ internal fun ChaptersContent(
                     ) { index, chapter ->
                         ChapterRow(
                             chapter = chapter,
-                            shape = groupRowShape(index, group.chapters.size, false),
+                            shape = groupRowShape(first = index == 0, last = index == group.chapters.lastIndex),
                             progressFraction = state.progress[chapter.key]?.fraction ?: 0f,
                             read = isRead(chapter),
                             downloaded = isDownloaded(chapter),
@@ -648,7 +656,7 @@ internal fun ChaptersContent(
                     itemsIndexed(group.chapters, key = { _, chapter -> "${group.key}_${chapter.key}" }) { index, chapter ->
                         ChapterRow(
                             chapter = chapter,
-                            shape = groupRowShape(index, group.chapters.size, true),
+                            shape = groupRowShape(first = false, last = index == group.chapters.lastIndex),
                             progressFraction = state.progress[chapter.key]?.fraction ?: 0f,
                             read = isRead(chapter),
                             downloaded = isDownloaded(chapter),
@@ -718,21 +726,6 @@ private fun chapterRowBackground(isDark: Boolean): Color =
 private fun volumeHeaderBackground(isDark: Boolean): Color =
     if (isDark) Color.Black.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.82f)
 
-/**
- * Первая и последняя строки группы скругляются наружу — группа читается одной карточкой.
- *
- * Радиусы в масштабе остального приложения (карточки — 18–26dp): прежние 18/4 были мельче всего,
- * что рядом, и список глав выглядел чужим.
- */
-private fun groupRowShape(index: Int, size: Int, insideVolume: Boolean): Shape {
-    val big = ChapterCardRadius
-    val small = ChapterCardInnerRadius
-    // У тома верх карточки уже скруглён шапкой, поэтому первая строка под ней — почти прямая.
-    val top = if (index == 0 && !insideVolume) big else small
-    val bottom = if (index == size - 1) big else small
-    return androidx.compose.foundation.shape.RoundedCornerShape(topStart = top, topEnd = top, bottomEnd = bottom, bottomStart = bottom)
-}
-
 @Composable
 private fun ChaptersHeader(
     state: MangaLibraryUiState.Chapters,
@@ -771,8 +764,8 @@ private fun ChaptersHeader(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(10.dp.step()))
+            Row(horizontalArrangement = spacedBy(8.dp)) {
                 MetaPill(
                     text = if (ru) {
                         "${state.chapters.size} ${chapterPlural(state.chapters.size)}"
@@ -860,7 +853,7 @@ private fun FilterPill(
             .background(bg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
             )
             .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -887,7 +880,7 @@ private fun SortButton(
             .background(if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -920,21 +913,31 @@ private fun VolumeHeader(
     onDownloadAll: () -> Unit,
 ) {
     val view = LocalView.current
+    // Свёрнутый том — отдельная карточка, раскрытый — верхняя строка группы.
+    val bottomCorner by animateDpAsState(
+        (if (collapsed) ChapterCardRadius else ChapterCardInnerRadius).corner(),
+        MotionTokens.seasonExpansion(),
+        label = "volume corner",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(
-                SquircleCornerShape(
-                    ChapterCardRadius,
-                    ChapterCardRadius,
-                    ChapterCardInnerRadius,
-                    ChapterCardInnerRadius,
-                )
+                if (isNext) {
+                    FreeCornerShape(ChapterCardRadius.corner(), ChapterCardRadius.corner(), bottomCorner, bottomCorner)
+                } else {
+                    SquircleCornerShape(
+                        ChapterCardRadius,
+                        ChapterCardRadius,
+                        ChapterCardInnerRadius,
+                        ChapterCardInnerRadius,
+                    )
+                }
             )
             .background(volumeHeaderBackground(isDark))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = touchOnly,
                 onClick = onToggle,
             )
             .padding(10.dp),
@@ -949,7 +952,7 @@ private fun VolumeHeader(
                 .clip(SquircleShape(10.dp))
                 .background(Color.Black.copy(alpha = 0.25f)),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp.step()))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
@@ -959,7 +962,7 @@ private fun VolumeHeader(
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
             )
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(3.dp.step()))
             Text(
                 text = if (ru) {
                     "$total ${chapterPlural(total)} · Прочитано $read/$total"
@@ -979,7 +982,7 @@ private fun VolumeHeader(
                 .background(BrandOrange.copy(alpha = 0.16f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    indication = touchOnly,
                 ) {
                     performHaptic(view, Haptic.Light)
                     onDownloadAll()
@@ -1102,7 +1105,7 @@ private fun ChapterRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(3.dp.step()))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Оранжевая точка = глава ещё не прочитана; у прочитанных её роль берёт галочка.
                 if (!read && !chapter.paid) {
@@ -1112,7 +1115,7 @@ private fun ChapterRow(
                             .clip(CircleShape)
                             .background(BrandOrange),
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(6.dp.step()))
                 }
                 val subtitle = listOfNotNull(
                     chapter.language?.uppercase(),
@@ -1135,7 +1138,7 @@ private fun ChapterRow(
             }
             // Полосу тянем только для начатых-недочитанных: у прочитанных её роль берёт галочка.
             if (progressFraction > 0f && !read) {
-                Spacer(Modifier.height(5.dp))
+                Spacer(Modifier.height(5.dp.step()))
                 LinearProgressIndicator(
                     progress = { progressFraction },
                     color = BrandOrange,
@@ -1146,7 +1149,7 @@ private fun ChapterRow(
                 )
             }
         }
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(4.dp.step()))
         if (chapter.paid) {
             Icon(
                 imageVector = Icons.Rounded.Lock,

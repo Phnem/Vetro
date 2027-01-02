@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -81,7 +82,7 @@ internal fun ChapterRecoveryPanel(variant: VariantId, timeline: BookTimeline, st
                 }
                 Title(line)
                 if (state is RecoveryState.Running) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(10.dp.step()))
                     androidx.compose.foundation.layout.Box(
                         Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)),
                     ) {
@@ -90,17 +91,17 @@ internal fun ChapterRecoveryPanel(variant: VariantId, timeline: BookTimeline, st
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp.step()))
                 Actions { Action(strings.stop, primary = false) { manager.cancel(variant) } }
             }
             state is RecoveryState.Failed -> {
                 Title(if (state.reason == RecoveryState.FailReason.NEEDS_WIFI) strings.recoveryNeedsWifi else strings.recoveryFailed)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp.step()))
                 Actions { Action(strings.retry, primary = true) { scope.launch { manager.restart(variant, strings.russian) } } }
             }
             entry != null && entry.chapters.isEmpty() -> {
                 Title(strings.recoveryNothing)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp.step()))
                 Actions {
                     Action(strings.retry, primary = false) { scope.launch { manager.restart(variant, strings.russian) } }
                 }
@@ -108,10 +109,10 @@ internal fun ChapterRecoveryPanel(variant: VariantId, timeline: BookTimeline, st
             entry != null && !entry.applied && !entry.declined -> {
                 Title(strings.recoveryFound(entry.chapters.size))
                 if (entry.confirmedCount in 2 until entry.chapters.size) {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp.step()))
                     Hint(strings.recoveryConfirmed(entry.confirmedCount - 1))
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp.step()))
                 Actions {
                     Action(strings.apply, primary = true) { scope.launch { manager.apply(variant) } }
                     Action(strings.notNow, primary = false) { scope.launch { manager.decline(variant) } }
@@ -128,14 +129,14 @@ internal fun ChapterRecoveryPanel(variant: VariantId, timeline: BookTimeline, st
             }
             else -> {
                 Title(strings.findChapters)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(4.dp.step()))
                 Hint(strings.findChaptersHint)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp.step()))
                 Actions { Action(strings.findChapters, primary = true) { scope.launch { manager.restart(variant, strings.russian) } } }
             }
         }
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(12.dp.step()))
 }
 
 @Composable

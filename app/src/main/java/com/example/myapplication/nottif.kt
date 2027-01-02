@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -157,7 +158,7 @@ internal fun SyncMetricPill(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
             Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(6.dp.step()))
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
@@ -341,7 +342,7 @@ fun NotificationSyncOverlay(
 
                         // Обновления серий больше не рендерятся здесь: они показываются
                         // iOS-стопкой сверху главного экрана ([EpisodeUpdateStack] в HomeScreen).
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(12.dp.step()))
                     }
             }
         }
@@ -425,7 +426,7 @@ private fun NottifPanelHeader(
                 fontSize = 22.sp,
                 letterSpacing = (-0.2).sp
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(4.dp.step()))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,

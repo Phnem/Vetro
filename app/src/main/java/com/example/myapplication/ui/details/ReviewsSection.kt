@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandGreen
@@ -114,10 +115,10 @@ private fun ReviewsBody(state: ReviewsUiState.Shown, ru: Boolean, isDark: Boolea
     Column(Modifier.fillMaxWidth()) {
         Spacer(Modifier.height(24.dp))
         SectionHeader(text = if (ru) "Отзывы" else "Reviews", color = onBg)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp.step()))
         SummaryCard(state.summary, ru, muted, onBg)
         state.items.forEach { review ->
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp.step()))
             ReviewCard(review, ru, isDark, onBg, muted)
         }
         if (state.next != null) {
@@ -170,7 +171,7 @@ private fun SummaryCard(summary: ReviewSummary, ru: Boolean, muted: Color, onBg:
                     )
                 }
                 StarRow(valueOutOf10 = average.toFloat(), size = 18)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(6.dp.step()))
             }
             Text(
                 text = countLabel(summary.count, ru),
@@ -221,7 +222,7 @@ private fun ReviewCard(review: Review, ru: Boolean, isDark: Boolean, onBg: Color
             Box(Modifier.size(34.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Person, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(10.dp.step()))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = if (ru) "Зритель" else "Viewer",
@@ -253,7 +254,7 @@ private fun ReviewCard(review: Review, ru: Boolean, isDark: Boolean, onBg: Color
             }
         }
         review.watched?.takeIf { it > 0 }?.let { watched ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp.step()))
             Text(
                 text = if (ru) "Просмотрено ${episodesLabel(watched)}" else "Watched $watched ${if (watched == 1) "episode" else "episodes"}",
                 fontFamily = SnProFamily,
@@ -265,7 +266,7 @@ private fun ReviewCard(review: Review, ru: Boolean, isDark: Boolean, onBg: Color
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp.step()))
         Box(
             Modifier
                 .fillMaxWidth()
@@ -312,7 +313,7 @@ private fun ReviewCard(review: Review, ru: Boolean, isDark: Boolean, onBg: Color
                     fontSize = 12.sp,
                     color = muted,
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(10.dp.step()))
                 Text(
                     text = if (showOriginal) {
                         if (ru) "Показать перевод" else "Show translation"
@@ -397,7 +398,7 @@ internal fun ShareReviewSheet(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(6.dp.step()))
             Text(
                 if (ru) {
                     "«$comment»\nВаш комментарий и оценка станут видны другим пользователям. Отзыв анонимный: ни имени, ни почты никто не увидит. " +
@@ -411,7 +412,7 @@ internal fun ShareReviewSheet(
                 lineHeight = 20.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp.step()))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (ru) "В отзыве есть спойлеры" else "The review has spoilers",
@@ -422,7 +423,7 @@ internal fun ShareReviewSheet(
                 )
                 IosSwitch(checked = spoiler, onCheckedChange = { spoiler = it })
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(20.dp.step()))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (ru) "Нет" else "No",

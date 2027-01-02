@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.faded
@@ -386,7 +388,7 @@ private fun GenresSection(
             draft.category = ""
         },
     )
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(10.dp.step()))
     GenreFilterPillSelection(
         strings = strings,
         currentLanguage = currentLanguage,
@@ -559,7 +561,7 @@ private fun ChipGrid(chips: List<ChipSpec>, isDark: Boolean, onClick: (Int) -> U
 
 @Composable
 private fun ChoicePill(spec: ChipSpec, isDark: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = SquircleShape(26.dp)
+    val shape = SquircleShape(999.dp)
     val bg = if (spec.selected) spec.accent.copy(alpha = if (isDark) 0.22f else 0.14f).orNext(isDark) { active } else IosDesign.elevatedCard(isDark)
     Row(
         modifier = modifier
@@ -578,7 +580,8 @@ private fun ChoicePill(spec: ChipSpec, isDark: Boolean, onClick: () -> Unit, mod
             text = spec.label,
             fontFamily = SnProFamily,
             fontWeight = FontWeight.Medium,
-            fontSize = 14.sp,
+            // В половине ширины листа «Пересматриваю» кеглем 16 не помещается.
+            fontSize = if (isNext) 13.sp else 14.sp,
             letterSpacing = (-0.1).sp,
             color = if (spec.selected) spec.accent.orNext(isDark) { ink } else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,

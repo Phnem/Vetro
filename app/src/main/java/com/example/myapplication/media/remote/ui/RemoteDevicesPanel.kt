@@ -1,5 +1,6 @@
 package com.example.myapplication.media.remote.ui
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.BrandOrangeBright
 import com.example.myapplication.ui.design.Icon
@@ -71,7 +72,7 @@ import kotlinx.coroutines.delay
 /** Состояние кнопки «Воспроизвести на…» в доке плеера. */
 enum class RemoteButtonState { IDLE, DISCOVERING, CONNECTING, CONNECTED, ERROR }
 
-private val RowShape = SquircleCornerShape(18.dp, 18.dp, 18.dp, 18.dp)
+private val RowShape get() = SquircleCornerShape(18.dp, 18.dp, 18.dp, 18.dp)
 
 /**
  * Лист «Воспроизвести на» поверх плеера — в языке меню плеера (затемнение, белые контуры,
@@ -221,7 +222,7 @@ private fun DeviceRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp.step()))
         Column(Modifier.weight(1f)) {
             Text(
                 title,
@@ -232,7 +233,7 @@ private fun DeviceRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(2.dp.step()))
             Text(
                 subtitle,
                 color = Color.White.copy(alpha = if (busy) 0.9f else 0.62f),
@@ -243,7 +244,7 @@ private fun DeviceRow(
             )
         }
         if (active) {
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(10.dp.step()))
             Box(Modifier.size(8.dp).clip(CircleShape).background(BrandOrangeBright))
         }
     }
@@ -284,7 +285,7 @@ private fun StatusBlock(
             )
         }
         if (hint != null) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(4.dp.step()))
             Text(hint, color = Color.White.copy(alpha = 0.6f), fontFamily = SnProFamily, fontSize = 12.sp, lineHeight = 16.sp)
         }
     }

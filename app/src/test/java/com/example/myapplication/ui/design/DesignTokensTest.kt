@@ -8,9 +8,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.myapplication.ui.redesign.Redesign
 import com.example.myapplication.ui.shared.theme.DarkBackground
 import com.example.myapplication.ui.shared.theme.DarkTextSecondary
+import com.example.myapplication.ui.shared.theme.IosDesign
+import com.example.myapplication.ui.shared.theme.LightBackground
 import com.example.myapplication.ui.shared.theme.MotionTokens
+import com.example.myapplication.ui.shared.theme.SheetStyle
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -82,9 +86,11 @@ class DesignTokensTest {
         for (half in 0..160) {
             val size = (half / 2f).dp
             assertEquals("$size", 0f, size.onGrid().value % 8f, 0f)
-            if (half > 0) assertTrue("$size", size.cornerOnGrid().value >= 8f && size.cornerOnGrid().value % 8f == 0f)
+            if (size >= 6.dp) assertTrue("$size", size.cornerOnGrid().value >= 8f && size.cornerOnGrid().value % 8f == 0f)
         }
+        // Капсула остаётся капсулой, а закругление мелкой детали не раздувается в кружок.
         assertEquals(999.dp, 999.dp.cornerOnGrid())
+        assertEquals(2.5.dp, 2.5.dp.cornerOnGrid())
     }
 
     @Test
@@ -94,20 +100,29 @@ class DesignTokensTest {
         assertEquals(ClassicBrandOrange, BrandOrange)
         assertEquals(Color(0xFF141211), DarkBackground)
         assertEquals(10.dp, 10.dp.step())
+        assertEquals(12.dp, 12.dp.corner(next = 8.dp))
         assertEquals(RoundedCornerShape(22.dp), androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
         assertEquals(.825f, MotionTokens.standardFloat.dampingRatio)
         assertEquals(.60f, MotionTokens.pressFloat.dampingRatio)
     }
 
     @Test
-    fun `the switch moves the same names to the new tokens at once`() {
+    fun `a corner inside a card is the card corner less the gap`() {
         DesignSwitch.current = VetroDesign.Next
-        assertEquals(NightTones.page, DarkBackground)
-        assertEquals(NightTones.inkSoft, DarkTextSecondary)
-        assertEquals(NightTones.action, BrandOrange)
-        DesignSwitch.dark = false
-        assertEquals(DayTones.action, BrandOrange)
+        assertEquals(Redesign.RadiusCard.corner() - Redesign.CardPadding, Redesign.RadiusInner)
+        assertEquals(IosDesign.GroupRadius.corner() - IosDesign.GroupPadding.step(), IosDesign.RadiusMd.corner())
+        assertEquals(SheetStyle.FloatCorner - IosDesign.SheetSideInset.step(), IosDesign.RadiusMd.corner())
+    }
+
+    @Test
+    fun `the switch changes form and motion and leaves the colours alone`() {
+        val colours = { listOf(DarkBackground, DarkTextSecondary, LightBackground, BrandOrange, BrandSand, Chosen, OnChosen) }
+        val before = colours()
+        DesignSwitch.current = VetroDesign.Next
+        assertEquals(before, colours())
         assertEquals(8.dp, 10.dp.step())
+        assertEquals(16.dp, 18.dp.corner())
+        assertEquals(8.dp, 12.dp.corner(next = 8.dp))
         assertEquals(.84f, MotionTokens.standardFloat.dampingRatio)
         // Плееры и читалки берут исходное имя: их новый дизайн не перекрашивает.
         assertEquals(Color(0xFFE85002), ClassicBrandOrange)

@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -224,7 +226,7 @@ private fun DetailFactCard(
             .heightIn(min = FactCardHeight)
             .clip(SquircleShape(FactCardRadius))
             .background(cardBg)
-            .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 8.dp, end = 14.dp.step(next = 8.dp), top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -241,10 +243,11 @@ private fun DetailFactCard(
                 modifier = Modifier.size(20.dp),
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp.step(next = 8.dp)))
         Column {
             Text(
-                text = fact.label.uppercase(),
+                // Прописные кеглем 13 не помещаются: «ДЛИТЕЛЬНОСТЬ» обрезалась.
+                text = if (isNext) fact.label else fact.label.uppercase(),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = SnProFamily,
                     fontWeight = FontWeight.SemiBold,
@@ -255,7 +258,7 @@ private fun DetailFactCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.size(2.dp))
+            Spacer(Modifier.size(2.dp.step()))
             RollingNumberText(
                 text = fact.value,
                 style = MaterialTheme.typography.titleSmall.copy(

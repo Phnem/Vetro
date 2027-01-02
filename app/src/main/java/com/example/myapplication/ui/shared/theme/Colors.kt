@@ -1,7 +1,7 @@
 package com.example.myapplication.ui.shared.theme
 
 import com.example.myapplication.ui.design.orNext
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import com.example.myapplication.ui.design.NightTones
 import com.example.myapplication.ui.design.DesignSwitch
 import com.example.myapplication.ui.design.DayTones
@@ -77,19 +77,19 @@ val RatingColor: Color get() = BrandOrange.orNext(DesignSwitch.dark) { action }
 val RankColor: Color get() = BrandTan.orNext(DesignSwitch.dark) { action }
 
 /** Тёмная тема: тёплый почти-чёрный базовый фон #141211 + нейтральные серые ступени. */
-val DarkBackground: Color get() = if (isNext) NightTones.page else Color(0xFF141211)
-val DarkSurface: Color get() = if (isNext) NightTones.panel else Color(0xFF262626)
-val DarkSurfaceVariant: Color get() = if (isNext) NightTones.main[30] else BrandDarkGray
-val DarkTextPrimary: Color get() = if (isNext) NightTones.ink else Color(0xFFF9F9F9)
-val DarkTextSecondary: Color get() = if (isNext) NightTones.inkSoft else BrandLightGray
-val DarkBorder: Color get() = if (isNext) NightTones.hairline else Color.White.copy(alpha = 0.08f)
+val DarkBackground: Color get() = if (nextColors) NightTones.page else Color(0xFF141211)
+val DarkSurface: Color get() = if (nextColors) NightTones.panel else Color(0xFF262626)
+val DarkSurfaceVariant: Color get() = if (nextColors) NightTones.main[30] else BrandDarkGray
+val DarkTextPrimary: Color get() = if (nextColors) NightTones.ink else Color(0xFFF9F9F9)
+val DarkTextSecondary: Color get() = if (nextColors) NightTones.inkSoft else BrandLightGray
+val DarkBorder: Color get() = if (nextColors) NightTones.hairline else Color.White.copy(alpha = 0.08f)
 /** Нейтральная «чистая» светлая палитра (без тёплого крема). */
-val LightBackground: Color get() = if (isNext) DayTones.page else if (LightPalette.warm) LightPalette.Background else Color(0xFFF9F9F9)
-val LightSurface: Color get() = if (isNext) DayTones.panel else Color.White
-val LightSurfaceVariant: Color get() = if (isNext) DayTones.main[30] else if (LightPalette.warm) LightPalette.Fill else Color(0xFFF0F0F0)
-val LightTextPrimary: Color get() = if (isNext) DayTones.ink else Color(0xFF1A1A1A)
-val LightTextSecondary: Color get() = if (isNext) DayTones.inkSoft else BrandGray
-val LightBorder: Color get() = if (isNext) DayTones.hairline else if (LightPalette.warm) LightPalette.Border else Color(0xFFE2E2E2)
+val LightBackground: Color get() = if (nextColors) DayTones.page else if (LightPalette.warm) LightPalette.Background else Color(0xFFF9F9F9)
+val LightSurface: Color get() = if (nextColors) DayTones.panel else Color.White
+val LightSurfaceVariant: Color get() = if (nextColors) DayTones.main[30] else if (LightPalette.warm) LightPalette.Fill else Color(0xFFF0F0F0)
+val LightTextPrimary: Color get() = if (nextColors) DayTones.ink else Color(0xFF1A1A1A)
+val LightTextSecondary: Color get() = if (nextColors) DayTones.inkSoft else BrandGray
+val LightBorder: Color get() = if (nextColors) DayTones.hairline else if (LightPalette.warm) LightPalette.Border else Color(0xFFE2E2E2)
 
 /**
  * Светлая тема нового дизайна: второй цвет — фирменный песочный

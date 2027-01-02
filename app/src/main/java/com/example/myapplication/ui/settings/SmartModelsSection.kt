@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -165,7 +166,7 @@ internal fun ContributionPreviewBlock(ru: Boolean) {
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(6.dp.step()))
         val shown = text
         if (shown == null) {
             Text(

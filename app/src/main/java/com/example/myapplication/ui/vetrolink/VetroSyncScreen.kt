@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.vetrolink
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -99,7 +100,7 @@ fun VetroSyncScreen(
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp.step()))
             Text(
                 text = strings.subtitle,
                 style = MaterialTheme.typography.bodyLarge.copy(fontFamily = SnProFamily),
@@ -108,7 +109,7 @@ fun VetroSyncScreen(
             )
             Spacer(Modifier.height(32.dp))
             ProgressBar(done = state.done, total = state.total)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp.step()))
             Text(
                 text = buildString {
                     append(if (state.phase == LinkPhase.COVERS) strings.covers else strings.matching)
@@ -119,7 +120,7 @@ fun VetroSyncScreen(
                 textAlign = TextAlign.Center,
             )
             if (state.canSkip) {
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(28.dp.step()))
                 Box(
                     Modifier
                         .fluidClickable(onClick = onSkip)

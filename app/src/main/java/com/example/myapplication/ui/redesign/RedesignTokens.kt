@@ -6,7 +6,7 @@ import com.example.myapplication.ui.design.RoundedCornerShape
 import androidx.compose.ui.graphics.SolidColor
 import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.orNext
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import com.example.myapplication.ui.design.designTones
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -46,7 +46,7 @@ object Redesign {
 
     /** Блик сверху вниз: край поверхности виден, а рамкой не читается. */
     fun edge(isDark: Boolean): Brush =
-        if (isNext) {
+        if (nextColors) {
             designTones(isDark).hairline.let { Brush.verticalGradient(listOf(it, it.copy(alpha = it.alpha * .4f))) }
         } else if (isDark) {
             Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.03f)))
@@ -58,7 +58,7 @@ object Redesign {
         (if (isDark) Color.White.copy(alpha = 0.14f) else BrandSand.copy(alpha = 0.60f)).orNext(isDark) { main[50].copy(alpha = .36f) }
 
     /** Тёплая засветка под шапкой главной: фирменный оранжевый, растворяющийся в фоне. */
-    fun ambient(isDark: Boolean): Brush = if (isNext) SolidColor(Color.Transparent) else Brush.verticalGradient(
+    fun ambient(isDark: Boolean): Brush = if (nextColors) SolidColor(Color.Transparent) else Brush.verticalGradient(
         0f to BrandOrange.copy(alpha = if (isDark) 0.24f else 0.16f),
         0.55f to BrandOrange.copy(alpha = if (isDark) 0.07f else 0.05f),
         1f to Color.Transparent,

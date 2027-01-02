@@ -23,3 +23,11 @@ object DesignSwitch {
 }
 
 internal val isNext: Boolean get() = DesignSwitch.current == VetroDesign.Next
+
+/**
+ * Красит ли новый вид экраны палитрой [DesignTones] и пейзажем. Нет: нынешние цвета понравились больше, и новый
+ * вид отличается от прежнего только формой, текстом и движением. Всё, что про цвет и фон, спрашивает это имя,
+ * а не [isNext], поэтому палитра возвращается одной правкой здесь.
+ */
+internal val nextColors: Boolean get() = PALETTE && isNext
+private const val PALETTE = false

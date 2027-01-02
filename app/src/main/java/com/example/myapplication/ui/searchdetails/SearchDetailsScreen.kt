@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.searchdetails
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.touchOnly
 import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -270,7 +271,7 @@ private fun PreviewContent(
                             .padding(horizontal = 20.dp),
                     ) {
                         if (!softHero) GrabberHandle(isDark)
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(6.dp.step()))
                         Text(
                             text = title,
                             style = MaterialTheme.typography.headlineMedium.copy(
@@ -282,7 +283,7 @@ private fun PreviewContent(
                             color = onBg,
                         )
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(12.dp.step()))
                         FlowRow(
                             horizontalArrangement = spacedBy(8.dp),
                             verticalArrangement = spacedBy(8.dp),
@@ -291,14 +292,14 @@ private fun PreviewContent(
                             facts.headline.forEach { PreviewChip(it, chipBg, muted) }
                         }
 
-                        Spacer(Modifier.height(18.dp))
+                        Spacer(Modifier.height(18.dp.step()))
                         AddToCollectionPill(
                             phase = pillPhase,
                             label = if (ru) "Добавить" else "Add",
                             onClick = onAdd,
                             dissolve = dissolve,
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(10.dp.step()))
                         Text(
                             text = if (ru) {
                                 "Добавьте тайтл в коллекцию — и станут доступны просмотр, загрузка и уведомления."
@@ -312,7 +313,7 @@ private fun PreviewContent(
                         if (facts.cards.isNotEmpty()) {
                             Spacer(Modifier.height(24.dp))
                             SectionHeader(text = if (ru) "Информация" else "Information", color = onBg)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(12.dp.step()))
                             FlowRow(
                                 maxItemsInEachRow = 2,
                                 horizontalArrangement = spacedBy(8.dp),
@@ -327,7 +328,7 @@ private fun PreviewContent(
                         if (result.genres.isNotEmpty()) {
                             Spacer(Modifier.height(24.dp))
                             SectionHeader(text = if (ru) "Жанры" else "Genres", color = onBg)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(12.dp.step()))
                             FlowRow(
                                 horizontalArrangement = spacedBy(8.dp),
                                 verticalArrangement = spacedBy(8.dp),
@@ -339,7 +340,7 @@ private fun PreviewContent(
                         if (result.description.isNotBlank()) {
                             Spacer(Modifier.height(24.dp))
                             SectionHeader(text = if (ru) "Описание" else "Synopsis", color = onBg)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(12.dp.step()))
                             Text(
                                 text = result.description.trim(),
                                 style = MaterialTheme.typography.bodyMedium.copy(
@@ -413,7 +414,7 @@ private fun PreviewFactCard(label: String, value: String, isDark: Boolean, modif
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(4.dp.step()))
         Text(
             text = value,
             style = MaterialTheme.typography.titleSmall.copy(fontFamily = SnProFamily, fontWeight = FontWeight.Bold),

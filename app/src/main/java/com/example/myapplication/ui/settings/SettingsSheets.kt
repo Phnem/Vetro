@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -219,7 +220,7 @@ private fun ContactActionCard(
                     else -> null
                 },
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp.step()))
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge.copy(

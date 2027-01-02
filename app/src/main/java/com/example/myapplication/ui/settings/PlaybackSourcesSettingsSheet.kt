@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.corner
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -226,7 +228,7 @@ private fun ConnectionTypeCard(
             ) {
                 Icon(type.icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(14.dp.step()))
             Column(modifier = Modifier.weight(1f), verticalArrangement = spacedBy(2.dp)) {
                 Text(type.title.pick(ru), fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold)
                 Text(
@@ -491,7 +493,7 @@ internal fun WhisperModelsSection(ru: Boolean) {
     val store = koinInject<WhisperModelStore>()
     val states by store.states.collectAsStateWithLifecycle()
     val present = WhisperModel.entries.filter { states[it] !is ModelState.Absent && states[it] != null }
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(4.dp.step()))
     Text(
         text = if (ru) "Субтитры на устройстве" else "On-device subtitles",
         style = MaterialTheme.typography.titleMedium,
@@ -583,7 +585,7 @@ internal fun PackageReviewCard(
             )
             ReviewLine("SHA-256", preview.sha256.take(16) + "…")
             Row(horizontalArrangement = spacedBy(10.dp)) {
-                Button(onClick = onConfirm, shape = SquircleShape(18.dp)) {
+                Button(onClick = onConfirm, shape = SquircleShape(18.dp.corner(next = 999.dp))) {
                     Text(if (ru) "Установить" else "Install", fontFamily = SnProFamily)
                 }
                 TextButton(onClick = onDismiss) {
@@ -667,7 +669,7 @@ internal fun CustomSourceRow(
             }
             Row(horizontalArrangement = spacedBy(8.dp)) {
                 if (source.sourceUrl != null) {
-                    OutlinedButton(onClick = onRefresh, shape = SquircleShape(18.dp)) {
+                    OutlinedButton(onClick = onRefresh, shape = SquircleShape(18.dp.corner(next = 999.dp))) {
                         Text(if (ru) "Обновить" else "Refresh", fontFamily = SnProFamily)
                     }
                 }

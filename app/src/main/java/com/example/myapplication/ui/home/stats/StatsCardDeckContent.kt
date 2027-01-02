@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home.stats
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.design.spacedBy
@@ -96,7 +97,7 @@ private fun RatingByGenreCard(
         comment = { comment() },
     ) {
         StatsCardHeader(strings.statsCardRatingTitle)
-        Spacer(Modifier.height(46.dp))
+        Spacer(Modifier.height(46.dp.step()))
         if (entries.isEmpty()) {
             NoChartData(strings)
         } else {
@@ -136,7 +137,7 @@ private fun GenreFrequencyCard(
         comment = { comment() },
     ) {
         StatsCardHeader(strings.statsCardFrequencyTitle)
-        Spacer(Modifier.height(44.dp))
+        Spacer(Modifier.height(44.dp.step()))
         if (data == null) {
             NoChartData(strings)
         } else {

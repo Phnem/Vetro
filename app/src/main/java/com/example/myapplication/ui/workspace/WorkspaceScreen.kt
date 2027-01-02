@@ -3,7 +3,7 @@ package com.example.myapplication.ui.workspace
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import com.example.myapplication.ui.design.Sight
 import com.example.myapplication.ui.design.Scenery
 import com.example.myapplication.ui.design.LocalTravel
@@ -275,7 +275,7 @@ fun WorkspaceScreen(
     val scenery = remember(pagerState) {
         Scenery(SectionSights) { pagerState.currentPage + pagerState.currentPageOffsetFraction }
     }
-    LaunchedEffect(scenery, homeViewModel) {
+    if (nextColors) LaunchedEffect(scenery, homeViewModel) {
         // Солнце горит ярче, пока в коллекции есть непросмотренные обновления.
         homeViewModel.uiState.map { it.updates.isNotEmpty() }.distinctUntilChanged().collectLatest { fresh ->
             scenery.sun.animateTo(if (fresh) Scenery.FRESH else Scenery.CALM, MotionTokens.camera())
@@ -295,7 +295,7 @@ fun WorkspaceScreen(
             LocalBackdropPinned provides pinnedDuringSwipe,
             com.example.myapplication.agent.LocalAgentOpener provides if (availableAgent != null) { id: String? -> navController.navigateToAgent(id) } else null,
         ) {
-        if (isNext) LandscapeCanvas(scenery, Modifier.fillMaxSize())
+        if (nextColors) LandscapeCanvas(scenery, Modifier.fillMaxSize())
         if (pagesReady) HorizontalPager(
             flingBehavior = IosScroll.pagerFlingBehavior(pagerState),
             // Резинка на краях у «наезда» страниц читается как дёрганье (см. IosScroll.pagerFlingBehavior).
@@ -312,7 +312,7 @@ fun WorkspaceScreen(
             userScrollEnabled = !cardSelectionActive && !com.example.myapplication.ui.shared.SheetGate.anyOpen,
         ) { index ->
             Box(modifier = Modifier.workspacePageMotion(pagerState, index)) {
-            CompositionLocalProvider(LocalTravel provides scenery.travels[index]) {
+            CompositionLocalProvider(LocalTravel provides if (nextColors) scenery.travels[index] else null) {
             when (WorkspacePage.ofIndex(index)) {
                 WorkspacePage.HOME -> HomeScreen(
                     navController = navController,
@@ -540,7 +540,7 @@ private val FlatPage = PageTransform(scale = 1f, translationXFraction = 0f, dimA
 private val SectionSights = listOf(Sight(pan = .28f, horizon = .29f), Sight(pan = .60f, horizon = .22f), Sight(pan = .94f, horizon = .25f))
 
 private fun PagerState.transformFor(index: Int): PageTransform =
-    if (isNext) FlatPage else workspacePageTransform(workspacePageOffset(index, currentPage, currentPageOffsetFraction))
+    if (nextColors) FlatPage else workspacePageTransform(workspacePageOffset(index, currentPage, currentPageOffsetFraction))
 
 /** Ширина и предельная плотность тени по ведущему краю наезжающей страницы. */
 private val PAGE_SHADOW_WIDTH = 24.dp

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details.share
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
 import androidx.compose.animation.core.MutableTransitionState
@@ -120,7 +121,7 @@ private fun WatchingCardTextSheet(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(4.dp.step()))
             Text(
                 hint,
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -129,7 +130,7 @@ private fun WatchingCardTextSheet(
                 lineHeight = 18.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp.step()))
             LetterLimitField(
                 value = text,
                 // Enter в этом поле — «Готово»: перенос строки ни в пузыре, ни в нике не нужен.

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home.stats
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -154,13 +155,13 @@ private fun StatsTileBack(
             .padding(horizontal = 20.dp, vertical = 20.dp),
     ) {
         Box(Modifier.width(28.dp).height(3.dp).clip(CircleShape).background(StatsColors.OnCard))
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp.step()))
         Text(
             text = title.uppercase(),
             style = OverlayThemeTokens.SectionLabel,
             color = StatsColors.OnCardMuted,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(10.dp.step()))
         Text(
             text = description,
             style = TextStyle(
@@ -172,7 +173,7 @@ private fun StatsTileBack(
             color = StatsColors.OnCard,
         )
         if (legend.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp.step()))
             legend.forEach { (short, full) ->
                 Text(
                     text = "• $short — $full",
@@ -184,7 +185,7 @@ private fun StatsTileBack(
         if (comment != null) {
             Spacer(Modifier.height(16.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(StatsColors.OnCard.copy(alpha = 0.3f)))
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp.step()))
             comment()
         }
     }
@@ -215,7 +216,7 @@ internal fun StatsAiComment(
                 Text(strings.statsAiInsufficient, style = small, color = StatsColors.OnCardMuted)
         }
         if (footerPhrase.isNotBlank()) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp.step()))
             Text(text = footerPhrase, style = statsText(12.sp, color = StatsColors.OnCardMuted))
         }
     }

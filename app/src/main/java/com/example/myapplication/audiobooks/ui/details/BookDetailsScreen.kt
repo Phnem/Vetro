@@ -1,5 +1,8 @@
 package com.example.myapplication.audiobooks.ui.details
 
+import com.example.myapplication.ui.design.step
+import com.example.myapplication.ui.design.groupSeam
+import com.example.myapplication.ui.design.groupRowShape
 import com.example.myapplication.ui.design.OnChosen
 import com.example.myapplication.ui.design.Chosen
 import com.example.myapplication.ui.design.touchOnly
@@ -451,14 +454,14 @@ private fun InfoPage(
                     .padding(horizontal = 20.dp),
             ) {
                 if (fadeTone == null) GrabberHandle(isDark)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(6.dp.step()))
                 Text(title, color = onBg, fontFamily = SnProFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp,
                     lineHeight = 34.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 details?.book?.let { b ->
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp.step()))
                     Text(b.authors.joinToString(", "), color = muted, fontFamily = SnProFamily, fontSize = 16.sp)
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(18.dp.step()))
 
                 // Действия: широкая «Читать», рядом круги «Аудиокнига» и «Лайк» — как у серий.
                 val resume = state.progress?.takeIf { !it.finished && it.globalMs > 0 } != null
@@ -483,11 +486,11 @@ private fun InfoPage(
                 val total = details?.chapterDurationsSec?.takeIf { d -> d.all { it != null } }?.sumOf { it!! }?.times(1000)
                 val progress = state.progress
                 if (progress != null && total != null && total > 0 && progress.globalMs > 0) {
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(14.dp.step()))
                     Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(onBg.copy(alpha = 0.12f))) {
                         Box(Modifier.fillMaxWidth((progress.globalMs.toFloat() / total).coerceIn(0f, 1f)).height(4.dp).background(BrandOrange))
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(6.dp.step()))
                     Text(strings.left(strings.formatDuration((total - progress.globalMs).coerceAtLeast(0) / 1000)),
                         color = muted, fontFamily = SnProFamily, fontSize = 13.sp)
                 }
@@ -502,14 +505,14 @@ private fun InfoPage(
                         }
                         val facts = buildFacts(details, state.work, state.narrations.size, sourceLabel, strings)
                         SectionHeader(strings.information, onBg)
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(12.dp.step()))
                         DetailFactGrid(facts, isDark)
                         Spacer(Modifier.height(24.dp))
 
                         // У книги каталога и одна найденная озвучка — это переход к ней.
                         if (state.narrations.size > if (state.source == CATALOG_SOURCE.value) 0 else 1) {
                             SectionHeader(strings.narrations, onBg)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(12.dp.step()))
                             FlowRow(horizontalArrangement = spacedBy(8.dp), verticalArrangement = spacedBy(8.dp)) {
                                 state.narrations.forEach { n ->
                                     NarrationChip(
@@ -528,10 +531,10 @@ private fun InfoPage(
                         (details.description?.takeIf { it.isNotBlank() } ?: state.work?.description)?.let { text ->
                             var expanded by remember(state.key) { mutableStateOf(false) }
                             SectionHeader(strings.description, onBg)
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(10.dp.step()))
                             Text(text, color = muted, fontFamily = SnProFamily, fontSize = 14.sp, lineHeight = 22.sp,
                                 maxLines = if (expanded) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(12.dp.step()))
                             Text(
                                 if (expanded) strings.showLess else strings.showMore,
                                 color = onBg, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
@@ -546,12 +549,12 @@ private fun InfoPage(
 
                         if (state.authorBooks.isNotEmpty()) {
                             SectionHeader(strings.moreByAuthor, onBg)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(12.dp.step()))
                             LazyRow(flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(), horizontalArrangement = spacedBy(12.dp)) {
                                 items(state.authorBooks, key = { it.ref.key }) { b ->
                                     Column(Modifier.width(112.dp).clickable { onOpenBook(b) }) {
                                         BookCoverImage(b.coverUrl, b.title, Modifier.size(112.dp, 168.dp), radius = 12.dp)
-                                        Spacer(Modifier.height(6.dp))
+                                        Spacer(Modifier.height(6.dp.step()))
                                         Text(b.title, color = onBg, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold,
                                             fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
@@ -564,12 +567,12 @@ private fun InfoPage(
                     state.restricted -> StatusLine(strings.restricted)
                     else -> {
                         StatusLine(strings.loadFailed)
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(10.dp.step()))
                         Text(strings.retry, color = BrandOrange, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.clickable(onClick = onRetry))
                     }
                 }
-                Spacer(Modifier.height(140.dp)) // запас под мини-док
+                Spacer(Modifier.height(140.dp.step())) // запас под мини-док
             }
         }
     }
@@ -637,7 +640,7 @@ private fun ChaptersPage(
         Column(Modifier.padding(horizontal = 16.dp)) {
             Text(details?.book?.title.orEmpty(), color = onBg, fontFamily = SnProFamily, fontWeight = FontWeight.Bold,
                 fontSize = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp.step()))
             Row(horizontalArrangement = spacedBy(8.dp)) {
                 details?.let { d ->
                     MetaPill(strings.chaptersN(d.chapterDurationsSec.size), isDark)
@@ -646,7 +649,7 @@ private fun ChaptersPage(
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp.step()))
         val durations = details?.chapterDurationsSec.orEmpty()
         // Текущая глава — по сохранённой позиции этой озвучки.
         val current = state.progress?.let { p ->
@@ -656,7 +659,7 @@ private fun ChaptersPage(
         LazyColumn(
             flingBehavior = IosScroll.flingBehavior(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp),
-            verticalArrangement = spacedBy(3.dp),
+            verticalArrangement = groupSeam(),
         ) {
             itemsIndexed(durations) { i, sec ->
                 val isCurrent = i == current
@@ -664,7 +667,7 @@ private fun ChaptersPage(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(rowShape(i, durations.size))
+                        .clip(groupRowShape(first = i == 0, last = i == durations.lastIndex))
                         .background(if (isDark) Color.Black.copy(alpha = if (isCurrent) 0.34f else 0.22f) else Color.White.copy(alpha = 0.72f))
                         .clickable { onChapter(i) }
                         .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
@@ -675,11 +678,11 @@ private fun ChaptersPage(
                             color = if (listened) muted else onBg, fontFamily = SnProFamily,
                             fontWeight = if (listened) FontWeight.Medium else FontWeight.SemiBold, fontSize = 14.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(3.dp))
+                        Spacer(Modifier.height(3.dp.step()))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (!listened) {
                                 Box(Modifier.size(6.dp).clip(CircleShape).background(BrandOrange))
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(6.dp.step()))
                             }
                             Text(
                                 listOfNotNull(sec?.let { strings.formatDuration(it) }, if (isCurrent) strings.nowListening else null).joinToString(" • "),
@@ -701,12 +704,6 @@ private fun ChaptersPage(
             }
         }
     }
-}
-
-private fun rowShape(index: Int, size: Int): Shape {
-    val top = if (index == 0) 22.dp else 6.dp
-    val bottom = if (index == size - 1) 22.dp else 6.dp
-    return androidx.compose.foundation.shape.RoundedCornerShape(topStart = top, topEnd = top, bottomEnd = bottom, bottomStart = bottom)
 }
 
 // ---------- Мелочи ----------
@@ -791,7 +788,7 @@ private fun NarrationChip(text: String, selected: Boolean, isDark: Boolean, onCl
     ) {
         Icon(painterResource(R.drawable.ph_microphone), null, tint = if (selected) OnChosen else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(6.dp.step()))
         Text(text, color = if (selected) OnChosen else MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = SnProFamily,
             fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
     }
@@ -814,7 +811,7 @@ private fun StatusLine(text: String, spinner: Boolean = false) {
     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (spinner) {
             CircularProgressIndicator(color = BrandOrange, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(10.dp.step()))
         }
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = SnProFamily, fontSize = 14.sp)
     }

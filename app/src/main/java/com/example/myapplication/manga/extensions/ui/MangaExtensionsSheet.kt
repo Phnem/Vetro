@@ -1,5 +1,6 @@
 package com.example.myapplication.manga.extensions.ui
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -172,7 +173,7 @@ fun MangaExtensionsSheet(
                     fontWeight = FontWeight.Bold,
                     fontSize = 28.sp,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(4.dp.step()))
                 Text(
                     text = if (ru) {
                         "Источники манги из каталога Keiyoushi. Ставятся внутрь Vetro — в систему ничего не устанавливается, подпись каждого расширения проверяется."
@@ -528,7 +529,7 @@ private fun ExtensionRow(
                 .clip(SquircleShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp.step()))
         Column(Modifier.weight(1f)) {
             Text(
                 text = name,

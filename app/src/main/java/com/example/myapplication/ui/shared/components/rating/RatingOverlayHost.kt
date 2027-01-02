@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.shared.components.rating
 
+import com.example.myapplication.ui.design.step
 import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -188,7 +189,7 @@ fun RatingOverlayHost(
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
                 )
-                Spacer(Modifier.height(150.dp))
+                Spacer(Modifier.height(150.dp.step()))
             }
 
             // ---- Расширенный трек (тот же state, тот же стеклянный бегунок) ----

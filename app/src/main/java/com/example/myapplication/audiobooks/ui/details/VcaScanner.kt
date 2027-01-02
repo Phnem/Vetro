@@ -1,5 +1,6 @@
 package com.example.myapplication.audiobooks.ui.details
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
@@ -79,10 +80,10 @@ internal fun VcaScanner(strings: NarrationStrings, onScanned: (String) -> Unit, 
             ) {
                 ScannerText(if (granted) strings.pcScanHint else strings.pcCameraDenied)
                 if (!granted) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(12.dp.step()))
                     ScannerButton(strings.pcAllowCamera, BrandOrange) { permission.launch(Manifest.permission.CAMERA) }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp.step()))
                 ScannerButton(strings.cancel, Color.White.copy(alpha = 0.16f), onDismiss)
             }
         }

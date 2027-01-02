@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.touchOnly
 import androidx.compose.ui.graphics.SolidColor
@@ -12,7 +13,7 @@ import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
 import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.design.spacedBy
-import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.nextColors
 import com.example.myapplication.ui.redesign.ThemeSheet
 import com.example.myapplication.ui.redesign.LanguageSheet
 import com.example.myapplication.ui.shared.LocalNewDesign
@@ -281,7 +282,7 @@ fun SettingsScreen(
     // Общий с меню серий и меню глав градиент — значение живёт в теме, а не тремя копиями по
     // экранам (две из них уже успели разъехаться в светлой теме).
     val newDesign = LocalNewDesign.current
-    val settingsBackground = remember(isDark, isNext) { IosDesign.screenGradient(isDark) }
+    val settingsBackground = remember(isDark, nextColors) { IosDesign.screenGradient(isDark) }
     val textC = MaterialTheme.colorScheme.onBackground
     val view = LocalView.current
     val context = LocalContext.current
@@ -434,7 +435,7 @@ fun SettingsScreen(
                     )
                     .clip(SquircleShape(IosDesign.RadiusLg))
                     // На рабочей области нового дизайна под списком лежит пейзаж; отдельный экран рисует свой фон.
-                    .background(if (isNext && onBack == null) SolidColor(Color.Transparent) else settingsBackground)
+                    .background(if (nextColors && onBack == null) SolidColor(Color.Transparent) else settingsBackground)
             ) {
                 val listState = rememberLazyListState()
                 TravelsWith(listState)
@@ -1479,7 +1480,7 @@ private fun DialogBody(
             TextButton(onClick = onDismiss) {
                 Text(text = cancel, fontFamily = SnProFamily, color = muted)
             }
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(4.dp.step()))
             Button(
                 onClick = onConfirm,
                 shape = SquircleShape(IosDesign.RadiusSm),
