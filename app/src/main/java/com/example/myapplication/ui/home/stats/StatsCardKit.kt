@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.home.stats
 
+import com.example.myapplication.ui.design.DesignTones
+import com.example.myapplication.ui.design.DesignSwitch
+import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.touchOnly
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -72,17 +75,23 @@ import androidx.compose.ui.window.PopupProperties
 // ==========================================
 
 internal object StatsColors {
-    val Card = Color(0xFFFF4E3C)
+    val Card get() = Color(0xFFFF4E3C).next { active }
     /** Выбранный элемент и пилюля под его подписью. */
-    val Ink = Color(0xFF141211)
+    val Ink get() = Color(0xFF141211).next { action }
+    /** Подпись на выбранном элементе. */
+    val OnInk get() = Color.White.next { onAction }
     /** Текст на светлых плитках. */
-    val InkOnLight = Color(0xFF1A1513)
-    val OnCard = Color.White
-    val OnCardMuted = Color.White.copy(alpha = 0.8f)
-    val Track = Color.White.copy(alpha = 0.18f)
-    val Fill = Color.White.copy(alpha = 0.76f)
-    val Chip = Color.White.copy(alpha = 0.34f)
-    val Tile = Color.White.copy(alpha = 0.66f)
+    val InkOnLight get() = Color(0xFF1A1513).next { ink }
+    val OnCard get() = Color.White.next { ink }
+    val OnCardMuted get() = Color.White.copy(alpha = 0.8f).next { inkSoft }
+    val Track get() = Color.White.copy(alpha = 0.18f).next { ink.copy(alpha = .12f) }
+    val Fill get() = Color.White.copy(alpha = 0.76f).next { ink.copy(alpha = .62f) }
+    val Chip get() = Color.White.copy(alpha = 0.34f).next { ink.copy(alpha = .14f) }
+    val Tile get() = Color.White.copy(alpha = 0.66f).next { ink.copy(alpha = .10f) }
+    /** Всплывающая подпись и меню выбора поверх карточки. */
+    val Bubble get() = Color.White.next { page }
+
+    private inline fun Color.next(tone: DesignTones.() -> Color) = orNext(DesignSwitch.dark, tone)
 }
 
 internal fun statsText(size: TextUnit, weight: FontWeight = FontWeight.Normal, color: Color = StatsColors.OnCard) =
@@ -157,7 +166,7 @@ internal fun BoxScope.StatsTooltipLayer(tip: StatsTip?) {
                         val tail = 6.dp.toPx()
                         val body = size.height - tail
                         drawRoundRect(
-                            color = Color.White,
+                            color = StatsColors.Bubble,
                             size = Size(size.width, body),
                             cornerRadius = CornerRadius(12.dp.toPx()),
                         )
@@ -168,7 +177,7 @@ internal fun BoxScope.StatsTooltipLayer(tip: StatsTip?) {
                                 lineTo(tailX + tail, body - 1f)
                                 close()
                             },
-                            Color.White,
+                            StatsColors.Bubble,
                         )
                     }
                     .padding(start = 12.dp, end = 12.dp, top = 7.dp, bottom = 13.dp),
@@ -282,7 +291,7 @@ private fun <T> StatsPeriodMenu(
                 }
                 .padding(margin)
                 .shadow(10.dp, shape)
-                .background(Color.White, shape)
+                .background(StatsColors.Bubble, shape)
                 .padding(5.dp)
                 .width(IntrinsicSize.Max),
         ) {
@@ -290,7 +299,7 @@ private fun <T> StatsPeriodMenu(
                 val on = option == selected
                 Text(
                     text = label(option),
-                    style = statsText(13.sp, FontWeight.SemiBold, if (on) StatsColors.OnCard else StatsColors.InkOnLight),
+                    style = statsText(13.sp, FontWeight.SemiBold, if (on) StatsColors.OnInk else StatsColors.InkOnLight),
                     maxLines = 1,
                     modifier = Modifier
                         .fillMaxWidth()

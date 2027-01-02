@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home.recommendations
 
+import com.example.myapplication.ui.design.isNext
 import com.example.myapplication.ui.design.faded
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
@@ -498,7 +499,10 @@ private fun BoxScope.SwipeCardContent(
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Black.copy(alpha = 0.08f),
-                        0.55f to Color.Black.copy(alpha = 0.12f),
+                        // В новом дизайне тень поднимается до первой строки подписи: на светлой обложке
+                        // она начиналась ниже текста, и «Похоже на …» терялось в рисунке.
+                        (if (isNext) 0.40f else 0.55f) to Color.Black.copy(alpha = 0.12f),
+                        (if (isNext) 0.58f else 0.99f) to Color.Black.copy(alpha = if (isNext) 0.62f else 0.765f),
                         1f to Color.Black.copy(alpha = 0.78f),
                     )
                 )
@@ -582,7 +586,8 @@ private fun BoxScope.SwipeCardContent(
                         fontFamily = SnProFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
-                        color = BrandOrange.copy(alpha = 0.95f),
+                        // Поверх рисунка оранжевый теряется, а затемнение под текстом тёмное в обеих темах.
+                        color = if (isNext) Color.White else BrandOrange.copy(alpha = 0.95f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -629,7 +634,7 @@ private fun BoxScope.SwipeCardContent(
                         fontFamily = SnProFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
-                        color = Color.White,
+                        color = if (isAdded) Color.White else OnBrand,
                     )
                 }
             }

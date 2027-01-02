@@ -183,7 +183,7 @@ private fun StatsTileBack(
         }
         if (comment != null) {
             Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.3f)))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(StatsColors.OnCard.copy(alpha = 0.3f)))
             Spacer(Modifier.height(14.dp))
             comment()
         }
@@ -238,7 +238,7 @@ private fun CommentSkeleton() {
                     .fillMaxWidth(fraction)
                     .height(13.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color.White.copy(alpha = alpha)),
+                    .background(StatsColors.OnCard.copy(alpha = alpha)),
             )
         }
     }

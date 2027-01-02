@@ -190,7 +190,7 @@ private fun FilterChips(selected: ActivityFilter, strings: StatsInsightsStrings,
                     style = statsText(
                         12.sp,
                         FontWeight.SemiBold,
-                        StatsColors.OnCard,
+                        if (active) StatsColors.OnInk else StatsColors.OnCard,
                     ),
                     maxLines = 1,
                 )
@@ -321,7 +321,7 @@ private fun ReturnsCard(returns: ReturnsSummary, strings: StatsInsightsStrings) 
                         animationSpec = MotionTokens.easeEnter(),
                         label = "statsReturn",
                     )
-                    val content = if (active) StatsColors.OnCard else StatsColors.InkOnLight
+                    val content = if (active) StatsColors.OnInk else StatsColors.InkOnLight
                     Column(
                         modifier = Modifier
                             .statsRevealFade { (reveal() * 1.5f - i * 0.2f).coerceIn(0f, 1f) }

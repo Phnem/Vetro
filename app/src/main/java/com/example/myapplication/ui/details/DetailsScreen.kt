@@ -1,6 +1,7 @@
 package com.example.myapplication.ui.details
 
-import com.example.myapplication.ui.design.OnBrand
+import com.example.myapplication.ui.design.DesignSwitch
+import com.example.myapplication.ui.design.OnChosen
 import com.example.myapplication.ui.design.touchOnly
 import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
 import com.example.myapplication.ui.design.BrandOrangeBright
@@ -1331,7 +1332,7 @@ private fun FavoriteButton(
     val accent = MaterialTheme.colorScheme.primary
     val bg by animateColorAsState(
         targetValue = when {
-            isFavorite -> accent
+            isFavorite -> accent.orNext(isDark) { active }
             isDark -> Color.White.copy(alpha = 0.08f)
             else -> Color.Black.copy(alpha = 0.06f)
         },
@@ -1339,7 +1340,7 @@ private fun FavoriteButton(
         label = "favoriteBg",
     )
     val tint by animateColorAsState(
-        targetValue = if (isFavorite || isDark) Color.White else Color.Black,
+        targetValue = (if (isFavorite || isDark) Color.White else Color.Black).orNext(isDark) { ink },
         animationSpec = MotionTokens.standard(),
         label = "favoriteTint",
     )
@@ -1406,7 +1407,7 @@ private fun SeasonChip(
     ru: Boolean,
     onClick: () -> Unit,
 ) {
-    val fill = if (season.ongoing) BrandOrangeBright else MaterialTheme.colorScheme.primary
+    val fill = (if (season.ongoing) BrandOrangeBright else MaterialTheme.colorScheme.primary).orNext(DesignSwitch.dark) { active }
     Row(
         modifier = Modifier
             .clickable(
@@ -1422,7 +1423,7 @@ private fun SeasonChip(
         Icon(
             imageVector = Icons.Rounded.PlayCircleFilled,
             contentDescription = null,
-            tint = OnBrand,
+            tint = OnChosen,
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(7.dp))
@@ -1436,7 +1437,7 @@ private fun SeasonChip(
                 fontFamily = SnProFamily,
                 fontWeight = FontWeight.Bold,
             ),
-            color = Color.White,
+            color = OnChosen,
         )
     }
 }

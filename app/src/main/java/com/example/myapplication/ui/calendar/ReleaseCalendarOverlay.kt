@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.calendar
 
+import com.example.myapplication.ui.design.isNext
 import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
@@ -249,11 +250,12 @@ private fun CalendarContent(language: AppLanguage, isDark: Boolean, onOpenTitle:
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
                     fontFamily = SnProFamily,
-                    fontSize = 24.sp,
+                    // Рядом встаёт переключатель шкалы: крупный размер не поместился бы в одну строку.
+                    fontSize = if (isNext) 20.sp else 24.sp,
                     letterSpacing = (-0.3).sp,
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = if (isNext) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -263,7 +265,7 @@ private fun CalendarContent(language: AppLanguage, isDark: Boolean, onOpenTitle:
                 selectedIndex = if (weekMode) 1 else 0,
                 isDark = isDark,
                 modifier = Modifier
-                    .width(148.dp)
+                    .width(if (isNext) 132.dp else 148.dp)
                     .graphicsLayer {
                         val c = collapse
                         alpha = c

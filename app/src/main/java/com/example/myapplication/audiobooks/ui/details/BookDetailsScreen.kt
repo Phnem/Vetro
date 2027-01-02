@@ -734,7 +734,7 @@ private fun BookCoverImage(url: String?, title: String, modifier: Modifier, radi
 private fun FavoriteCircle(favorite: Boolean, isDark: Boolean, description: String, onClick: () -> Unit) {
     val bg by animateColorAsState(
         targetValue = when {
-            favorite -> MaterialTheme.colorScheme.primary
+            favorite -> MaterialTheme.colorScheme.primary.orNext(isDark) { active }
             isDark -> Color.White.copy(alpha = 0.08f)
             LightPalette.warm -> LightPalette.Fill
             else -> Color.Black.copy(alpha = 0.06f)
@@ -753,7 +753,7 @@ private fun FavoriteCircle(favorite: Boolean, isDark: Boolean, description: Stri
         Icon(
             painter = painterResource(if (favorite) R.drawable.ph_heart_fill else R.drawable.ph_heart),
             contentDescription = description,
-            tint = if (favorite || isDark) Color.White else Color.Black,
+            tint = (if (favorite || isDark) Color.White else Color.Black).orNext(isDark) { ink },
             modifier = Modifier.size(24.dp),
         )
     }

@@ -1005,7 +1005,7 @@ private fun EpisodeRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (selection) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = OnBrand, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -1483,7 +1483,7 @@ private fun FindMoreSeasonsButton(
                     fontFamily = SnProFamily,
                     fontWeight = FontWeight.Bold,
                 ),
-                color = Color.White,
+                color = OnBrand,
             )
         }
     }

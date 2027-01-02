@@ -1,6 +1,5 @@
 package com.example.myapplication.ui.home.recommendations
 
-import com.example.myapplication.ui.design.OnBrand
 import com.example.myapplication.ui.design.BrandOrange
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
@@ -196,7 +195,7 @@ fun DiscoveryCard(
                     fontFamily = SnProFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 19.sp,
-                    color = OnBrand,
+                    color = Color.White,
                 )
                 Text(
                     text = strings.subtitle,

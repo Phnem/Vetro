@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.home.stats
 
+import com.example.myapplication.ui.design.DesignSwitch
+import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.design.RoundedCornerShape
 import com.example.myapplication.ui.design.Text
@@ -180,7 +182,7 @@ internal fun StatsRows(rows: List<StatsRow>, selected: Int?, onTap: (Int) -> Uni
                     animationSpec = MotionTokens.easeEnter(),
                     label = "statsRow",
                 )
-                val content = if (active) StatsColors.OnCard else StatsColors.InkOnLight
+                val content = if (active) StatsColors.OnInk else StatsColors.InkOnLight
                 Row(
                     modifier = Modifier
                         // Плитки всплывают лесенкой: каждая чуть позже предыдущей.
@@ -198,11 +200,11 @@ internal fun StatsRows(rows: List<StatsRow>, selected: Int?, onTap: (Int) -> Uni
                             .size(40.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (active) StatsColors.Card.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.45f),
+                                if (active) StatsColors.Card.copy(alpha = 0.22f).orNext(DesignSwitch.dark) { onAction.copy(alpha = .16f) } else StatsColors.OnCard.copy(alpha = 0.45f),
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val tint = if (active) StatsColors.Card else StatsColors.InkOnLight
+                        val tint = if (active) StatsColors.Card.orNext(DesignSwitch.dark) { onAction } else StatsColors.InkOnLight
                         if (row.icon != null) {
                             Icon(row.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
                         } else {
@@ -332,7 +334,7 @@ internal fun StatsRing(
                     close()
                 }
                 // Цвета непрозрачные: заливка и обводка накладываются друг на друга.
-                val shade = lerp(StatsColors.Card, Color.White, (0.92f - i * 0.12f).coerceAtLeast(0.4f))
+                val shade = lerp(StatsColors.Card, StatsColors.OnCard, (0.92f - i * 0.12f).coerceAtLeast(0.4f))
                 val color = lerp(shade, StatsColors.Ink, pop.coerceIn(0f, 1f))
                 drawPath(path, color)
                 drawPath(path, color, style = Stroke(width = corner * 2, join = StrokeJoin.Round, cap = StrokeCap.Round))
@@ -427,7 +429,7 @@ internal fun StatsMonthLine(
             Canvas(Modifier.fillMaxWidth().height(LineHeight)) {
                 repeat(5) { k ->
                     val y = size.height - (size.height - top) * k / 4f
-                    drawLine(Color.White.copy(alpha = 0.14f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                    drawLine(StatsColors.OnCard.copy(alpha = 0.14f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                 }
                 val p = reveal().coerceIn(0f, 1f)
                 fun risen(i: Int) = point(i).let { Offset(it.x, size.height - (size.height - it.y) * p) }
@@ -450,18 +452,18 @@ internal fun StatsMonthLine(
                 drawPath(
                     area,
                     Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.3f), Color.White.copy(alpha = 0f)),
+                        listOf(StatsColors.OnCard.copy(alpha = 0.3f), StatsColors.OnCard.copy(alpha = 0f)),
                         startY = top,
                         endY = size.height,
                     ),
                 )
                 drawPath(
                     line,
-                    Color.White.copy(alpha = 0.82f),
+                    StatsColors.OnCard.copy(alpha = 0.82f),
                     style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
                 if (selected != null && selected in buckets.indices) {
-                    drawCircle(Color.White.copy(alpha = 0.3f), 11.dp.toPx(), risen(selected))
+                    drawCircle(StatsColors.OnCard.copy(alpha = 0.3f), 11.dp.toPx(), risen(selected))
                     drawCircle(StatsColors.Ink, 7.dp.toPx(), risen(selected))
                 }
             }
@@ -506,7 +508,7 @@ internal fun StatsMonthLine(
 
 // --- Тепловая карта -------------------------------------------------------------------------
 
-internal fun heatColor(level: Int): Color = Color.White.copy(
+internal fun heatColor(level: Int): Color = StatsColors.OnCard.copy(
     alpha = when (level) {
         0 -> 0.16f
         1 -> 0.36f
