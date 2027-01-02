@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.inspect
 
+import com.example.myapplication.ui.design.isNext
 import org.koin.compose.koinInject
 import com.example.myapplication.data.models.typeSeriesPlural
 import com.example.myapplication.data.models.typeMoviesPlural
@@ -154,7 +155,7 @@ fun InspectScreen(
     val aiConnectStrings = getAiConnectStrings(lang)
     val ink = MaterialTheme.colorScheme.onBackground
     val muted = if (isDark) OverlayThemeTokens.LabelMutedDark else MaterialTheme.colorScheme.onSurfaceVariant
-    val background = remember(isDark) { IosDesign.screenGradient(isDark) }
+    val background = remember(isDark, isNext) { IosDesign.screenGradient(isDark) }
     // Режимы только включённых разделов: выключенный в настройках не показывается ни вкладкой, ни страницей.
     val sections by koinInject<ContentSections>().enabled.collectAsStateWithLifecycle()
     val modes = remember(sections) {

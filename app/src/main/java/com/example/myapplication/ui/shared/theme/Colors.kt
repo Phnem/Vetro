@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.shared.theme
 
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.NightTones
+import com.example.myapplication.ui.design.DesignSwitch
+import com.example.myapplication.ui.design.DayTones
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
@@ -40,15 +45,15 @@ val BrandTan = BrandOrange
 
 /** Акценты плиток настроек — оттенки одной тёплой монохромной гаммы. */
 /** Язык — фирменный оранжевый для слайдера */
-val SettingsAccentLangDarkBlue = BrandOrange
+val SettingsAccentLangDarkBlue: Color get() = BrandOrange.orNext(DesignSwitch.dark) { signal }
 /** Тема — яркий оранжевый акцент слайдера */
-val SettingsAccentThemeDarkGreen = BrandOrangeBright
-val SettingsAccentCloudLightBlue = BrandTan
+val SettingsAccentThemeDarkGreen: Color get() = BrandOrangeBright.orNext(DesignSwitch.dark) { signal }
+val SettingsAccentCloudLightBlue: Color get() = BrandTan.orNext(DesignSwitch.dark) { signal }
 /** Контент — приглушённая обожжённая глина */
-val SettingsAccentContentOrange = BrandOrange
-val SettingsAccentContactLightGreen = BrandLightGray
+val SettingsAccentContentOrange: Color get() = BrandOrange.orNext(DesignSwitch.dark) { signal }
+val SettingsAccentContactLightGreen: Color get() = BrandLightGray.orNext(DesignSwitch.dark) { inkSoft }
 /** Акцент плитки доната (кофейный / тёплый) */
-val SettingsAccentDonationCoffee = BrandOrange
+val SettingsAccentDonationCoffee: Color get() = BrandOrange.orNext(DesignSwitch.dark) { signal }
 
 // M3 Accent — тёплый тонально-оранжевый контейнер (заменил mauve),
 // как у FilledTonalButton / secondaryContainer
@@ -59,32 +64,32 @@ val AccentOnMauveLight = Color(0xFF3A1800)
 
 // Рейтинг: от глухого серого (плохо) через глубокий красный к яркому оранжевому
 // и песочному — луминансная лестница вдоль брендового градиента.
-val RateColor1 = BrandGray // Gray — слабо
-val RateColor2 = BrandDeepRed // Deep red
-val RateColor3 = BrandOrange // Branding orange
-val RateColor4 = Color(0xFFFF8A3D) // Light orange
-val RateColor5 = BrandOrange // Tan — вершина градиента
+val RateColor1: Color get() = BrandGray.orNext(DesignSwitch.dark) { inkSoft } // Gray — слабо
+val RateColor2: Color get() = BrandDeepRed.orNext(DesignSwitch.dark) { signal } // Deep red
+val RateColor3: Color get() = BrandOrange.orNext(DesignSwitch.dark) { signal } // Branding orange
+val RateColor4: Color get() = Color(0xFFFF8A3D).orNext(DesignSwitch.dark) { action } // Light orange
+val RateColor5: Color get() = BrandOrange.orNext(DesignSwitch.dark) { action } // Tan — вершина градиента
 
 val RateColorEmpty = Color(0xFFE0E0E0)
-val EpisodesColor = BrandOrangeBright
-val TimeColor = BrandLightGray
-val RatingColor = BrandOrange
-val RankColor = BrandTan
+val EpisodesColor: Color get() = BrandOrangeBright.orNext(DesignSwitch.dark) { action }
+val TimeColor: Color get() = BrandLightGray.orNext(DesignSwitch.dark) { inkSoft }
+val RatingColor: Color get() = BrandOrange.orNext(DesignSwitch.dark) { action }
+val RankColor: Color get() = BrandTan.orNext(DesignSwitch.dark) { action }
 
 /** Тёмная тема: тёплый почти-чёрный базовый фон #141211 + нейтральные серые ступени. */
-val DarkBackground = Color(0xFF141211)
-val DarkSurface = Color(0xFF262626)
-val DarkSurfaceVariant = BrandDarkGray
-val DarkTextPrimary = Color(0xFFF9F9F9)
-val DarkTextSecondary = BrandLightGray
-val DarkBorder = Color.White.copy(alpha = 0.08f)
+val DarkBackground: Color get() = if (isNext) NightTones.page else Color(0xFF141211)
+val DarkSurface: Color get() = if (isNext) NightTones.panel else Color(0xFF262626)
+val DarkSurfaceVariant: Color get() = if (isNext) NightTones.main[30] else BrandDarkGray
+val DarkTextPrimary: Color get() = if (isNext) NightTones.ink else Color(0xFFF9F9F9)
+val DarkTextSecondary: Color get() = if (isNext) NightTones.inkSoft else BrandLightGray
+val DarkBorder: Color get() = if (isNext) NightTones.hairline else Color.White.copy(alpha = 0.08f)
 /** Нейтральная «чистая» светлая палитра (без тёплого крема). */
-val LightBackground: Color get() = if (LightPalette.warm) LightPalette.Background else Color(0xFFF9F9F9)
-val LightSurface = Color.White
-val LightSurfaceVariant: Color get() = if (LightPalette.warm) LightPalette.Fill else Color(0xFFF0F0F0)
-val LightTextPrimary = Color(0xFF1A1A1A)
-val LightTextSecondary = BrandGray
-val LightBorder: Color get() = if (LightPalette.warm) LightPalette.Border else Color(0xFFE2E2E2)
+val LightBackground: Color get() = if (isNext) DayTones.page else if (LightPalette.warm) LightPalette.Background else Color(0xFFF9F9F9)
+val LightSurface: Color get() = if (isNext) DayTones.panel else Color.White
+val LightSurfaceVariant: Color get() = if (isNext) DayTones.main[30] else if (LightPalette.warm) LightPalette.Fill else Color(0xFFF0F0F0)
+val LightTextPrimary: Color get() = if (isNext) DayTones.ink else Color(0xFF1A1A1A)
+val LightTextSecondary: Color get() = if (isNext) DayTones.inkSoft else BrandGray
+val LightBorder: Color get() = if (isNext) DayTones.hairline else if (LightPalette.warm) LightPalette.Border else Color(0xFFE2E2E2)
 
 /**
  * Светлая тема нового дизайна: второй цвет — фирменный песочный

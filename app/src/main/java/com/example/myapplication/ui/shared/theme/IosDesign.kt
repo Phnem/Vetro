@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.shared.theme
 
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.designTones
+import com.example.myapplication.ui.design.DesignSwitch
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.ui.graphics.Brush
@@ -59,20 +63,23 @@ object IosDesign {
     // Монохромно-оранжевая брендовая гамма: категории различаются оттенком/светлотой
     // внутри одной тёплой палитры (#E85002 + серые), белая пиктограмма остаётся читаемой.
     object Category {
-        val Account = BrandOrange      // фирменный оранжевый
-        val Cloud = BrandGray        // серый (синхронизация/облако)
-        val Language = BrandOrange     // обожжённая глина
-        val Appearance = BrandOrangeBright   // яркий оранжевый (внешний вид)
-        val Media = BrandDarkGray        // тёмно-серый (тип контента/медиа)
-        val Notifications = BrandDeepRed // глубокий красный
-        val Security = BrandDeepRed     // глубокий красный
-        val Network = BrandOrange      // тёмный песочный
-        val Ai = Color(0xFF8A8A8E)           // средне-серый
-        val Storage = Color(0xFF77716C)      // тёплый серый
-        val Update = BrandOrange       // янтарный
-        val Support = BrandOrange      // светлая глина (связь/поддержка)
-        val Donate = Color(0xFFD93A2B)       // алый (осветлённый #C10801)
+        val Account: Color get() = mark(BrandOrange)      // фирменный оранжевый
+        val Cloud: Color get() = mark(BrandGray)        // серый (синхронизация/облако)
+        val Language: Color get() = mark(BrandOrange)     // обожжённая глина
+        val Appearance: Color get() = mark(BrandOrangeBright)   // яркий оранжевый (внешний вид)
+        val Media: Color get() = mark(BrandDarkGray)        // тёмно-серый (тип контента/медиа)
+        val Notifications: Color get() = mark(BrandDeepRed) // глубокий красный
+        val Security: Color get() = mark(BrandDeepRed)     // глубокий красный
+        val Network: Color get() = mark(BrandOrange)      // тёмный песочный
+        val Ai: Color get() = mark(Color(0xFF8A8A8E))           // средне-серый
+        val Storage: Color get() = mark(Color(0xFF77716C))      // тёплый серый
+        val Update: Color get() = mark(BrandOrange)       // янтарный
+        val Support: Color get() = mark(BrandOrange)      // светлая глина (связь/поддержка)
+        val Donate: Color get() = mark(Color(0xFFD93A2B))       // алый (осветлённый #C10801)
     }
+
+    /** Знаки категорий в новом дизайне одного тона: акцент палитры отмечает, а не раскрашивает. */
+    private fun mark(classic: Color): Color = classic.orNext(DesignSwitch.dark) { signal }
 
     fun squircleMd() = SquircleShape(RadiusMd)
     fun squircleLg() = SquircleShape(RadiusLg)
@@ -80,7 +87,7 @@ object IosDesign {
 
     // ---- Материалы уровня 2 (§3.2) — дешёвая alpha-поверхность без рефракции. ----
     fun level2Surface(isDark: Boolean): Color =
-        if (isDark) Color.Black.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.85f)
+        (if (isDark) Color.Black.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.85f)).orNext(isDark) { page.copy(alpha = .84f) }
 
     /** Scrim по умолчанию (§3.2): чёрный, alpha 0.30–0.45; для алертов — 0.4 (§10). */
     fun scrim(alpha: Float = 0.4f): Color = Color.Black.copy(alpha = alpha)
@@ -102,6 +109,7 @@ object IosDesign {
      */
     fun screenGradient(isDark: Boolean): Brush {
         val bg = groupedBackground(isDark)
+        if (isNext) return Brush.verticalGradient(0f to designTones(isDark).main[20], .45f to bg, 1f to bg)
         return if (isDark) {
             Brush.verticalGradient(
                 colorStops = arrayOf(
@@ -125,7 +133,7 @@ object IosDesign {
 
     /** Фон карточки/строки: серая ступень [OverlayThemeTokens.TileBackgroundDark] / белый. */
     fun rowBackground(isDark: Boolean): Color =
-        if (isDark) OverlayThemeTokens.TileBackgroundDark else LightSurface
+        (if (isDark) OverlayThemeTokens.TileBackgroundDark else LightSurface).orNext(isDark) { panel }
 
     /**
      * Контейнер группы под карточками строк — «карточка в карточке». На ступень ТЕМНЕЕ строк
@@ -134,6 +142,8 @@ object IosDesign {
      */
     fun groupBackground(isDark: Boolean): Color =
         when {
+            // Карточки лежат прямо на фоне: второй плиты под ними нет.
+            isNext -> Color.Transparent
             isDark -> Color.White.copy(alpha = 0.045f)
             LightPalette.warm -> BrandSand.copy(alpha = 0.34f)
             else -> Color.Black.copy(alpha = 0.035f)
@@ -147,6 +157,7 @@ object IosDesign {
      */
     fun groupRowBackground(isDark: Boolean): Color =
         when {
+            isNext -> designTones(isDark).pane
             isDark -> Color.White.copy(alpha = 0.055f)
             LightPalette.warm -> Color.White.copy(alpha = 0.92f)
             else -> Color.White.copy(alpha = 0.55f)
@@ -179,11 +190,12 @@ object IosDesign {
      * Light: iOS grouped-sheet = #F2F2F7-фон с белыми группами → наш [LightBackground].
      */
     fun sheetSurface(isDark: Boolean): Color =
-        if (isDark) Color(0xFF111111) else LightBackground
+        (if (isDark) Color(0xFF111111) else LightBackground).orNext(isDark) { page }
 
     /** Плитка под значок внутри карточки: нейтральная, как в листе статуса; значок на ней белый. */
     fun iconTile(isDark: Boolean): Color =
         when {
+            isNext -> designTones(isDark).idle
             isDark -> Color.Black.copy(alpha = 0.28f)
             LightPalette.warm -> LightPalette.Fill
             else -> Color.Black.copy(alpha = 0.05f)
@@ -192,6 +204,7 @@ object IosDesign {
     /** Заливка вложенной карточки-опции поверх [rowBackground] (ещё на тон светлее). */
     fun elevatedCard(isDark: Boolean): Color =
         when {
+            isNext -> designTones(isDark).main[30]
             isDark -> DarkSurfaceVariant
             LightPalette.warm -> LightSurface
             else -> Color(0xFFF0F0F0)
@@ -202,7 +215,7 @@ object IosDesign {
      * попытки попасть в суб-1dp iOS 0.5pt.
      */
     fun separator(isDark: Boolean): Color =
-        if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.16f)
+        (if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.16f)).orNext(isDark) { hairline }
 
     val SeparatorThickness = 1.dp
 
@@ -213,11 +226,11 @@ object IosDesign {
 
     /** Chevron / вторичные иконки: #C7C7CC. */
     fun chevron(isDark: Boolean): Color =
-        if (isDark) Color.White.copy(alpha = 0.30f) else Color(0xFFC7C7CC)
+        (if (isDark) Color.White.copy(alpha = 0.30f) else Color(0xFFC7C7CC)).orNext(isDark) { text[50] }
 
     /** Highlight при нажатии строки: light #D1D1D6 / тональный dark аналог (§3.3, §8). */
     fun rowHighlight(isDark: Boolean): Color =
-        if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFFD1D1D6).copy(alpha = 0.9f)
+        (if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFFD1D1D6).copy(alpha = 0.9f)).orNext(isDark) { main[50].copy(alpha = .24f) }
 }
 
 /**

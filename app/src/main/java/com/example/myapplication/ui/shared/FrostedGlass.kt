@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared
 
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.isNext
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.foundation.background
@@ -107,7 +109,7 @@ object FrostedMaterials {
     @Composable
     fun notification(): FrostedMaterial {
         val isDark = isAppInDarkTheme()
-        return remember(isDark) {
+        return remember(isDark, isNext) {
             if (isDark) {
                 FrostedMaterial(
                     blur = 24.dp,
@@ -115,24 +117,24 @@ object FrostedMaterials {
                     contrast = 1.05f,
                     // Нейтральный тёмный: без синего и без коричневого увода — палитра проекта
                     // держится на чёрном с оранжевым акцентом, и голубоватое стекло ей чужое.
-                    tint = Color(0xFF121212).copy(alpha = 0.62f),
+                    tint = Color(0xFF121212).copy(alpha = 0.62f).orNext(true) { panel.copy(alpha = .70f) },
                     noiseAlpha = 0.022f,
                     rim = Color.White.copy(alpha = 0.16f),
                     highlight = Highlight(width = 0.75.dp, alpha = 0.5f),
                     shadow = Shadow(radius = 28.dp, color = Color.Black.copy(alpha = 0.22f)),
-                    fallbackFill = Color(0xFF1C1C1E),
+                    fallbackFill = Color(0xFF1C1C1E).orNext(true) { panel },
                 )
             } else {
                 FrostedMaterial(
                     blur = 24.dp,
                     saturation = 1.16f,
                     contrast = 1.04f,
-                    tint = Color.White.copy(alpha = 0.66f),
+                    tint = Color.White.copy(alpha = 0.66f).orNext(false) { panel.copy(alpha = .72f) },
                     noiseAlpha = 0.016f,
                     rim = Color.White.copy(alpha = 0.85f),
                     highlight = Highlight(width = 0.75.dp, alpha = 0.7f),
                     shadow = Shadow(radius = 26.dp, color = Color.Black.copy(alpha = 0.12f)),
-                    fallbackFill = Color.White,
+                    fallbackFill = Color.White.orNext(false) { panel },
                 )
             }
         }
@@ -154,12 +156,12 @@ object FrostedMaterials {
     fun stackedNotification(): FrostedMaterial {
         val base = notification()
         val isDark = isAppInDarkTheme()
-        return remember(base, isDark) {
+        return remember(base, isDark, isNext) {
             base.copy(
                 blur = 0.dp,
                 saturation = 1f,
                 contrast = 1f,
-                tint = if (isDark) Color(0xFF1C1C1E) else Color.White,
+                tint = (if (isDark) Color(0xFF1C1C1E) else Color.White).orNext(isDark) { panel },
                 noiseAlpha = 0f,
                 highlight = null,
                 // Тень задней карточки лежит под верхней и не видна, а слой под неё стоил бы
@@ -199,30 +201,30 @@ object FrostedMaterials {
     @Composable
     fun dock(): FrostedMaterial {
         val isDark = isAppInDarkTheme()
-        return remember(isDark) {
+        return remember(isDark, isNext) {
             if (isDark) {
                 FrostedMaterial(
                     blur = 20.dp,
                     saturation = 1.20f,
                     contrast = 1.06f,
-                    tint = Color(0xFF141414).copy(alpha = 0.48f),
+                    tint = Color(0xFF141414).copy(alpha = 0.48f).orNext(true) { panel.copy(alpha = .60f) },
                     noiseAlpha = 0.020f,
                     rim = Color.White.copy(alpha = 0.14f),
                     highlight = Highlight(width = 0.75.dp, alpha = 0.55f),
                     shadow = Shadow(radius = 30.dp, color = Color.Black.copy(alpha = 0.26f)),
-                    fallbackFill = Color(0xFF1A1A1A),
+                    fallbackFill = Color(0xFF1A1A1A).orNext(true) { panel },
                 )
             } else {
                 FrostedMaterial(
                     blur = 20.dp,
                     saturation = 1.18f,
                     contrast = 1.05f,
-                    tint = Color.White.copy(alpha = 0.54f),
+                    tint = Color.White.copy(alpha = 0.54f).orNext(false) { panel.copy(alpha = .62f) },
                     noiseAlpha = 0.014f,
                     rim = Color.White.copy(alpha = 0.9f),
                     highlight = Highlight(width = 0.75.dp, alpha = 0.75f),
                     shadow = Shadow(radius = 28.dp, color = Color.Black.copy(alpha = 0.14f)),
-                    fallbackFill = Color(0xFFF2F2F4),
+                    fallbackFill = Color(0xFFF2F2F4).orNext(false) { panel },
                 )
             }
         }

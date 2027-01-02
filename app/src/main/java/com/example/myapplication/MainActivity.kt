@@ -1,5 +1,8 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.design.rememberTouchPhysics
+import com.example.myapplication.ui.design.VetroDesign
+import com.example.myapplication.ui.design.DesignSwitch
 import com.example.myapplication.utils.runSuspendCatching
 import com.example.myapplication.ui.shared.theme.iosOverscrollFactory
 import androidx.compose.foundation.LocalOverscrollFactory
@@ -126,6 +129,11 @@ class MainActivity : FragmentActivity() {
                 AppTheme.SYSTEM -> isSystemDark
             }
 
+            // Вид приложения ставится до темы: её цвета, шрифты и формы уже читают его.
+            val design = if (settingsState.devNextDesign) VetroDesign.Next else VetroDesign.Classic
+            if (DesignSwitch.current != design) DesignSwitch.current = design
+            if (DesignSwitch.dark != useDarkTheme) DesignSwitch.dark = useDarkTheme
+
             OneUiTheme(darkTheme = useDarkTheme) {
                 val view = LocalView.current
                 SideEffect {
@@ -245,6 +253,7 @@ class MainActivity : FragmentActivity() {
                     LocalWorkspaceSearch provides workspaceSearch,
                     // iOS-«резинка» на краю всех списков и скроллов приложения (IosScroll.kt).
                     LocalOverscrollFactory provides overscrollFactory,
+                    *rememberTouchPhysics(design == VetroDesign.Next),
                 ) {
                 Box(
                     modifier = Modifier

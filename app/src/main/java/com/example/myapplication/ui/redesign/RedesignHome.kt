@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.redesign
 
+import com.example.myapplication.ui.design.isNext
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -92,7 +93,7 @@ internal fun RedesignHomeHeader(
     val isDark = isAppInDarkTheme()
     val local = remember(ru) { RedesignStrings(ru) }
     val total = counts.values.sum()
-    val ambient = remember(isDark) { Redesign.ambient(isDark) }
+    val ambient = remember(isDark, isNext) { Redesign.ambient(isDark) }
     Column(
         modifier
             .fillMaxWidth()

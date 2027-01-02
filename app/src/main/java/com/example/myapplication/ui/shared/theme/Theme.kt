@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.shared.theme
 
+import com.example.myapplication.ui.design.nextTypography
+import com.example.myapplication.ui.design.nextColorScheme
+import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.NextShapes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +49,9 @@ fun OneUiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colors = if (darkTheme) {
+    val colors = if (isNext) {
+        nextColorScheme(darkTheme)
+    } else if (darkTheme) {
         darkColorScheme(
             background = DarkBackground,
             surface = DarkSurface,
@@ -89,7 +95,8 @@ fun OneUiTheme(
 
     MaterialTheme(
         colorScheme = colors,
-        typography = Typography(
+        shapes = if (isNext) NextShapes else MaterialTheme.shapes,
+        typography = if (isNext) nextTypography(SnProFamily) else Typography(
             displayLarge = MaterialTheme.typography.displayLarge.copy(fontFamily = SnProFamily),
             displayMedium = MaterialTheme.typography.displayMedium.copy(fontFamily = SnProFamily),
             displaySmall = MaterialTheme.typography.displaySmall.copy(fontFamily = SnProFamily),

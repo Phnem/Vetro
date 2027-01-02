@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.isNext
 import com.example.myapplication.ui.redesign.ThemeSheet
 import com.example.myapplication.ui.redesign.LanguageSheet
 import com.example.myapplication.ui.shared.LocalNewDesign
@@ -191,15 +192,15 @@ import com.kyant.backdrop.effects.vibrancy
 // Ссылка живёт в ui/shared/Links.kt — её открывает ещё и меню дока рабочей области.
 
 // Единая палитра icon-well по категориям (IosDesign.Category — один цвет = одна категория).
-private val IconLanguage = IosDesign.Category.Language
-private val IconAppearance = IosDesign.Category.Appearance
-private val IconContent = IosDesign.Category.Media
-private val IconCloud = IosDesign.Category.Account
-private val IconContact = IosDesign.Category.Support
-private val IconUpdate = IosDesign.Category.Update
-private val IconUpdateReady = IosDesign.Category.Network
-private val IconDonate = IosDesign.Category.Donate
-private val IconDeveloper = IosDesign.Category.Storage
+private val IconLanguage get() = IosDesign.Category.Language
+private val IconAppearance get() = IosDesign.Category.Appearance
+private val IconContent get() = IosDesign.Category.Media
+private val IconCloud get() = IosDesign.Category.Account
+private val IconContact get() = IosDesign.Category.Support
+private val IconUpdate get() = IosDesign.Category.Update
+private val IconUpdateReady get() = IosDesign.Category.Network
+private val IconDonate get() = IosDesign.Category.Donate
+private val IconDeveloper get() = IosDesign.Category.Storage
 
 /**
  * Порядок элементов LazyColumn настроек по ключам: экран прокручивает к пункту по индексу, а у
@@ -275,7 +276,7 @@ fun SettingsScreen(
     // Общий с меню серий и меню глав градиент — значение живёт в теме, а не тремя копиями по
     // экранам (две из них уже успели разъехаться в светлой теме).
     val newDesign = LocalNewDesign.current
-    val settingsBackground = remember(isDark, LightPalette.warm) { IosDesign.screenGradient(isDark) }
+    val settingsBackground = remember(isDark, isNext) { IosDesign.screenGradient(isDark) }
     val textC = MaterialTheme.colorScheme.onBackground
     val view = LocalView.current
     val context = LocalContext.current

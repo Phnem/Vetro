@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.isNext
 import com.example.myapplication.ui.shared.theme.LightPalette
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.combine
@@ -261,7 +262,7 @@ fun ModernDetailsEpisodesPage(
     }
 
     // Общий с настройками и меню глав градиент — значение живёт в теме, а не копией на экран.
-    val episodeBackground = remember(isDark, LightPalette.warm) { IosDesign.screenGradient(isDark) }
+    val episodeBackground = remember(isDark, isNext) { IosDesign.screenGradient(isDark) }
     val listState = rememberLazyListState()
     val reveals = normalizedSeasons.associate { season ->
         key(season.seasonNumber) {

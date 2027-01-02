@@ -1,5 +1,6 @@
 package com.example.myapplication.agent
 
+import com.example.myapplication.ui.design.isNext
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -96,7 +97,7 @@ internal class AgentPalette(val dark: Boolean) {
 @Composable
 internal fun rememberAgentPalette(): AgentPalette {
     val dark = isAppInDarkTheme()
-    return remember(dark) { AgentPalette(dark) }
+    return remember(dark, isNext) { AgentPalette(dark) }
 }
 
 /** Сжатие под пальцем: тот же отклик, что у остальных нажимаемых плиток приложения. */

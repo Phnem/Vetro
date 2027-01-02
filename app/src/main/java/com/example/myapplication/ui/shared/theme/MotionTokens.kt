@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.shared.theme
 
+import com.example.myapplication.ui.design.isNext
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -41,7 +42,7 @@ object MotionTokens {
     // ---- Аналитические пружины (§2.1 / §2.2) ---------------------------------
 
     /** Дефолт, если нет более специфичного токена. iOS "standard interactive" (response 0.55/0.825). */
-    fun <T> standard(): SpringSpec<T> = spring(dampingRatio = 0.825f, stiffness = 130.5f)
+    fun <T> standard(): SpringSpec<T> = next(.84f, 460) ?: spring(dampingRatio = 0.825f, stiffness = 130.5f)
 
     /** Season/volume reveal: ~0.47 s, nearly settled, matching the supplied stacked-card reference. */
     fun <T> seasonExpansion(): SpringSpec<T> =
@@ -54,46 +55,48 @@ object MotionTokens {
     fun <T> heroCard(): SpringSpec<T> = spring(dampingRatio = 0.70f, stiffness = 157.9f)
 
     /** Нажатие кнопки/строки (response 0.2/0.6) — быстрый упругий отклик. */
-    fun <T> press(): SpringSpec<T> = spring(dampingRatio = 0.60f, stiffness = 987f)
+    fun <T> press(): SpringSpec<T> = next(.50f, 380) ?: spring(dampingRatio = 0.60f, stiffness = 987f)
 
     // ---- Практические пружины (§2.2) -----------------------------------------
 
     /** Выпадающие/контекстные меню — лёгкий перелёт (overshoot). */
-    fun <T> menuPop(): SpringSpec<T> = spring(dampingRatio = 0.72f, stiffness = 503.6f)
+    fun <T> menuPop(): SpringSpec<T> = next(.70f, 360) ?: spring(dampingRatio = 0.72f, stiffness = 503.6f)
 
     /** Появление bottom sheet / дока-окна. */
-    fun <T> sheetPresent(): SpringSpec<T> = spring(dampingRatio = 0.86f, stiffness = 380f)
+    fun <T> sheetPresent(): SpringSpec<T> = next(.84f, 460) ?: spring(dampingRatio = 0.86f, stiffness = 380f)
 
     /** Принудительный дисмисс после fling — критическое затухание, без отскока. */
-    fun <T> sheetDismissForced(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 700f)
+    fun <T> sheetDismissForced(): SpringSpec<T> = next(1f, 320) ?: spring(dampingRatio = 1.0f, stiffness = 700f)
 
     /** Возврат «резинки» после оверскролла — критическое затухание, без колебаний. */
-    fun <T> overscrollReturn(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 400f)
+    fun <T> overscrollReturn(): SpringSpec<T> = next(1f, 480) ?: spring(dampingRatio = 1.0f, stiffness = 400f)
 
     /** Быстрый возврат плавающего бара при скролле вверх. */
     fun <T> barReveal(): SpringSpec<T> = spring(dampingRatio = 0.9f, stiffness = 500f)
 
     /** Попап-диалог: «усадка сверху» 1.15→1.0 с лёгкой ударной физикой. */
-    fun <T> dialogPop(): SpringSpec<T> = spring(dampingRatio = 0.75f, stiffness = 500f)
+    fun <T> dialogPop(): SpringSpec<T> = next(.84f, 460) ?: spring(dampingRatio = 0.75f, stiffness = 500f)
 
     // ---- Крупные поверхности (UNIVERSAL_MOTION_SPEC.md, §4, закон 4 «Large») -----
     // Шторки и полноэкранные окна: масса больше, чем у меню, поэтому период у верхней границы
     // нормативного диапазона. Вход и выход — разные пружины (закон 5).
 
     /** Появление: T≈0.46 с, ζ 0.92 — перелёт ≈0.1%, на глаз его нет, но ход мягкий. */
-    fun <T> largeSurfaceEnter(): SpringSpec<T> = spring(dampingRatio = 0.92f, stiffness = 186.6f)
+    fun <T> largeSurfaceEnter(): SpringSpec<T> = next(.94f, 440) ?: spring(dampingRatio = 0.92f, stiffness = 186.6f)
 
     /**
      * Уход: критическое затухание и ≈60–65% времени входа (T≈0.30 с) — закрытие освобождает
      * дорогу, а не прощается покачиванием.
      */
-    fun <T> largeSurfaceExit(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 438.6f)
+    fun <T> largeSurfaceExit(): SpringSpec<T> = next(1f, 320) ?: spring(dampingRatio = 1f, stiffness = 438.6f)
 
     /** То же для `boundsTransform` окна, вырастающего из кнопки. */
-    val largeSurfaceEnterBounds: SpringSpec<Rect> =
+    private val largeSurfaceEnterBoundsClassic: SpringSpec<Rect> =
         spring(dampingRatio = 0.92f, stiffness = 186.6f, visibilityThreshold = Rect.VisibilityThreshold)
-    val largeSurfaceExitBounds: SpringSpec<Rect> =
+    val largeSurfaceEnterBounds: SpringSpec<Rect> get() = next(.94f, 440, Rect.VisibilityThreshold) ?: largeSurfaceEnterBoundsClassic
+    private val largeSurfaceExitBoundsClassic: SpringSpec<Rect> =
         spring(dampingRatio = 1f, stiffness = 438.6f, visibilityThreshold = Rect.VisibilityThreshold)
+    val largeSurfaceExitBounds: SpringSpec<Rect> get() = next(1f, 320, Rect.VisibilityThreshold) ?: largeSurfaceExitBoundsClassic
 
     /** `EaseEnter` (§4): проявление содержимого, когда оболочка уже набрала площадь. */
     val EaseEnter: Easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
@@ -115,10 +118,10 @@ object MotionTokens {
     // (закон 4, «Large») закладывается делением жёсткости, отдельного параметра у Compose нет.
 
     /** Сжатие при нажатии: ζ 1.0, T 80 мс. */
-    fun <T> springPressIn(): SpringSpec<T> = specSpring(dampingRatio = 1.00f, periodMillis = 80)
+    fun <T> springPressIn(): SpringSpec<T> = next(1f, 120) ?: specSpring(dampingRatio = 1.00f, periodMillis = 80)
 
     /** Отпускание, тумблер, шеврон: ζ 0.86, T 200 мс. */
-    fun <T> springSnappy(): SpringSpec<T> = specSpring(dampingRatio = 0.86f, periodMillis = 200)
+    fun <T> springSnappy(): SpringSpec<T> = next(.74f, 400) ?: specSpring(dampingRatio = 0.86f, periodMillis = 200)
 
     /** Плавающий док, кнопка скролла, тост, всплывающая карточка: ζ 0.88, T 240 мс. */
     fun <T> springSurface(): SpringSpec<T> = specSpring(dampingRatio = 0.88f, periodMillis = 240)
@@ -234,6 +237,27 @@ object MotionTokens {
         return (omega * omega).toFloat()
     }
 
+    // ---- Новый дизайн (`ui/design`): пружины в манере iOS, пара (ζ, период в мс) ------
+
+    /** Пружина нового дизайна на месте прежней; null — стоит прежний вид, и остаётся исходное число. */
+    private fun <T> next(dampingRatio: Float, periodMillis: Int, visibilityThreshold: T? = null): SpringSpec<T>? =
+        if (isNext) spring(dampingRatio, stiffnessForPeriod(periodMillis), visibilityThreshold) else null
+
+    /** Палец лёг на элемент. */
+    fun <T> touchDown(): SpringSpec<T> = specSpring(1.00f, 120)
+
+    /** Палец убран: один ясный перелёт, тап читается как толчок. */
+    fun <T> touchUp(): SpringSpec<T> = specSpring(0.50f, 380)
+
+    /** Значок внутри нажатого элемента подпрыгивает сам, живее самой кнопки. */
+    fun <T> symbolPop(): SpringSpec<T> = specSpring(0.38f, 430)
+
+    /** Подсветки и бегунки едут с места на место. */
+    fun <T> glide(): SpringSpec<T> = specSpring(0.74f, 400)
+
+    /** Пейзаж за приложением: тяжёлый, идёт следом с опозданием. */
+    fun <T> camera(): SpringSpec<T> = specSpring(0.95f, 900)
+
     private fun <T> specSpring(dampingRatio: Float, periodMillis: Int): SpringSpec<T> =
         spring(dampingRatio = dampingRatio, stiffness = stiffnessForPeriod(periodMillis))
 
@@ -265,20 +289,28 @@ object MotionTokens {
 
     // ---- Типизированные удобные алиасы (частые случаи) -----------------------
 
-    val standardFloat: SpringSpec<Float> = standard()
-    val pressFloat: SpringSpec<Float> = press()
-    val menuPopFloat: SpringSpec<Float> = menuPop()
+    private val standardFloatClassic: SpringSpec<Float> = spring(dampingRatio = 0.825f, stiffness = 130.5f)
+    val standardFloat: SpringSpec<Float> get() = next(.84f, 460) ?: standardFloatClassic
+    private val pressFloatClassic: SpringSpec<Float> = spring(dampingRatio = 0.60f, stiffness = 987f)
+    val pressFloat: SpringSpec<Float> get() = next(.50f, 380) ?: pressFloatClassic
+    private val menuPopFloatClassic: SpringSpec<Float> = spring(dampingRatio = 0.72f, stiffness = 503.6f)
+    val menuPopFloat: SpringSpec<Float> get() = next(.70f, 360) ?: menuPopFloatClassic
 
     /** Пружина для `boundsTransform` shared-element переходов (карточка/иконка → окно). */
-    val heroBounds: SpringSpec<Rect> = heroCard()
-    val sheetBounds: SpringSpec<Rect> = sheetPresent()
+    private val heroBoundsClassic: SpringSpec<Rect> = heroCard()
+    val heroBounds: SpringSpec<Rect> get() = next(.84f, 460) ?: heroBoundsClassic
+    private val sheetBoundsClassic: SpringSpec<Rect> = spring(dampingRatio = 0.86f, stiffness = 380f)
+    val sheetBounds: SpringSpec<Rect> get() = next(.84f, 460) ?: sheetBoundsClassic
 
-    val standardOffset: SpringSpec<IntOffset> =
+    private val standardOffsetClassic: SpringSpec<IntOffset> =
         spring(dampingRatio = 0.825f, stiffness = 130.5f, visibilityThreshold = IntOffset.VisibilityThreshold)
-    val sheetOffset: SpringSpec<IntOffset> =
+    val standardOffset: SpringSpec<IntOffset> get() = next(.84f, 460, IntOffset.VisibilityThreshold) ?: standardOffsetClassic
+    private val sheetOffsetClassic: SpringSpec<IntOffset> =
         spring(dampingRatio = 0.86f, stiffness = 380f, visibilityThreshold = IntOffset.VisibilityThreshold)
-    val dismissOffset: SpringSpec<IntOffset> =
+    val sheetOffset: SpringSpec<IntOffset> get() = next(.84f, 460, IntOffset.VisibilityThreshold) ?: sheetOffsetClassic
+    private val dismissOffsetClassic: SpringSpec<IntOffset> =
         spring(dampingRatio = 1.0f, stiffness = 700f, visibilityThreshold = IntOffset.VisibilityThreshold)
+    val dismissOffset: SpringSpec<IntOffset> get() = next(1f, 320, IntOffset.VisibilityThreshold) ?: dismissOffsetClassic
 
     val standardDp: SpringSpec<Dp> =
         spring(dampingRatio = 0.825f, stiffness = 130.5f, visibilityThreshold = Dp.VisibilityThreshold)

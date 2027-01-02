@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.secret
 
+import com.example.myapplication.ui.design.isNext
 import androidx.compose.runtime.mutableFloatStateOf
 import com.example.myapplication.ui.shared.mascot.MascotEmptyState
 import com.example.myapplication.ui.shared.mascot.MascotScene
@@ -208,7 +209,7 @@ fun SecretFolderOverlay(
     if (!visible) return
 
     val isDark = isAppInDarkTheme()
-    val palette = remember(isDark) { SecretPalette.of(isDark) }
+    val palette = remember(isDark, isNext) { SecretPalette.of(isDark) }
     val ru = language == AppLanguage.RU
     val context = LocalContext.current
     val view = LocalView.current
