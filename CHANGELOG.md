@@ -1,5 +1,27 @@
 # Vetro changelog
 
+## v3.8.14-Alpha — January 2, 2027
+
+App version: `v3.8.14-Alpha`. Android version code: `394`.
+
+### New
+
+- A second design update behind the "New design" switch in the developer menu, off by default. It keeps the current colours and changes the shapes: corners, nested corners and spacing follow one grid, text uses fewer sizes, and some motion is different.
+
+### Changed
+
+- The design introduced in 3.8.12 is now permanent. The "New design" switch no longer brings the older look back; it turns on the update above instead.
+
+### Known limits
+
+- The second design update is a preview. It has been checked on an emulator, not on a phone.
+- "Similar to …" on recommendation cards is hard to read over light covers, in both looks.
+
+### Downloads
+
+- `app-release.apk` is the universal build (arm64-v8a and armeabi-v7a). The in-app updater takes this one.
+- `vetro-arm64-v8a.apk` is for 64-bit ARM phones and `vetro-armeabi-v7a.apk` for 32-bit ones.
+
 ## v3.8.13-Beta — December 30, 2026
 
 App version: `v3.8.13-Beta`. Android version code: `393`.
