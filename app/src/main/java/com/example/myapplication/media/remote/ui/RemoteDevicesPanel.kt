@@ -1,5 +1,10 @@
 package com.example.myapplication.media.remote.ui
 
+import com.example.myapplication.ui.design.BrandOrangeBright
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -22,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -30,9 +34,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,7 +61,6 @@ import com.example.myapplication.media.remote.RemoteConnection
 import com.example.myapplication.media.remote.RemoteDevice
 import com.example.myapplication.media.remote.RemoteDeviceKind
 import com.example.myapplication.media.remote.RemoteError
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.SquircleCornerShape
@@ -142,7 +143,7 @@ fun RemoteDevicesPanel(
                 LazyColumn(
                     flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(),
                     modifier = Modifier.heightIn(max = 460.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = spacedBy(8.dp),
                 ) {
                     item(key = "phone") {
                         DeviceRow(

@@ -1,5 +1,12 @@
 package com.example.myapplication.agent
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -10,29 +17,24 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -57,7 +59,6 @@ import coil3.compose.AsyncImage
 import com.example.myapplication.data.repository.ImageStorageRepository
 import com.example.myapplication.ui.shared.components.MotionBottomSheet
 import com.example.myapplication.ui.shared.components.rememberIosSheetSwipe
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.phnem.vetro.R
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -240,7 +241,7 @@ private fun AgentTitlePicker(strings: AgentStrings, palette: AgentPalette, onPic
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp)).background(palette.surface)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = spacedBy(10.dp),
             ) {
                 Icon(Icons.Filled.Search, null, Modifier.size(20.dp), BrandOrange)
                 Box(Modifier.weight(1f)) {
@@ -267,7 +268,7 @@ private fun AgentTitlePicker(strings: AgentStrings, palette: AgentPalette, onPic
                 LazyRow(
                     Modifier.fillMaxWidth().padding(top = 10.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = spacedBy(8.dp),
                 ) {
                     items(listOf<String?>(null) + types) { option ->
                         val selected = type == option
@@ -305,7 +306,7 @@ private fun AgentTitlePicker(strings: AgentStrings, palette: AgentPalette, onPic
                         Box(Modifier.size(width = 46.dp, height = 66.dp).clip(RoundedCornerShape(10.dp)).background(palette.raised)) {
                             if (cover != null) AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         }
-                        Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = spacedBy(3.dp)) {
                             Text(
                                 entry.title, color = palette.text, style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,

@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.design.isNext
 import com.example.myapplication.ui.shared.theme.LightPalette
 import androidx.compose.animation.core.Animatable
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -589,7 +590,7 @@ fun GrabberHandle(isDark: Boolean, modifier: Modifier = Modifier) {
                 .size(width = 36.dp, height = 5.dp)
                 .clip(SquircleShape(2.5.dp, smoothing = 0.3f))
                 // iOS grabber ≈ tertiary fill: чуть плотнее, чем 0.22, иначе теряется на elevated-панели.
-                .background((if (isDark) Color.White else Color.Black).copy(alpha = 0.28f)),
+                .background((if (isDark) Color.White else Color.Black).orNext(isDark) { ink }.copy(alpha = 0.28f)),
         )
     }
 }

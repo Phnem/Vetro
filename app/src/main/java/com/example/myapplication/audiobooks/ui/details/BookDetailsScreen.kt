@@ -1,5 +1,13 @@
 package com.example.myapplication.audiobooks.ui.details
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.ui.graphics.lerp
 import com.example.myapplication.ui.redesign.rememberCoverAccent
 import com.example.myapplication.ui.redesign.HeroFade
@@ -21,7 +29,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,7 +37,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -43,12 +49,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -106,7 +109,6 @@ import com.example.myapplication.ui.shared.StatusBarIconsOverArt
 import com.example.myapplication.ui.shared.adaptiveGlassBackdrop
 import com.example.myapplication.ui.shared.components.GrabberHandle
 import com.example.myapplication.ui.shared.rememberAdaptiveGlassEffects
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.theme.MotionTokens
@@ -329,7 +331,7 @@ fun BookDetailsScreen(
                 .border(0.5.dp, if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.8f), CircleShape)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = spacedBy(4.dp),
         ) {
             MiniDockItem(
                 icon = ImageVector.vectorResource(R.drawable.ph_book_open),
@@ -457,12 +459,12 @@ private fun InfoPage(
 
                 // Действия: широкая «Читать», рядом круги «Аудиокнига» и «Лайк» — как у серий.
                 val resume = state.progress?.takeIf { !it.finished && it.globalMs > 0 } != null
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = spacedBy(12.dp)) {
                     ActionButton(
                         label = strings.read,
                         icon = ImageVector.vectorResource(R.drawable.ph_book_open),
-                        bg = if (isDark) Color.White else Color.Black,
-                        fg = if (isDark) Color.Black else Color.White,
+                        bg = (if (isDark) Color.White else Color.Black).orNext(isDark) { action },
+                        fg = (if (isDark) Color.Black else Color.White).orNext(isDark) { onAction },
                         onClick = onRead,
                         modifier = Modifier.weight(1f).graphicsLayer { alpha = if (state.readId != null) 1f else 0.4f },
                     )
@@ -505,7 +507,7 @@ private fun InfoPage(
                         if (state.narrations.size > if (state.source == CATALOG_SOURCE.value) 0 else 1) {
                             SectionHeader(strings.narrations, onBg)
                             Spacer(Modifier.height(12.dp))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(horizontalArrangement = spacedBy(8.dp), verticalArrangement = spacedBy(8.dp)) {
                                 state.narrations.forEach { n ->
                                     NarrationChip(
                                         text = listOfNotNull(
@@ -542,7 +544,7 @@ private fun InfoPage(
                         if (state.authorBooks.isNotEmpty()) {
                             SectionHeader(strings.moreByAuthor, onBg)
                             Spacer(Modifier.height(12.dp))
-                            LazyRow(flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            LazyRow(flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(), horizontalArrangement = spacedBy(12.dp)) {
                                 items(state.authorBooks, key = { it.ref.key }) { b ->
                                     Column(Modifier.width(112.dp).clickable { onOpenBook(b) }) {
                                         BookCoverImage(b.coverUrl, b.title, Modifier.size(112.dp, 168.dp), radius = 12.dp)
@@ -633,7 +635,7 @@ private fun ChaptersPage(
             Text(details?.book?.title.orEmpty(), color = onBg, fontFamily = SnProFamily, fontWeight = FontWeight.Bold,
                 fontSize = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = spacedBy(8.dp)) {
                 details?.let { d ->
                     MetaPill(strings.chaptersN(d.chapterDurationsSec.size), isDark)
                     d.chapterDurationsSec.takeIf { l -> l.all { it != null } }?.sumOf { it!! }?.let { MetaPill(strings.formatDuration(it), isDark) }
@@ -651,7 +653,7 @@ private fun ChaptersPage(
         LazyColumn(
             flingBehavior = IosScroll.flingBehavior(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = spacedBy(3.dp),
         ) {
             itemsIndexed(durations) { i, sec ->
                 val isCurrent = i == current
@@ -768,7 +770,7 @@ private fun ListenCircle(isDark: Boolean, description: String, onClick: () -> Un
         Icon(
             painter = painterResource(R.drawable.ph_headphones),
             contentDescription = description,
-            tint = if (isDark) Color.White else Color.Black,
+            tint = (if (isDark) Color.White else Color.Black).orNext(isDark) { ink },
             modifier = Modifier.size(24.dp),
         )
     }

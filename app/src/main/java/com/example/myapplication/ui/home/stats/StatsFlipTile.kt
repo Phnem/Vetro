@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.home.stats
 
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -20,11 +24,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -69,7 +70,7 @@ internal val LocalStatsReveal = compositionLocalOf<() -> Float> { { 1f } }
 /** Шрифт обратной стороны: книжная антиква вместо рубленого — оборот читается как подпись к графику. */
 private val BackSerif = FontFamily(Font(R.font.noto_serif_variable, FontWeight.Normal))
 
-private val CardShape = RoundedCornerShape(28.dp)
+private val CardShape get() = RoundedCornerShape(28.dp)
 
 @Composable
 internal fun StatsFlipTile(
@@ -230,7 +231,7 @@ private fun CommentSkeleton() {
         animationSpec = infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse),
         label = "commentSkeletonAlpha",
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = spacedBy(8.dp)) {
         listOf(1f, 0.92f, 0.6f).forEach { fraction ->
             Box(
                 Modifier

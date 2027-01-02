@@ -1,5 +1,14 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.TravelsWith
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.redesign.sentenceCase
 import com.example.myapplication.ui.redesign.SoftSectionTitle
 import com.example.myapplication.data.models.typeMoviesPlural
@@ -8,7 +17,6 @@ import com.example.myapplication.data.local.allows
 import com.example.myapplication.network.listKey
 import com.example.myapplication.ui.shared.components.SpringyBasicTextField
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import androidx.activity.compose.ReportDrawnWhen
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.mascot.MascotScene
@@ -56,7 +64,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -579,6 +586,7 @@ fun HomeScreen(
 
     val isHeaderFloating by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 20 } }
     val showScrollToTop by remember { derivedStateOf { listState.firstVisibleItemIndex > 4 } }
+    TravelsWith(listState)
     val bgColor = MaterialTheme.colorScheme.background
     val backdrop = rememberLayerBackdrop {
         drawRect(bgColor)
@@ -871,7 +879,7 @@ fun HomeScreen(
                     }
                     .homeScrollBlur { blurAmount.value }
             ) {
-                Box(modifier = Modifier.fillMaxSize().weight(1f).background(bgColor)) {
+                Box(modifier = Modifier.fillMaxSize().weight(1f).background(if (isNext && hostedInWorkspace) Color.Transparent else bgColor)) {
                     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
                     val apiSearchModels by viewModel.apiSearchWithStatus.collectAsStateWithLifecycle()
                     // Тап по результату поиска открывает страницу тайтла до записи в коллекцию.
@@ -923,7 +931,7 @@ fun HomeScreen(
                                 flingBehavior = IosScroll.flingBehavior(),
                                 state = listState,
                                 contentPadding = PaddingValues(top = 0.dp, bottom = 0.dp, start = 0.dp, end = 0.dp),
-                                verticalArrangement = Arrangement.spacedBy(if (newDesign) 12.dp else 16.dp),
+                                verticalArrangement = spacedBy(if (newDesign) 12.dp else 16.dp),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     // Чтение в фазе отрисовки: инкремент перерисовывает этот узел,
@@ -1163,7 +1171,7 @@ fun HomeScreen(
                                                 modifier = Modifier
                                                     .animateItem(fadeInSpec = null, fadeOutSpec = null)
                                                     .fillMaxWidth().padding(horizontal = 16.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                                horizontalArrangement = spacedBy(16.dp),
                                             ) {
                                                 row.forEach { anime ->
                                                     key(anime.id) { Box(Modifier.weight(1f)) { cardCell(anime, Modifier) } }

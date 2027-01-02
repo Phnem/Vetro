@@ -1,8 +1,15 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.BrandLightGray
+import com.example.myapplication.ui.design.BrandOrangeBright
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.components.RollingNumberText
 
-import com.example.myapplication.ui.shared.theme.BrandLightGray
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -24,19 +31,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.Icon
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -71,7 +74,6 @@ import com.example.myapplication.ui.shared.fluidClickable
 import com.example.myapplication.ui.redesign.RedesignAnimeCardBody
 import com.example.myapplication.ui.shared.LocalFullBleedCards
 import com.example.myapplication.ui.shared.LocalNewDesign
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.LightBorder
 import com.example.myapplication.ui.shared.theme.OverlayThemeTokens
@@ -509,8 +511,8 @@ fun AnimeCardBody(
                 if (state.genres.isNotEmpty()) {
                     FlowRow(
                         modifier = Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = spacedBy(4.dp),
+                        verticalArrangement = spacedBy(4.dp),
                         // С прогресс-секцией второй ряд жанров скрываем (только визуально:
                         // сами теги остаются в данных/сортировке) — иначе низ карточки не влезает.
                         maxLines = if (state.airing != null) 1 else 2,
@@ -585,7 +587,7 @@ fun AnimeCardBody(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = spacedBy(6.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
@@ -640,10 +642,10 @@ internal fun MediaTypePill(
     modifier: Modifier = Modifier,
     height: Dp = 24.dp,
 ) {
-    val circle = if (isDark) Color.White else Color.Black
+    val circle = (if (isDark) Color.White else Color.Black).orNext(isDark) { ink }
     val onCircle = if (isDark) Color.Black else Color.White
     val capsule = if (isDark) Color.Black.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.9f)
-    val text = if (isDark) Color.White else Color.Black
+    val text = (if (isDark) Color.White else Color.Black).orNext(isDark) { ink }
     Row(
         modifier = modifier
             .height(height)

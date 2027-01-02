@@ -1,21 +1,25 @@
 package com.example.myapplication.ui.redesign
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.StatusSuccess
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.PaddingValues as LayoutPaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -37,10 +41,8 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
-import com.example.myapplication.ui.shared.theme.StatusSuccess
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.phnem.vetro.R
 
@@ -55,7 +57,7 @@ fun ChoiceChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     accent: Color = BrandOrange,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 15.dp, vertical = 9.dp),
+    contentPadding: LayoutPaddingValues = PaddingValues(horizontal = 15.dp, vertical = 9.dp),
 ) {
     val isDark = isAppInDarkTheme()
     // Полупрозрачный акцент (у «не начато» он нейтральный) на заливке дал бы серое по серому.
@@ -120,7 +122,7 @@ internal fun RedesignSearchResultCard(
             .softSurface(isDark)
             .padding(Redesign.CardPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = spacedBy(14.dp),
     ) {
         Box(
             Modifier.size(width = 86.dp, height = 122.dp).clip(Redesign.InnerShape).background(Redesign.inset(isDark)),
@@ -137,7 +139,7 @@ internal fun RedesignSearchResultCard(
                 )
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = spacedBy(6.dp)) {
             Text(
                 title,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -148,7 +150,7 @@ internal fun RedesignSearchResultCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = spacedBy(6.dp)) {
                 if (typeLabel.isNotEmpty()) SoftPill(typeLabel, isDark, Modifier.weight(1f, fill = false))
                 if (rating != null) SoftPill(rating, isDark, icon = painterResource(R.drawable.ph_star_fill))
             }

@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.workspace
 
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.runtime.derivedStateOf
@@ -16,12 +21,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -198,7 +200,7 @@ fun TtmMenu(
                             // масштаб от центра отрывал бы текст от края, к которому он прижат.
                             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
                         },
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                    verticalArrangement = spacedBy(0.dp),
                 ) {
                     items.forEachIndexed { index, item ->
                         TtmMenuRow(
@@ -249,7 +251,7 @@ private fun TtmMenuRow(
     isDark: Boolean,
     onClick: () -> Unit,
 ) {
-    val content = if (isDark) Color.White else Color(0xFF1C1C1E)
+    val content = (if (isDark) Color.White else Color(0xFF1C1C1E)).orNext(isDark) { ink }
     Row(
         modifier = Modifier
             // Именно ширину: fillMaxSize отдаёт строке ВСЮ высоту колонки, и соседним строкам

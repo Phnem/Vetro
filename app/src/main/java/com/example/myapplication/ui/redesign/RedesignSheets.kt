@@ -1,5 +1,12 @@
 package com.example.myapplication.ui.redesign
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.BrandSand
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
@@ -15,15 +22,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -50,8 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.data.models.AppTheme
 import com.example.myapplication.ui.shared.components.IosSelectionOption
-import com.example.myapplication.ui.shared.theme.BrandOrange
-import com.example.myapplication.ui.shared.theme.BrandSand
 import com.example.myapplication.ui.shared.theme.DarkBackground
 import com.example.myapplication.ui.shared.theme.LightPalette
 import com.example.myapplication.ui.shared.theme.MotionTokens
@@ -81,7 +82,7 @@ fun SheetHeader(
     Row(
         modifier.fillMaxWidth().padding(bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = spacedBy(12.dp),
     ) {
         if (onBack != null) {
             CircleAction(painterResource(R.drawable.ph_arrow_left), backLabel, isDark, onBack, size = HeaderAction)
@@ -167,10 +168,10 @@ fun SheetRowCard(
             .heightIn(min = 72.dp)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = spacedBy(14.dp),
     ) {
         leading?.invoke()
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = spacedBy(2.dp)) {
             Text(
                 title,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -255,7 +256,7 @@ internal fun RedesignSelectionSheet(
 ) {
     SheetBody(modifier) {
         SheetHeader(title)
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Redesign.Gap)) {
+        Column(Modifier.selectableGroup(), verticalArrangement = spacedBy(Redesign.Gap)) {
             options.forEachIndexed { index, option ->
                 ChoiceCard(option.title, option.subtitle, index == selectedIndex, isDark, { onSelect(index) }) {
                     val icon = option.iconRes?.let { painterResource(it) } ?: option.icon?.let { rememberVectorPainter(it) }
@@ -287,7 +288,7 @@ fun SheetPrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = 
 private fun SheetBody(modifier: Modifier, content: @Composable () -> Unit) {
     Column(
         modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = spacedBy(14.dp),
     ) { content() }
 }
 
@@ -296,7 +297,7 @@ private fun SheetBody(modifier: Modifier, content: @Composable () -> Unit) {
 internal fun LanguageSheet(title: String, russian: Boolean, isDark: Boolean, onSelect: (russian: Boolean) -> Unit) {
     SheetBody(Modifier) {
         SheetHeader(title)
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Redesign.Gap)) {
+        Column(Modifier.selectableGroup(), verticalArrangement = spacedBy(Redesign.Gap)) {
             listOf(Triple("EN", "English", false), Triple("RU", "Русский", true)).forEach { (code, name, isRu) ->
                 val selected = russian == isRu
                 ChoiceCard(name, null, selected, isDark, { onSelect(isRu) }) {
@@ -330,7 +331,7 @@ internal fun ThemeSheet(
 ) {
     SheetBody(Modifier) {
         SheetHeader(title)
-        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Redesign.Gap)) {
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = spacedBy(Redesign.Gap)) {
             listOf(AppTheme.LIGHT, AppTheme.DARK, AppTheme.SYSTEM).forEachIndexed { index, theme ->
                 val active = theme == selected
                 val ring by animateColorAsState(
@@ -402,7 +403,7 @@ private fun DrawScope.miniScreen(background: Color, card: Color, line: Color) {
 internal fun RedesignContactSheet(title: String, subtitle: String, isDark: Boolean, onOpen: (String) -> Unit, modifier: Modifier) {
     SheetBody(modifier) {
         SheetHeader(title, subtitle = subtitle)
-        Column(verticalArrangement = Arrangement.spacedBy(Redesign.Gap)) {
+        Column(verticalArrangement = spacedBy(Redesign.Gap)) {
             listOf(
                 Triple(R.drawable.tg, "Telegram", "t.me/Vetro_chat"),
                 Triple(R.drawable.ic_github, "GitHub", "github.com/Phnem/Vetro"),

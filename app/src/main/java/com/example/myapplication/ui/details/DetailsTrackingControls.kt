@@ -1,12 +1,17 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.BrandOrangeBright
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,7 +35,6 @@ import com.example.myapplication.media.progress.TitleTrackingPreferences
 import com.example.myapplication.ui.calendar.MonthGrid
 import com.example.myapplication.ui.calendar.MonthHeader
 import com.example.myapplication.ui.calendar.WeekdayHeader
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.theme.SnProFamily
@@ -76,7 +80,7 @@ internal fun TrackingChip(label: String, description: String, icon: ImageVector,
 
 @Composable
 internal fun TrackingModeContent(rating: Boolean, manual: Boolean, ru: Boolean, isDark: Boolean, onPick: (Boolean) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = spacedBy(10.dp)) {
         Text(
             if (rating) { if (ru) "Пользовательский рейтинг" else "User rating" }
             else { if (ru) "Даты просмотра" else "Watch dates" },
@@ -107,7 +111,7 @@ private fun ModeRow(title: String, hint: String, selected: Boolean, isDark: Bool
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = spacedBy(4.dp)) {
             Text(title, fontFamily = SnProFamily, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                 color = if (selected) BrandOrangeBright else MaterialTheme.colorScheme.onSurface)
             Text(hint, fontFamily = SnProFamily, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -140,14 +144,14 @@ internal fun ColumnScope.WatchDatesContent(
         Modifier.weight(1f, fill = false).fillMaxWidth()
             .verticalScroll(rememberScrollState(), flingBehavior = IosScroll.flingBehavior())
             .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = spacedBy(10.dp),
     ) {
         Text(if (ru) "Даты просмотра" else "Watch dates", fontFamily = SnProFamily, fontSize = 20.sp,
             fontWeight = FontWeight.Bold, color = ink)
         Text(if (ru) "Выберите начало, затем окончание. Если ещё смотрите, оставьте окончание пустым."
             else "Choose the start, then the finish. Leave the finish empty while watching.",
             fontFamily = SnProFamily, fontSize = 13.sp, color = muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = spacedBy(8.dp)) {
             DateField(if (ru) "Начало" else "Start", start, !choosingFinish, Modifier.weight(1f)) {
                 choosingFinish = false
                 start?.let { monthValue = YearMonth.from(it).toString() }

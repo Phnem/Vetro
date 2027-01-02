@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
 import androidx.compose.ui.res.painterResource
 import com.phnem.vetro.R
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
@@ -19,15 +24,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +65,6 @@ import com.example.myapplication.network.AppLanguage
 import com.example.myapplication.network.enrichment.ArtworkImage
 import com.example.myapplication.ui.shared.components.WebLinkChipStack
 import com.example.myapplication.network.enrichment.VideoClip
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import java.time.Duration

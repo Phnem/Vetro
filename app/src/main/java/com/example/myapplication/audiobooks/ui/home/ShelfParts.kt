@@ -1,5 +1,10 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,10 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,7 +48,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.toBitmap
 import com.example.myapplication.audiobooks.data.CachedBook
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.SnProFamily
 
@@ -235,7 +236,7 @@ internal fun ProgressLine(fraction: Float, isDark: Boolean, modifier: Modifier =
             .fillMaxWidth()
             .height(4.dp)
             .clip(RoundedCornerShape(2.dp))
-            .background((if (isDark) Color.White else Color.Black).copy(alpha = 0.12f)),
+            .background((if (isDark) Color.White else Color.Black).orNext(isDark) { ink }.copy(alpha = 0.12f)),
     ) {
         Box(
             Modifier

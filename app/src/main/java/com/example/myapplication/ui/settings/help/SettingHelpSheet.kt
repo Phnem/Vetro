@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.settings.help
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.redesign.softSurface
 import com.example.myapplication.ui.redesign.Redesign
 import com.example.myapplication.ui.shared.LocalNewDesign
@@ -11,12 +16,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.ui.shared.components.SettingHelpRequest
 import com.example.myapplication.ui.shared.fluidClickable
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.utils.Haptic
 import com.example.myapplication.utils.performHaptic
@@ -159,7 +160,7 @@ fun SettingHelpSheet(
         Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = spacedBy(12.dp),
         ) {
             SheetCapsule(
                 label = if (ru) "Назад" else "Back",

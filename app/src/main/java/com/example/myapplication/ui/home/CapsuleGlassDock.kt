@@ -1,5 +1,31 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.utils.performHaptic
+import com.example.myapplication.utils.Haptic
+import kotlin.math.abs
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.Stable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import com.example.myapplication.ui.design.rememberFollower
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.designTones
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,11 +38,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -34,7 +58,6 @@ import com.example.myapplication.ui.shared.FrostedMaterials
 import com.example.myapplication.ui.shared.frostedGlass
 import com.example.myapplication.ui.shared.PlacedCoordinates
 import com.example.myapplication.ui.shared.trackPlacement
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.kyant.backdrop.Backdrop
 import kotlin.math.roundToInt
@@ -60,7 +83,7 @@ data class CapsuleDockItem(
     val icon: @Composable (tint: Color) -> Unit,
 )
 
-private val DOCK_HEIGHT = 58.dp
+private val DOCK_HEIGHT get() = if (isNext) 64.dp else 58.dp
 
 /**
  * Сколько места снизу занимает капсульный док.
@@ -69,14 +92,14 @@ private val DOCK_HEIGHT = 58.dp
  * место под старую высоту, под каждой из них останется полоса пустоты — та самая, из-за которой
  * список настроек прокручивался заметно ниже последнего пункта.
  */
-val CapsuleDockInset: Dp = DOCK_HEIGHT + 16.dp + 12.dp
+val CapsuleDockInset: Dp get() = DOCK_HEIGHT + 16.dp + 12.dp
 
 /** Ширина гнезда. Из неё же считается ширина всей капсулы — см. kdoc [CapsuleGlassDock]. */
-private val SLOT_WIDTH = 52.dp
+private val SLOT_WIDTH get() = if (isNext) 56.dp else 52.dp
 
 /** Диаметр подсветки активного гнезда. */
-private val SLOT_SIZE = 44.dp
-private val DOCK_SIDE_PADDING = 6.dp
+private val SLOT_SIZE get() = if (isNext) 48.dp else 44.dp
+private val DOCK_SIDE_PADDING get() = if (isNext) 8.dp else 6.dp
 
 /**
  * Капсульный док из матового стекла.
@@ -117,12 +140,18 @@ fun CapsuleGlassDock(
     trailingButton: CapsuleDockItem?,
     trailingActive: Boolean,
     modifier: Modifier = Modifier,
+    /** Положение пейджера в гнёздах с дробью; null — подсветка стоит на [selectedIndex]. Только новый дизайн. */
+    position: (() -> Float)? = null,
+    /** Подсветку подняли пальцем и отпустили над гнездом. Только новый дизайн. */
+    onDragSelect: ((Int) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
+    val grip = remember { DockGrip() }
     val isDark = isAppInDarkTheme()
     val material = FrostedMaterials.dock()
     val dockShape = RoundedCornerShape(DOCK_HEIGHT / 2)
-    val idleTint = if (isDark) Color.White.copy(alpha = 0.72f) else Color(0xFF1C1C1E)
+    val idleTint = (if (isDark) Color.White.copy(alpha = 0.72f) else Color(0xFF1C1C1E)).orNext(isDark) { inkSoft }
+    val activeTint = BrandOrange.orNext(isDark) { ink }
 
     // Капсула и круглая кнопка стоят В ОДНУ СТРОКУ, как на референсе: это две поверхности
     // одного уровня, а не кнопка, висящая над доком. Ряд, а не наложение в Box, — тогда ширину
@@ -135,16 +164,19 @@ fun CapsuleGlassDock(
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TRAILING_GAP, Alignment.CenterHorizontally),
+        horizontalArrangement = spacedBy(TRAILING_GAP, Alignment.CenterHorizontally),
     ) {
         Box(
             modifier = Modifier
                 .width(capsuleWidth)
                 .height(DOCK_HEIGHT)
+                .dockDrag(grip, items.size, selectedIndex, onDragSelect)
                 .clip(dockShape)
                 .frostedGlass(backdrop = backdrop, shape = dockShape, material = material),
         ) {
-            if (selectedIndex != null) {
+            if (selectedIndex != null && isNext) {
+                GlideHighlight(grip, selectedIndex, position, isDark, Modifier.fillMaxSize())
+            } else if (selectedIndex != null) {
                 SlidingHighlight(
                     index = selectedIndex,
                     stride = SLOT_WIDTH,
@@ -164,7 +196,7 @@ fun CapsuleGlassDock(
                     DockSlot(
                         item = item,
                         width = SLOT_WIDTH,
-                        tint = if (index == selectedIndex) BrandOrange else idleTint,
+                        tint = if (index == selectedIndex) activeTint else idleTint,
                     )
                 }
             }
@@ -200,11 +232,69 @@ fun CapsuleGlassDock(
                     },
                     contentAlignment = Alignment.Center,
                 ) {
-                    trailingButton.icon(if (trailingActive) BrandOrange else idleTint)
+                    trailingButton.icon(if (trailingActive) activeTint else idleTint)
                 }
             }
         }
     }
+}
+
+/** Подсветка в руке: номер гнезда с дробью под пальцем, отрицательный — пока её никто не держит. */
+@Stable
+private class DockGrip {
+    var held by mutableFloatStateOf(-1f)
+    /** Где подсветка сейчас: поднять можно только её, а не пустое место дока. */
+    var at = 0f
+}
+
+/** Новый дизайн: подсветку берут пальцем, ведут вдоль значков и отпускают на нужном. Тапы по гнёздам не трогает. */
+@Composable
+private fun Modifier.dockDrag(grip: DockGrip, count: Int, selected: Int?, onSelect: ((Int) -> Unit)?): Modifier {
+    val current by rememberUpdatedState(selected)
+    val choose by rememberUpdatedState(onSelect)
+    val view = LocalView.current
+    return pointerInput(grip, count) {
+        fun place(x: Float) = ((x - DOCK_SIDE_PADDING.toPx()) / SLOT_WIDTH.toPx() - .5f).coerceIn(0f, count - 1f)
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (!isNext || choose == null || current == null || abs(place(down.position.x) - grip.at) > .55f) return@awaitEachGesture
+            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
+            grip.held = place(start.position.x)
+            var over = grip.held.roundToInt()
+            val finished = horizontalDrag(start.id) { change ->
+                grip.held = place(change.position.x)
+                if (grip.held.roundToInt() != over) {
+                    over = grip.held.roundToInt()
+                    performHaptic(view, Haptic.Light)
+                }
+                change.consume()
+            }
+            grip.held = -1f
+            if (finished && over != current) choose?.invoke(over)
+        }
+    }
+}
+
+/** Подсветка нового дизайна: висит на пружине за страницей, вытягивается со скоростью и приподнимается в руке. */
+@Composable
+private fun GlideHighlight(grip: DockGrip, index: Int, position: (() -> Float)?, isDark: Boolean, modifier: Modifier) {
+    val pill = rememberFollower(MotionTokens.glide()) {
+        if (grip.held >= 0f) grip.held else position?.invoke() ?: index.toFloat()
+    }
+    val lift = animateFloatAsState(if (grip.held >= 0f) 1f else 0f, MotionTokens.touchUp(), label = "dockPillLift")
+    Spacer(modifier.drawBehind {
+        grip.at = pill.value
+        val slot = SLOT_WIDTH.toPx()
+        val rush = (abs(pill.velocity) * .03f).coerceAtMost(.4f)
+        val w = slot * (1f + rush) + 8.dp.toPx() * lift.value
+        val h = SLOT_SIZE.toPx() * (1f - rush * .3f) + 6.dp.toPx() * lift.value
+        drawRoundRect(
+            color = designTones(isDark).active,
+            topLeft = Offset(DOCK_SIDE_PADDING.toPx() + slot * (pill.value + .5f) - w / 2f, (size.height - h) / 2f),
+            size = Size(w, h),
+            cornerRadius = CornerRadius(h / 2f),
+        )
+    })
 }
 
 /** Зазор между капсулой и отдельным пузырьком справа. */

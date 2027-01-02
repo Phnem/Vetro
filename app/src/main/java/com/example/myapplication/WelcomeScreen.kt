@@ -1,9 +1,15 @@
 package com.example.myapplication
 
+import com.example.myapplication.ui.design.BrandLightGray
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.BrandOrangeBright
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.components.SpringyOutlinedField
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
-import com.example.myapplication.ui.shared.theme.BrandLightGray
 import com.example.myapplication.ui.shared.theme.BrandDarkGray
 import com.example.myapplication.ui.shared.theme.IosScroll
 import androidx.compose.foundation.Image
@@ -20,14 +26,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -37,10 +41,8 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +65,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.utils.WelcomeStrings
 import com.example.myapplication.ui.shared.AuthProviderIcon
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.phnem.vetro.R
 import kotlinx.coroutines.launch
@@ -155,7 +156,7 @@ fun WelcomeScreen(
                     .border(1.dp, SupabaseGreen.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = spacedBy(8.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -199,7 +200,7 @@ fun WelcomeScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = spacedBy(10.dp),
                 ) {
                     AuthProviderIcon(
                         iconRes = R.drawable.ic_google,
@@ -230,7 +231,7 @@ fun WelcomeScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = spacedBy(10.dp),
                 ) {
                     AuthProviderIcon(
                         iconRes = R.drawable.ic_github,

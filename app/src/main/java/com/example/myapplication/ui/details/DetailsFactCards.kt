@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.theme.LightPalette
 import com.example.myapplication.ui.shared.components.RollingNumberText
 
@@ -14,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -31,8 +34,6 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -194,10 +195,10 @@ fun DetailFactGrid(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(FactGridSpacing),
+        verticalArrangement = spacedBy(FactGridSpacing),
     ) {
         facts.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(FactGridSpacing)) {
+            Row(horizontalArrangement = spacedBy(FactGridSpacing)) {
                 row.forEach { fact ->
                     DetailFactCard(fact = fact, isDark = isDark, modifier = Modifier.weight(1f))
                 }

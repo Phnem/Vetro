@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -14,13 +18,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +56,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.rememberReducedMotion
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -194,7 +195,7 @@ fun BellButton(
             .semantics { contentDescription = if (subscribed) subscribedLabel else label }
             .then(if (icon) Modifier.width(44.dp) else Modifier.padding(start = 14.dp, end = 18.dp)),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (icon) Arrangement.Center else Arrangement.spacedBy(10.dp),
+        horizontalArrangement = if (icon) Arrangement.Center else spacedBy(10.dp),
     ) {
         Canvas(Modifier.size(20.dp)) {
             if (tick < 0L) return@Canvas // чтение кадра физики подписывает отрисовку на каждый её шаг

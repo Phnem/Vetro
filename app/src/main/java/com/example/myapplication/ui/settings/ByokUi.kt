@@ -1,6 +1,13 @@
 package com.example.myapplication.ui.settings
 
-import com.example.myapplication.ui.shared.theme.BrandSand
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.BrandOrangeBright
+import com.example.myapplication.ui.design.BrandSand
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.shared.theme.LightPalette
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -10,13 +17,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,8 +34,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.ui.shared.fluidClickable
-import com.example.myapplication.ui.shared.theme.BrandOrange
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.SnProFamily
 
 /*
@@ -41,7 +42,7 @@ import com.example.myapplication.ui.shared.theme.SnProFamily
 
 /** Поверхности и тексты BYOK в двух темах. */
 internal class ByokColors(private val dark: Boolean) {
-    private fun ink(alpha: Float) = (if (dark) Color.White else Color.Black).copy(alpha = alpha)
+    private fun ink(alpha: Float) = (if (dark) Color.White else Color.Black).orNext(dark) { ink }.copy(alpha = alpha)
 
     /** Светлая тема нового дизайна: серые подложки заменяет песочный. */
     private val warm get() = !dark && LightPalette.warm

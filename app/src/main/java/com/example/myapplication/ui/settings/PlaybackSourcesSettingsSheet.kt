@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.redesign.SheetChevron
 import com.example.myapplication.ui.redesign.SheetIconTile
 import com.example.myapplication.ui.redesign.SheetRowCard
@@ -34,7 +38,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -42,14 +45,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -102,7 +103,7 @@ fun PlaybackSourcesSettingsSheet(
             .verticalScroll(rememberScrollState(), flingBehavior = IosScroll.flingBehavior())
             .padding(horizontal = 20.dp, vertical = 12.dp)
             .navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = spacedBy(14.dp),
     ) {
         val panelTitle = type?.title?.pick(ru) ?: if (ru) "Дополнительные источники" else "Additional sources"
         if (LocalNewDesign.current) {
@@ -226,7 +227,7 @@ private fun ConnectionTypeCard(
                 Icon(type.icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
             }
             Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = spacedBy(2.dp)) {
                 Text(type.title.pick(ru), fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold)
                 Text(
                     type.summary.pick(ru),
@@ -260,7 +261,7 @@ internal fun SourceSummaryRow(
             title = source.kind.title,
             summary = if (source.configured) null else if (ru) "Не настроено" else "Not configured",
             status = if (source.configured) (if (ru) "Подключено" else "Configured") else null,
-            statusColor = com.example.myapplication.ui.shared.theme.StatusSuccess,
+            statusColor = com.example.myapplication.ui.design.StatusSuccess,
             onClick = onClick,
             trailing = { SheetChevron() },
         )
@@ -432,7 +433,7 @@ private fun SourceEditor(
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = spacedBy(10.dp),
     ) {
         OutlinedButton(onClick = onTest, enabled = !isTesting, modifier = Modifier.weight(1f)) {
             if (isTesting) {
@@ -553,7 +554,7 @@ internal fun PackageReviewCard(
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(shape = SquircleShape(18.dp), tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = spacedBy(8.dp)) {
             Text(
                 "${preview.name} ${preview.version}",
                 style = MaterialTheme.typography.titleMedium,
@@ -581,7 +582,7 @@ internal fun PackageReviewCard(
                 },
             )
             ReviewLine("SHA-256", preview.sha256.take(16) + "…")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = spacedBy(10.dp)) {
                 Button(onClick = onConfirm, shape = SquircleShape(18.dp)) {
                     Text(if (ru) "Установить" else "Install", fontFamily = SnProFamily)
                 }
@@ -649,7 +650,7 @@ internal fun CustomSourceRow(
     Surface(shape = SquircleShape(18.dp), tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -664,7 +665,7 @@ internal fun CustomSourceRow(
                 // A disabled source builds no provider at all, so it cannot reach the network.
                 Switch(checked = source.enabled, onCheckedChange = onToggle)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = spacedBy(8.dp)) {
                 if (source.sourceUrl != null) {
                     OutlinedButton(onClick = onRefresh, shape = SquircleShape(18.dp)) {
                         Text(if (ru) "Обновить" else "Refresh", fontFamily = SnProFamily)

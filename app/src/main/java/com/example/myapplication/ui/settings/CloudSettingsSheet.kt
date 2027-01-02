@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
@@ -11,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -23,7 +25,6 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -118,7 +119,7 @@ fun CloudSettingsSheet(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = spacedBy(12.dp),
                 ) {
                     PanelButton(
                         text = if (ru) "Выйти" else "Log out",
@@ -318,7 +319,7 @@ private fun PasswordCard(ru: Boolean, onSave: suspend (String) -> Boolean) {
             onClick = { fieldsVisible = !fieldsVisible },
         )
         AnimatedVisibility(visible = fieldsVisible, enter = expandVertically(), exit = shrinkVertically()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = spacedBy(12.dp)) {
                 PanelPillField(
                     value = password,
                     onValueChange = { password = it },

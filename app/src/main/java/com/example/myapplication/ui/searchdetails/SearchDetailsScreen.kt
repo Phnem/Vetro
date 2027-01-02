@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.searchdetails
 
+import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.redesign.HeroFade
 import com.example.myapplication.ui.redesign.Redesign
 import com.example.myapplication.ui.shared.LocalNewDesign
@@ -17,14 +22,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -261,7 +263,7 @@ private fun PreviewContent(
                             .heightIn(min = viewportHeight)
                             .then(
                                 if (softHero) Modifier
-                                else Modifier.clip(RoundedCornerShape(topStart = sheetCorner, topEnd = sheetCorner)),
+                                else Modifier.clip(FreeCornerShape(topStart = sheetCorner, topEnd = sheetCorner)),
                             )
                             .background(screenBg)
                             .padding(horizontal = 20.dp),
@@ -281,8 +283,8 @@ private fun PreviewContent(
 
                         Spacer(Modifier.height(12.dp))
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = spacedBy(8.dp),
+                            verticalArrangement = spacedBy(8.dp),
                         ) {
                             PreviewChip(typeLabel(result, ru), chipBg, muted)
                             facts.headline.forEach { PreviewChip(it, chipBg, muted) }
@@ -312,8 +314,8 @@ private fun PreviewContent(
                             Spacer(Modifier.height(12.dp))
                             FlowRow(
                                 maxItemsInEachRow = 2,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = spacedBy(8.dp),
+                                verticalArrangement = spacedBy(8.dp),
                             ) {
                                 facts.cards.forEach { (label, value) ->
                                     PreviewFactCard(label, value, isDark, Modifier.weight(1f))
@@ -326,8 +328,8 @@ private fun PreviewContent(
                             SectionHeader(text = if (ru) "Жанры" else "Genres", color = onBg)
                             Spacer(Modifier.height(12.dp))
                             FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = spacedBy(8.dp),
+                                verticalArrangement = spacedBy(8.dp),
                             ) {
                                 result.genres.forEach { PreviewChip(it, chipBg, muted) }
                             }

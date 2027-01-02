@@ -1,5 +1,13 @@
 package com.example.myapplication.ui.details
 
+import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
+import com.example.myapplication.ui.design.BrandOrangeBright
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.redesign.HeroFade
 import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.foundation.horizontalScroll
@@ -42,7 +50,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddComment
@@ -64,9 +71,7 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import com.example.myapplication.media.progress.TitleTracking
 import com.example.myapplication.data.models.RatingScale
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import com.example.myapplication.audiobooks.ui.MiniPlayerClearance
 import androidx.activity.compose.BackHandler
@@ -118,7 +123,6 @@ import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.components.GrabberHandle
 import com.example.myapplication.ui.shared.components.accent
 import com.example.myapplication.ui.shared.components.icon
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.utils.Haptic
 import com.example.myapplication.utils.performHaptic
@@ -628,7 +632,7 @@ fun DetailsScreen(
                     episodeMenu?.let { request ->
                         val ru = language == AppLanguage.RU
                         val systemBars = WindowInsets.systemBars.asPaddingValues()
-                        val neutralTint = if (isDark) Color.White else Color(0xFF1C1C1E)
+                        val neutralTint = (if (isDark) Color.White else Color(0xFF1C1C1E)).orNext(isDark) { ink }
                         val actions = listOf(
                             ActionMenuItem(
                                 icon = Icons.Rounded.Star,
@@ -925,7 +929,7 @@ private fun DetailsInfoPage(
                     .heightIn(min = viewportHeight)
                     .then(
                         if (softHero) Modifier
-                        else Modifier.clip(RoundedCornerShape(topStart = sheetCorner, topEnd = sheetCorner)),
+                        else Modifier.clip(FreeCornerShape(topStart = sheetCorner, topEnd = sheetCorner)),
                     )
                     .background(detailsBackground)
                     .padding(horizontal = 20.dp),
@@ -954,7 +958,7 @@ private fun DetailsInfoPage(
             // и этого (узкий экран, длинные даты, крупный шрифт), чипы прокручиваются.
             Spacer(Modifier.height(12.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val chipScroll = rememberScrollState()
@@ -1021,7 +1025,7 @@ private fun DetailsInfoPage(
             // ——— Действия: широкая «Смотреть», рядом круги «Скачать» и «В избранное» ———
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = spacedBy(12.dp),
             ) {
                 val manga = anime.mediaType == MediaType.MANGA
                 // Игру не запустить и не скачать: главная кнопка меняет статус прохождения.
@@ -1039,8 +1043,8 @@ private fun DetailsInfoPage(
                             else -> R.drawable.ph_play
                         },
                     ),
-                    bg = if (isDark) Color.White else Color.Black,
-                    fg = if (isDark) Color.Black else Color.White,
+                    bg = (if (isDark) Color.White else Color.Black).orNext(isDark) { action },
+                    fg = (if (isDark) Color.Black else Color.White).orNext(isDark) { onAction },
                     onClick = if (game) onOpenStatus else onWatch,
                     modifier = Modifier.weight(1f),
                 )
@@ -1096,8 +1100,8 @@ private fun DetailsInfoPage(
                 SectionHeader(text = if (ru) "Жанры" else "Genres", color = onBg)
                 Spacer(Modifier.height(12.dp))
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = spacedBy(8.dp),
+                    verticalArrangement = spacedBy(8.dp),
                 ) {
                     genres.forEach { genre ->
                         MetaChip(text = genre, chipBg = chipBg, fg = muted)
@@ -1112,8 +1116,8 @@ private fun DetailsInfoPage(
                 SectionHeader(text = "Русская озвучка", color = onBg)
                 Spacer(Modifier.height(12.dp))
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = spacedBy(8.dp),
+                    verticalArrangement = spacedBy(8.dp),
                 ) {
                     dubs.take(12).forEach { studio -> MetaChip(text = studio, chipBg = chipBg, fg = muted) }
                 }
@@ -1125,8 +1129,8 @@ private fun DetailsInfoPage(
                 SectionHeader(text = if (ru) "Сезоны" else "Seasons", color = onBg)
                 Spacer(Modifier.height(12.dp))
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = spacedBy(8.dp),
+                    verticalArrangement = spacedBy(8.dp),
                 ) {
                     seasons.forEach { season ->
                         SeasonChip(season = season, ru = ru, onClick = onOpenSeason)
@@ -1143,7 +1147,7 @@ private fun DetailsInfoPage(
                 is DetailsUiState.Idle, DetailsUiState.Loading -> {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = spacedBy(12.dp),
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
@@ -1161,7 +1165,7 @@ private fun DetailsInfoPage(
                 is DetailsUiState.Error -> {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = spacedBy(8.dp),
                     ) {
                         Icon(
                             Icons.Default.ErrorOutline,
@@ -1180,7 +1184,7 @@ private fun DetailsInfoPage(
                 is DetailsUiState.MissingEnglishTitle -> {
                     Row(
                         verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = spacedBy(8.dp),
                     ) {
                         Icon(
                             Icons.Default.ErrorOutline,
@@ -1383,7 +1387,7 @@ private fun DownloadButton(isDark: Boolean, ru: Boolean, onClick: () -> Unit) {
         Icon(
             painter = painterResource(R.drawable.ph_download_simple),
             contentDescription = if (ru) "Скачать" else "Download",
-            tint = if (isDark) Color.White else Color.Black,
+            tint = (if (isDark) Color.White else Color.Black).orNext(isDark) { ink },
             modifier = Modifier.size(24.dp),
         )
     }
@@ -1693,7 +1697,7 @@ private fun DetailsMiniDock(
             .border(0.5.dp, borderStroke, dockShape)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = spacedBy(4.dp),
     ) {
         MiniDockItem(
             icon = Icons.Rounded.Info,

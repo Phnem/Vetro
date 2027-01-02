@@ -1,5 +1,10 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,11 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,7 +32,6 @@ import com.example.myapplication.audiobooks.chapters.RecoveredChapterStore
 import com.example.myapplication.audiobooks.chapters.RecoveryState
 import com.example.myapplication.audiobooks.domain.model.VariantId
 import com.example.myapplication.audiobooks.domain.timeline.BookTimeline
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.phnem.vetro.R
 import kotlinx.coroutines.launch
@@ -148,7 +149,7 @@ private fun Hint(text: String) {
 
 @Composable
 private fun Actions(content: @Composable () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    Row(horizontalArrangement = spacedBy(8.dp)) { content() }
 }
 
 /** Главная кнопка — оранжевая (активное действие), второстепенная — стеклянно-белая. */

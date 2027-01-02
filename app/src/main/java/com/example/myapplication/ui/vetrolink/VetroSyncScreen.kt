@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.vetrolink
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
 import androidx.compose.runtime.remember
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -18,13 +21,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -45,7 +46,6 @@ import com.example.myapplication.mediacatalog.VetroSyncState
 import com.example.myapplication.ui.shared.fluidClickable
 import com.example.myapplication.ui.shared.mascot.MascotIllustration
 import com.example.myapplication.ui.shared.mascot.MascotScene
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme

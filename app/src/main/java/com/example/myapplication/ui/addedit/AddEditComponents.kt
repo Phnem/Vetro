@@ -1,5 +1,11 @@
 package com.example.myapplication.ui.addedit
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.components.SpringyBasicTextField
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -15,7 +21,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -52,7 +57,6 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.SnProFamily
 
 @Composable
@@ -227,7 +231,7 @@ fun SharedTransitionScope.AddEditCoverPhotoSlot(
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = spacedBy(8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
@@ -406,7 +410,7 @@ fun AddEditEpisodeQuickSelect(
 
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+        horizontalArrangement = spacedBy(12.dp, Alignment.CenterHorizontally)
     ) {
         suggestions.forEach { ep ->
             val isSelected = ep == selectedEpisodes

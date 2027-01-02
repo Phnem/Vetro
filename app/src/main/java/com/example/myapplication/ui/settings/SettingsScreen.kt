@@ -1,5 +1,15 @@
 package com.example.myapplication.ui.settings
 
+import androidx.compose.ui.graphics.SolidColor
+import com.example.myapplication.ui.design.TravelsWith
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.BrandOrangeBright
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.design.isNext
 import com.example.myapplication.ui.redesign.ThemeSheet
 import com.example.myapplication.ui.redesign.LanguageSheet
@@ -40,7 +50,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -52,14 +61,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.BugReport
@@ -83,10 +90,8 @@ import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
 import androidx.compose.material3.TextButton
@@ -167,8 +172,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.compose.material.icons.filled.NotificationsActive
-import com.example.myapplication.ui.shared.theme.BrandOrange
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.BrandDeepRed
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.SnProFamily
@@ -428,9 +431,11 @@ fun SettingsScreen(
                         clipInOverlayDuringTransition = OverlayClip(SquircleShape(IosDesign.RadiusLg))
                     )
                     .clip(SquircleShape(IosDesign.RadiusLg))
-                    .background(settingsBackground)
+                    // На рабочей области нового дизайна под списком лежит пейзаж; отдельный экран рисует свой фон.
+                    .background(if (isNext && onBack == null) SolidColor(Color.Transparent) else settingsBackground)
             ) {
                 val listState = rememberLazyListState()
+                TravelsWith(listState)
                 val settingsScrollInProgress by remember {
                     derivedStateOf { listState.isScrollInProgress }
                 }
@@ -501,7 +506,7 @@ fun SettingsScreen(
                         // пункта, и это читалось как сломанный overscroll.
                         bottom = 24.dp + bottomInset + navigationBarBottom,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(30.dp),
+                    verticalArrangement = spacedBy(30.dp),
                 ) {
                     // Карточка ИИ-подключения (2×4): первой в списке. Нажатие открывает мастер AI Connect: подключить ключ или сменить.
                     item(key = "ai_card") {
@@ -1122,7 +1127,7 @@ private fun DevAiRow(ru: Boolean, isDark: Boolean, devIcon: Color) {
             confirmButton = { TextButton(onClick = { open = false }) { Text(if (ru) "Закрыть" else "Close") } },
             title = { Text(if (ru) "Локальный ИИ" else "Local AI") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = spacedBy(10.dp)) {
                     MicroMlEngine.Pack.values().forEach { pack ->
                         var previous by remember(pack) { mutableStateOf(microMl.isRolledBack(pack)) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1173,7 +1178,7 @@ private fun DeveloperGroups(
     onImportDb: () -> Unit,
 ) {
     val devIcon = Color(0xFF8E8E93)
-    Column(verticalArrangement = Arrangement.spacedBy(30.dp)) {
+    Column(verticalArrangement = spacedBy(30.dp)) {
         IosListGroup(
             isDark = isDark,
             header = strings.devSectionTitle,
@@ -1448,7 +1453,7 @@ private fun DialogBody(
 ) {
     Column(
         modifier = Modifier.padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = spacedBy(12.dp),
     ) {
         Text(
             text = title,

@@ -1,7 +1,7 @@
 package com.example.myapplication.ui.addedit
 
-import com.example.myapplication.ui.shared.theme.BrandSand
-import com.example.myapplication.ui.shared.theme.BrandOrange
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.BrandSand
 import android.graphics.BlurMaskFilter
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind

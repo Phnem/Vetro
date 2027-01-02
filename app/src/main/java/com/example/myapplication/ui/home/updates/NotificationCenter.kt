@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.home.updates
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
 import com.example.myapplication.ui.shared.theme.IosScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -11,7 +16,6 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,13 +24,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -57,7 +59,6 @@ import com.example.myapplication.data.models.AnimeUpdate
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.ui.shared.FrostedMaterials
 import com.example.myapplication.ui.shared.frostedGlass
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.mascot.MascotEmptyState
 import com.example.myapplication.ui.shared.mascot.MascotScene
@@ -126,7 +127,7 @@ fun NotificationCenter(
     BackHandler(enabled = open, onBack = onClose)
 
     val isDark = isAppInDarkTheme()
-    val onCard = if (isDark) Color.White else Color(0xFF1C1C1E)
+    val onCard = (if (isDark) Color.White else Color(0xFF1C1C1E)).orNext(isDark) { ink }
     val material = FrostedMaterials.notification()
     val departed = remember { mutableStateListOf<String>() }
     LaunchedEffect(updates) { departed.retainAll { id -> updates.any { it.animeId == id } } }

@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.home.stats
 
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.redesign.sentenceCase
 import com.example.myapplication.ui.redesign.SoftSectionTitle
 import com.example.myapplication.ui.shared.LocalNewDesign
@@ -13,12 +17,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,7 +93,7 @@ fun StatsInsightsSection(
     val insights = data ?: return
     fun genreName(tagId: String) = genreRepository.getLabel(tagId, appLanguage)
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = spacedBy(12.dp)) {
         if (LocalNewDesign.current) SoftSectionTitle(strings.sectionTitle.sentenceCase())
         else Text(
             text = strings.sectionTitle,
@@ -162,7 +163,7 @@ private fun ActivityCard(events: List<ActivityEvent>, strings: StatsInsightsStri
 
 @Composable
 private fun FilterChips(selected: ActivityFilter, strings: StatsInsightsStrings, onSelect: (ActivityFilter) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = spacedBy(6.dp)) {
         ActivityFilter.entries.forEach { f ->
             val label = when (f) {
                 ActivityFilter.ALL -> strings.filterAll
@@ -200,7 +201,7 @@ private fun FilterChips(selected: ActivityFilter, strings: StatsInsightsStrings,
 
 @Composable
 private fun HeatmapScale(strings: StatsInsightsStrings) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacedBy(4.dp)) {
         Text(strings.legendLess, style = statsText(10.sp, color = StatsColors.OnCardMuted))
         for (level in 0..4) {
             Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(heatColor(level)))
@@ -312,7 +313,7 @@ private fun ReturnsCard(returns: ReturnsSummary, strings: StatsInsightsStrings) 
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val gap = 8.dp
             val width = (maxWidth - gap * (tiles.size - 1)) / tiles.size
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Row(horizontalArrangement = spacedBy(gap)) {
                 tiles.forEachIndexed { i, tile ->
                     val active = i == selected
                     val background by animateColorAsState(

@@ -1,8 +1,13 @@
 package com.example.myapplication
 
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
-import com.example.myapplication.ui.shared.theme.BrandLightGray
-import com.example.myapplication.ui.shared.theme.BrandGray
+import com.example.myapplication.ui.design.BrandGray
+import com.example.myapplication.ui.design.BrandLightGray
+import com.example.myapplication.ui.design.BrandOrangeBright
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.theme.BrandDeepRed
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
@@ -19,11 +24,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -34,9 +37,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -576,7 +577,7 @@ private fun SyncServiceCard(
             Spacer(Modifier.height(14.dp))
 
             // —— Строки-действия (заменяют попап) ——
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = spacedBy(10.dp)) {
                 SyncActionRow(
                     model, Icons.Rounded.Download, copy.pullTitle, copy.pullSub, interactive,
                 ) { onAction(model.service, SyncCardAction.PULL) }

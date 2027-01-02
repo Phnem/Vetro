@@ -1,8 +1,13 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.BrandLightGray
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.redesign.RedesignSearchResultCard
 import com.example.myapplication.ui.shared.LocalNewDesign
-import com.example.myapplication.ui.shared.theme.BrandLightGray
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,16 +22,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -276,8 +277,8 @@ fun ApiSearchResultCard(
                     if (state.genres.isNotEmpty()) {
                         FlowRow(
                             modifier = Modifier.padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = spacedBy(4.dp),
+                            verticalArrangement = spacedBy(4.dp),
                             maxLines = 1
                         ) {
                             state.genres.forEach { genre ->
@@ -357,7 +358,7 @@ fun ApiSearchResultCard(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = spacedBy(6.dp)
                         ) {
                             Icon(
                                 imageVector = if (state.isAdded) HeroCheck else Icons.Default.Add,

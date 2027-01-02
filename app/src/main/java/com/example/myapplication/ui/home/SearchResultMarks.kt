@@ -1,7 +1,7 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.Text
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier

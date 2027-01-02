@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.components.pulltorefresh
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.BrandOrangeBright
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,8 +19,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.ui.shared.theme.BrandOrange
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max

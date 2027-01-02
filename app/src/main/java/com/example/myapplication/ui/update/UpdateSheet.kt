@@ -1,5 +1,12 @@
 package com.example.myapplication.ui.update
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.StatusSuccess
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import com.example.myapplication.ui.redesign.Redesign
@@ -26,11 +33,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -41,9 +46,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -71,11 +74,9 @@ import com.example.myapplication.manga.translate.DownloadFormat
 import com.example.myapplication.network.AppLanguage
 import com.example.myapplication.ui.shared.components.ProgressRing
 import com.example.myapplication.ui.shared.components.RingTone
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
-import com.example.myapplication.ui.shared.theme.StatusSuccess
 import com.example.myapplication.update.ApkVerifier
 import com.example.myapplication.update.AppUpdateManager
 import com.example.myapplication.update.UpdateFailure
@@ -150,7 +151,7 @@ fun UpdateSheet(language: AppLanguage, manual: Boolean, onDismiss: () -> Unit) {
             .navigationBarsPadding()
             .padding(bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = spacedBy(14.dp),
     ) {
         AnimatedContent(
             targetState = face.title to face.body,
@@ -159,7 +160,7 @@ fun UpdateSheet(language: AppLanguage, manual: Boolean, onDismiss: () -> Unit) {
             },
             label = "updateHeader",
         ) { (title, body) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = spacedBy(6.dp)) {
                 Text(
                     text = title,
                     fontFamily = SnProFamily,
@@ -316,7 +317,7 @@ private fun VersionsCard(strings: UpdateStrings, installed: String, latest: Stri
             .clip(RoundedCornerShape(18.dp))
             .background(if (LocalNewDesign.current) Redesign.surface(isAppInDarkTheme()) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             VersionColumn(strings.installedLabel, installed, Modifier.weight(1f))
@@ -444,7 +445,7 @@ private fun SecurityCard(strings: UpdateStrings, fingerprint: String?) {
             .clip(RoundedCornerShape(18.dp))
             .background(if (LocalNewDesign.current) Redesign.surface(isAppInDarkTheme()) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Shield, contentDescription = null, tint = StatusSuccess, modifier = Modifier.size(20.dp))
@@ -488,7 +489,7 @@ private fun Actions(
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = spacedBy(4.dp),
     ) {
         when (state) {
             UpdateState.Unavailable -> {

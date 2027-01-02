@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.redesign.RedesignContactSheet
 import com.example.myapplication.ui.shared.LocalNewDesign
 import com.example.myapplication.ui.shared.theme.BrandDeepRed
@@ -26,7 +30,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -105,10 +108,10 @@ fun ContactSheet(
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
             .padding(top = IosDesign.SheetContentTop, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = spacedBy(20.dp)
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = spacedBy(4.dp)
         ) {
             Text(
                 text = strings.contactTitle,
@@ -129,7 +132,7 @@ fun ContactSheet(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = spacedBy(16.dp)
         ) {
             ContactActionCard(
                 iconId = R.drawable.ic_github,

@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.redesign.softSurface
 import com.example.myapplication.ui.redesign.SheetRowCard
 import com.example.myapplication.ui.redesign.SheetHeader
@@ -42,19 +46,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -89,7 +90,7 @@ internal fun SettingsPanelColumn(
                 .padding(horizontal = 20.dp, vertical = 12.dp)
                 // Нижнюю панель отступает сама шторка; здесь нужен только отступ под клавиатуру.
                 .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = spacedBy(14.dp),
             content = content,
         )
     }
@@ -150,7 +151,7 @@ internal fun PanelCard(
     if (LocalNewDesign.current) {
         Column(
             modifier = modifier.fillMaxWidth().softSurface(isAppInDarkTheme()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = spacedBy(12.dp),
             content = content,
         )
         return
@@ -162,7 +163,7 @@ internal fun PanelCard(
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = spacedBy(12.dp),
             content = content,
         )
     }
@@ -219,7 +220,7 @@ internal fun PanelRowCard(
         ) {
             leading()
             Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = spacedBy(2.dp)) {
                 Text(title, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold)
                 if (summary != null) {
                     Text(

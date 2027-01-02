@@ -1,5 +1,13 @@
 package com.example.myapplication.ui.redesign
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.design.isNext
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -7,7 +15,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -25,10 +31,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -162,13 +165,13 @@ private fun CountPillRow(
             .horizontalScroll(scroll)
             .padding(horizontal = Redesign.ScreenInset)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = spacedBy(8.dp),
     ) {
         options.forEach { option ->
             val active = option.type == selected
             val fill by animateColorAsState(
                 targetValue = when {
-                    active -> if (isDark) Color.White else Color.Black
+                    active -> (if (isDark) Color.White else Color.Black).orNext(isDark) { this.active }
                     else -> Redesign.inset(isDark)
                 },
                 animationSpec = MotionTokens.tweenFast(),
@@ -176,7 +179,7 @@ private fun CountPillRow(
             )
             val content by animateColorAsState(
                 targetValue = when {
-                    active -> if (isDark) Color.Black else Color.White
+                    active -> (if (isDark) Color.Black else Color.White).orNext(isDark) { ink }
                     else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
                 },
                 animationSpec = MotionTokens.tweenFast(),
@@ -244,14 +247,14 @@ internal fun ContinueStrip(
             state = state,
             flingBehavior = IosScroll.flingBehavior(),
             contentPadding = PaddingValues(horizontal = Redesign.ScreenInset),
-            horizontalArrangement = Arrangement.spacedBy(Redesign.Gap),
+            horizontalArrangement = spacedBy(Redesign.Gap),
             modifier = Modifier
                 .fillMaxWidth()
                 .nestedScroll(rememberRowSwipeGuard { state.canScrollForward || state.canScrollBackward })
                 .testTag("redesign_continue_strip"),
         ) {
-            items(items, key = { it.anime.id }, contentType = { "continue" }) { entry ->
-                ContinueCard(cardState(entry.anime), entry.progress, strings, isDark, Modifier.animateItem()) { onOpen(entry.anime) }
+            itemsIndexed(items, key = { _, it -> it.anime.id }, contentType = { _, _ -> "continue" }) { index, entry ->
+                ContinueCard(cardState(entry.anime), entry.progress, strings, isDark, index == 0, Modifier.animateItem()) { onOpen(entry.anime) }
             }
         }
     }
@@ -263,6 +266,8 @@ private fun ContinueCard(
     progress: AiringCardInfo,
     strings: RedesignStrings,
     isDark: Boolean,
+    /** Последнее начатое: его кнопка — главное действие главной, единственное место цвета Main 100 на экране. */
+    lead: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
@@ -298,9 +303,9 @@ private fun ContinueCard(
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(8.dp)
-                    .size(34.dp)
+                    .size(if (isNext) 40.dp else 34.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f)),
+                    .background(Color.Black.copy(alpha = 0.55f).orNext(isDark) { if (lead) action else Color.Black.copy(alpha = 0.55f) }),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -308,7 +313,7 @@ private fun ContinueCard(
                         if (state.mediaType == MediaType.MANGA) R.drawable.ph_book_open else R.drawable.ph_play_fill,
                     ),
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = Color.White.orNext(isDark) { if (lead) onAction else Color.White },
                     modifier = Modifier.size(16.dp),
                 )
             }

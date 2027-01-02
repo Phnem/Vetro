@@ -1,5 +1,12 @@
 package com.example.myapplication.ui.calendar
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.centeredContent
 import com.example.myapplication.ui.shared.components.extendUnderGrabber
 import androidx.activity.compose.BackHandler
@@ -54,19 +61,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -100,7 +103,6 @@ import com.example.myapplication.ui.shared.components.GrabberHandle
 import com.example.myapplication.ui.shared.components.MotionBottomSheet
 import com.example.myapplication.ui.shared.components.rememberIosSheetSwipe
 import com.example.myapplication.ui.shared.fluidClickable
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.theme.OverlayThemeTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
@@ -437,7 +439,7 @@ private fun CollapsingMonthGrid(
                         }
                     },
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                Column(verticalArrangement = spacedBy(gap)) {
                     for (week in 0 until 6) {
                         val isSelectedRow = week == selectedRow
                         Row(
@@ -446,7 +448,7 @@ private fun CollapsingMonthGrid(
                                 .graphicsLayer {
                                     if (!isSelectedRow) alpha = (1f - collapse() * 1.6f).coerceIn(0f, 1f)
                                 },
-                            horizontalArrangement = Arrangement.spacedBy(gap),
+                            horizontalArrangement = spacedBy(gap),
                         ) {
                             for (d in 0 until 7) {
                                 val date = start.plusDays((week * 7 + d).toLong())
@@ -496,7 +498,7 @@ private fun CollapsingMonthGrid(
                     Modifier
                         .size(width = 36.dp, height = 5.dp)
                         .clip(SquircleShape(2.5.dp, smoothing = 0.3f))
-                        .background((if (isDark) Color.White else Color.Black).copy(alpha = 0.28f)),
+                        .background((if (isDark) Color.White else Color.Black).orNext(isDark) { ink }.copy(alpha = 0.28f)),
                 )
             }
         }
@@ -540,7 +542,7 @@ private fun DayCards(
             )
             return@Column
         }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = spacedBy(12.dp)) {
             items.groupBy { it.animeId }.values.sortedBy { it.first().title }.forEach { group ->
                 val release = group.first()
                 val anime = titleOf(release.animeId)
@@ -647,9 +649,9 @@ internal fun MonthGrid(
     val first = month.atDay(1)
     val start = first.minusDays((first.dayOfWeek.value - 1).toLong())
     // На широком экране ячейки росли вместе с шириной, и сетка не помещалась по высоте.
-    Column(Modifier.centeredContent(520.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.centeredContent(520.dp), verticalArrangement = spacedBy(4.dp)) {
         for (week in 0 until 6) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = spacedBy(4.dp)) {
                 for (d in 0 until 7) {
                     val date = start.plusDays((week * 7 + d).toLong())
                     DayCell(

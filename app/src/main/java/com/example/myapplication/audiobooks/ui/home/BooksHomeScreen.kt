@@ -1,5 +1,16 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.graphics.SolidColor
+import com.example.myapplication.ui.design.TravelsWith
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.design.isNext
 import com.example.myapplication.ui.redesign.tactile
 import com.example.myapplication.ui.redesign.Redesign
@@ -9,7 +20,6 @@ import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import androidx.compose.ui.unit.toSize
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
-import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -25,14 +35,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -45,9 +53,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -86,7 +92,6 @@ import com.example.myapplication.audiobooks.data.CachedBook
 import com.example.myapplication.audiobooks.data.ContinueItem
 import com.example.myapplication.audiobooks.ui.getAudiobookStrings
 import com.example.myapplication.network.AppLanguage
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.theme.MotionTokens
@@ -215,7 +220,7 @@ fun BooksHomeScreen(
     Box(
         modifier
             .fillMaxSize()
-            .background(background)
+            .background(if (isNext) SolidColor(Color.Transparent) else background)
             .onPlaced { morph.root = it },
     ) {
         HomeList(
@@ -300,13 +305,16 @@ private fun HomeList(
     onAddFolder: () -> Unit,
     importing: Boolean = false,
 ) {
-    val ink = if (isDark) Color.White else Color(0xFF111111)
+    val ink = (if (isDark) Color.White else Color(0xFF111111)).orNext(isDark) { ink }
     val now = remember(shelves) { System.currentTimeMillis() }
     val freshAfter = remember(continueItems) { System.currentTimeMillis() - NOW_PLAYING_TTL_MS }
+    val list = rememberLazyListState()
+    TravelsWith(list)
     LazyColumn(
+        state = list,
         flingBehavior = IosScroll.flingBehavior(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomInset + 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = spacedBy(14.dp),
         modifier = Modifier
             .fillMaxSize()
             // Список под раскрытой полкой гаснет; при закрытии возвращается раньше (с 65% пути), чтобы
@@ -636,7 +644,7 @@ internal fun RoundIconButton(
         Icon(
             painter = painterResource(icon),
             contentDescription = null,
-            tint = if (isDark) Color.White else Color(0xFF111111),
+            tint = (if (isDark) Color.White else Color(0xFF111111)).orNext(isDark) { ink },
             modifier = Modifier.size(22.dp),
         )
     }

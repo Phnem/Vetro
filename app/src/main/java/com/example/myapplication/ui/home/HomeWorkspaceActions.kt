@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -14,10 +18,8 @@ import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.HeroiconsRectangleStack
 import com.example.myapplication.data.models.UiStrings
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.BrandDeepRed
 
 /** Что делает средняя кнопка верхнего дока. */
@@ -78,7 +79,7 @@ fun WorkspaceSortNotificationActions(
     val iconTint = if (isAppInDarkTheme()) Color.White else MaterialTheme.colorScheme.onSurface
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(0.dp),
+        horizontalArrangement = spacedBy(0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val sortModifier = if (useDockSizing) {

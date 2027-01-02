@@ -1,5 +1,9 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.redesign.SoftPill
 import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.animation.core.MutableTransitionState
@@ -9,10 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +57,7 @@ internal fun BookSheet(
     val current = shown ?: return
     if (!visible.currentState && !visible.targetState) return
 
-    val ink = if (isDark) Color.White else Color(0xFF111111)
+    val ink = (if (isDark) Color.White else Color(0xFF111111)).orNext(isDark) { ink }
     MotionBottomSheet(
         visibleState = visible,
         onDismiss = onDismiss,
@@ -76,7 +78,7 @@ internal fun BookSheet(
                         Text(current.narrators.joinToString(", "), color = ink.copy(alpha = 0.55f), fontFamily = SnProFamily, fontSize = 13.sp)
                     }
                     if (LocalNewDesign.current) {
-                        Column(Modifier.padding(top = 12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.padding(top = 12.dp), verticalArrangement = spacedBy(6.dp)) {
                             current.durationSec?.let {
                                 SoftPill(strings.duration(it), isDark, icon = androidx.compose.ui.res.painterResource(com.phnem.vetro.R.drawable.ph_clock))
                             }

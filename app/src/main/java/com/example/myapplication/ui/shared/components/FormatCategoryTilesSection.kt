@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.data.local.ContentSection
 import com.example.myapplication.data.local.ContentSections
 import androidx.compose.animation.AnimatedVisibility
@@ -19,15 +24,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape as FoundationCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -125,7 +128,7 @@ fun FormatCategoryTilesWithGenres(
             GenreCategoryData("Series", strings.genreSeries, seriesGenres, OverlayThemeTokens.AccentGreen)
         } else null,
         if (shows("Games", ContentSection.GAMES)) {
-            GenreCategoryData("Games", tileLabels.getValue("Games"), gameGenres, com.example.myapplication.ui.shared.theme.BrandSand)
+            GenreCategoryData("Games", tileLabels.getValue("Games"), gameGenres, com.example.myapplication.ui.design.BrandSand)
         } else null,
     )
 
@@ -139,7 +142,7 @@ fun FormatCategoryTilesWithGenres(
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = spacedBy(10.dp),
             verticalAlignment = Alignment.Top
         ) {
             categories.forEach { catData ->
@@ -212,8 +215,8 @@ fun FormatCategoryTilesWithGenres(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = spacedBy(8.dp),
+                    verticalArrangement = spacedBy(8.dp)
                 ) {
                     catData.genres.forEach { genreDef ->
                         val isSelected = selectedTags.contains(genreDef.id)
@@ -277,7 +280,7 @@ fun FormatCategoryGenreChip(
             )
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = spacedBy(8.dp)
     ) {
         if (selected) {
             Icon(
@@ -307,7 +310,7 @@ fun FormatCategoryTile(
     useAccentIcon: Boolean,
     selectedCount: Int,
     isDark: Boolean,
-    tileShape: RoundedCornerShape,
+    tileShape: FoundationCornerShape,
     tileBg: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

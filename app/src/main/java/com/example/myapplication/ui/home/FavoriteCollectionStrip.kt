@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.home
 
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.components.RollingNumberText
 
 import androidx.compose.foundation.background
@@ -9,18 +14,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -54,7 +55,7 @@ internal fun FavoriteCollectionStrip(
 ) {
     if (favorites.isEmpty()) return
     val newDesign = LocalNewDesign.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier, verticalArrangement = spacedBy(14.dp)) {
         if (newDesign) SoftSectionTitle(
             text = if (language == AppLanguage.RU) "Избранное" else "Favorite",
             count = favorites.size,
@@ -85,7 +86,7 @@ internal fun FavoriteCollectionStrip(
                 flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(),
                 modifier = Modifier.fillMaxWidth().testTag("favorite_collection_strip"),
                 contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = spacedBy(12.dp),
             ) {
                 itemsIndexed(favorites, key = { _, anime -> anime.id }, contentType = { _, _ -> "favorite" }) { index, anime ->
                     val placement = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
@@ -151,7 +152,7 @@ internal fun FavoriteCollectionCard(
         )
         Column(
             modifier = Modifier.align(Alignment.BottomStart).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+            verticalArrangement = spacedBy(7.dp),
         ) {
             Text(
                 text = state.title,

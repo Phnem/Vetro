@@ -1,5 +1,11 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.runtime.mutableIntStateOf
 import android.os.Bundle
 import androidx.compose.animation.core.MutableTransitionState
@@ -13,7 +19,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,9 +34,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -62,7 +64,6 @@ import com.example.myapplication.audiobooks.domain.timeline.BookTimeline
 import com.example.myapplication.audiobooks.playback.AudiobookSessionCommands
 import com.example.myapplication.ui.shared.components.IosSwitch
 import com.example.myapplication.ui.shared.components.MotionBottomSheet
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.SquircleCornerShape
 import com.example.myapplication.utils.Haptic
@@ -253,7 +254,7 @@ internal fun ColumnScope.SleepTimerSheetContent(
     Spacer(Modifier.height(16.dp))
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = spacedBy(8.dp),
     ) {
         // До конца главы — пересчитываем остаток главы в минуты прослушивания с учётом скорости.
         val book = state.book
@@ -312,7 +313,7 @@ internal fun ColumnScope.SpeedSheetContent(state: AudiobookPlayerState, strings:
         onSelected = { controller.setPlaybackSpeed(MIN_SPEED + it * SPEED_STEP) },
     )
     Spacer(Modifier.height(18.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = spacedBy(8.dp)) {
         listOf(0.8f, 1f, 1.25f, 1.5f, 2f).forEach { preset ->
             Pill(formatSpeed(preset), selected = kotlin.math.abs(speed - preset) < 0.01f) {
                 controller.setPlaybackSpeed(preset)
@@ -346,7 +347,7 @@ private fun SkipSilenceLevels(
         Text(strings.skipSilence, color = Ink, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         Text(strings.skipSilenceHint, color = Muted, fontFamily = SnProFamily, fontSize = 12.sp)
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = spacedBy(6.dp)) {
             strings.skipSilenceLevels.forEachIndexed { index, label ->
                 val selected = state.skipSilenceLevel == index
                 Text(
@@ -404,13 +405,13 @@ internal fun ColumnScope.ChaptersSheetContent(
     Text(book.title, color = Ink, fontFamily = SnProFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp,
         maxLines = 2, overflow = TextOverflow.Ellipsis)
     Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = spacedBy(8.dp)) {
         MetaPill(strings.chapterCount(timeline.chapters.size))
         timeline.totalMs?.let { MetaPill(formatClock(it)) }
         if (book.narrator.isNotBlank()) MetaPill(book.narrator)
     }
     Spacer(Modifier.height(14.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = spacedBy(8.dp)) {
         Pill(strings.allChapters, selected = !onlyNotListened) { onlyNotListened = false }
         Pill(strings.notListened, selected = onlyNotListened) { onlyNotListened = true }
     }
@@ -422,7 +423,7 @@ internal fun ColumnScope.ChaptersSheetContent(
     LazyColumn(
         flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(),
         state = listState,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = spacedBy(3.dp),
         modifier = Modifier.heightIn(max = 460.dp),
     ) {
         itemsIndexed(chapters, key = { _, c -> c.value.index }) { i, (index, chapter) ->
@@ -554,7 +555,7 @@ internal fun ColumnScope.NarrationSheetContent(
     }
     if (model.options.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
-        LazyColumn(flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(), verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.heightIn(max = 460.dp)) {
+        LazyColumn(flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(), verticalArrangement = spacedBy(3.dp), modifier = Modifier.heightIn(max = 460.dp)) {
             itemsIndexed(model.options, key = { _, o -> o.key }) { i, option ->
                 Row(
                     Modifier
@@ -705,7 +706,7 @@ internal fun ColumnScope.MarkersSheetContent(
     SheetTitle(strings.markersTitle, trailing = markers.size.toString())
     Spacer(Modifier.height(14.dp))
     val timeline = state.timeline
-    LazyColumn(flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(), verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.heightIn(max = 460.dp)) {
+    LazyColumn(flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(), verticalArrangement = spacedBy(3.dp), modifier = Modifier.heightIn(max = 460.dp)) {
         itemsIndexed(markers, key = { _, m -> m.id }) { i, marker ->
             val chapter = timeline?.chapterAt(marker.globalMs)
             Row(

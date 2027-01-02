@@ -1,5 +1,13 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.BrandGreen
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -19,20 +27,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.StarHalf
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,8 +58,6 @@ import com.example.myapplication.reviews.Review
 import com.example.myapplication.reviews.ReviewSummary
 import com.example.myapplication.ui.shared.components.IosSwitch
 import com.example.myapplication.ui.shared.components.MotionBottomSheet
-import com.example.myapplication.ui.shared.theme.BrandGreen
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.utils.Haptic
@@ -179,7 +181,7 @@ private fun SummaryCard(summary: ReviewSummary, ru: Boolean, muted: Color, onBg:
             // Пары баллов сворачиваются в пять звёзд: десять строк на экране телефона — это уже таблица.
             val stars = List(5) { summary.histogram.getOrElse(it * 2) { 0 } + summary.histogram.getOrElse(it * 2 + 1) { 0 } }
             val peak = (stars.maxOrNull() ?: 0).coerceAtLeast(1)
-            Column(Modifier.width(132.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.width(132.dp), verticalArrangement = spacedBy(5.dp)) {
                 for (star in 5 downTo 1) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("$star", fontFamily = SnProFamily, fontSize = 12.sp, color = muted, modifier = Modifier.width(14.dp))
@@ -287,7 +289,7 @@ private fun ReviewCard(review: Review, ru: Boolean, isDark: Boolean, onBg: Color
                     fontFamily = SnProFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isDark) Color.White else Color.Black,
+                    color = (if (isDark) Color.White else Color.Black).orNext(isDark) { ink },
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(if (isDark) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.75f))
@@ -419,7 +421,7 @@ internal fun ShareReviewSheet(
                 IosSwitch(checked = spoiler, onCheckedChange = { spoiler = it })
             }
             Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (ru) "Нет" else "No",
                     fontFamily = SnProFamily,

@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.secret
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.StatusSuccess
 import com.example.myapplication.ui.design.isNext
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -29,9 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.MotionTokens
-import com.example.myapplication.ui.shared.theme.StatusSuccess
 
 /** Сторона квадрата, в координатах которого нарисован замок. */
 private const val LOCK_UNITS = 160f

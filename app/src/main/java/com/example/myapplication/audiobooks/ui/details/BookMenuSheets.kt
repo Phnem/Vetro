@@ -1,5 +1,12 @@
 package com.example.myapplication.audiobooks.ui.details
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.components.SpringyOutlinedField
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.background
@@ -8,7 +15,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -17,14 +23,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -32,10 +36,8 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,7 +62,6 @@ import coil3.request.crossfade
 import com.example.myapplication.audiobooks.data.BookPeopleOverrides
 import com.example.myapplication.audiobooks.ui.home.OrangeButton
 import com.example.myapplication.ui.shared.components.MotionBottomSheet
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.SnProFamily
 
 /** Шторка «Автор и чтец»: два поля и кнопка «поменять местами» между ними. */
@@ -105,7 +106,7 @@ internal fun BookPeopleSheet(
             }
             PeopleField(narrator, strings.narratorField) { narrator = it }
             Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     strings.cancel,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -206,13 +207,13 @@ internal fun BookCoverSheet(
                         flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(),
                         columns = GridCells.Fixed(3),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = spacedBy(10.dp),
+                        verticalArrangement = spacedBy(12.dp),
                     ) {
                         items(picker.items, key = { it.url }) { option ->
                             Column(
                                 Modifier.clickable(enabled = !picker.saving) { onPick(option.url) },
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = spacedBy(4.dp),
                             ) {
                                 AsyncImage(
                                     model = ImageRequest.Builder(LocalContext.current).data(option.url).crossfade(true).build(),

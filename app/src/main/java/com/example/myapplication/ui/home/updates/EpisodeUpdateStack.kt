@@ -1,6 +1,11 @@
 package com.example.myapplication.ui.home.updates
 
-import com.example.myapplication.ui.shared.theme.BrandOrange
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
 import androidx.compose.ui.util.lerp
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
@@ -30,17 +35,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -232,7 +233,7 @@ fun EpisodeUpdateStack(
     val isDark = isAppInDarkTheme()
 
     // iOS-палитра: брендовый оранжевый акцент, текст под цвет темы.
-    val onCard = if (isDark) Color.White else Color(0xFF1C1C1E)
+    val onCard = (if (isDark) Color.White else Color(0xFF1C1C1E)).orNext(isDark) { ink }
     val accent = BrandOrange
     val topMaterial = FrostedMaterials.notification()
     val stackedMaterial = FrostedMaterials.stackedNotification()

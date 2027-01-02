@@ -1,5 +1,11 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.utils.runSuspendCatching
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.ui.shared.mininotif.MiniNotifKind
@@ -43,14 +49,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
@@ -119,7 +122,6 @@ import com.example.myapplication.audiobooks.playback.AudiobookPlaybackService
 import com.example.myapplication.audiobooks.playback.AudiobookSessionCommands
 import com.example.myapplication.audiobooks.data.AudiobookRepository.Companion.normalize
 import com.example.myapplication.network.AppLanguage
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.utils.Haptic
@@ -705,7 +707,7 @@ private fun MiniPlayerContent(
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val surface = if (dark) Color(0xFF1C1C1E) else Color.White
-    val ink = if (dark) Color.White else Color.Black
+    val ink = (if (dark) Color.White else Color.Black).orNext(dark) { ink }
     val onInk = if (dark) Color.Black else Color.White
     // Живая «волна»: каждый столбик показывает громкость книги в своей точке вокруг «сейчас» на гладкой
     // кривой, которую AudioLevelMeter достраивает по отсчётам с самого аудиовыхода плеера (слева недавнее,
@@ -969,7 +971,7 @@ private fun FullPlayerContent(
                 SkipButton(backdrop, R.drawable.ph_arrow_clockwise, "30", strings.forward30, interactive) { state.seekForward() }
             }
             Spacer(Modifier.height(24.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = spacedBy(10.dp)) {
                 PlayerTile(backdrop, strings.speed, interactive, Modifier.weight(1f), onClick = { onSheet(PlayerSheet.SPEED) }) {
                     // Скорость по умолчанию (1×) — белая, изменённая — оранжевая.
                     Text(formatSpeed(book.speed), color = if (kotlin.math.abs(book.speed - 1f) > 0.01f) BrandOrange else Color.White,

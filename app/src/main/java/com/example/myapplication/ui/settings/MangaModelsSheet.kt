@@ -1,5 +1,12 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.StatusSuccess
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.ui.redesign.Redesign
 import com.example.myapplication.ui.shared.LocalNewDesign
@@ -31,20 +38,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,11 +84,9 @@ import com.example.myapplication.manga.translate.ModelsState
 import com.example.myapplication.manga.translate.TranslationModels
 import com.example.myapplication.manga.translate.mangaTranslateStrings
 import com.example.myapplication.network.AppLanguage
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
-import com.example.myapplication.ui.shared.theme.StatusSuccess
 import com.example.myapplication.utils.Haptic
 import com.example.myapplication.utils.performHaptic
 import kotlinx.coroutines.delay
@@ -149,7 +150,7 @@ fun MangaModelsSheet(language: AppLanguage, onDismiss: () -> Unit) {
             .padding(horizontal = 20.dp)
             .padding(top = IosDesign.SheetContentTop, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = spacedBy(14.dp),
     ) {
         AnimatedContent(
             targetState = phase,
@@ -163,7 +164,7 @@ fun MangaModelsSheet(language: AppLanguage, onDismiss: () -> Unit) {
                 Phase.Failed -> strings.failedTitle to strings.failedBody
                 else -> strings.sheetTitle to strings.sheetBody
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = spacedBy(6.dp)) {
                 Text(
                     text = title,
                     fontFamily = SnProFamily,
@@ -460,7 +461,7 @@ private fun Actions(
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = spacedBy(4.dp),
     ) {
         when (phase) {
             Phase.Preparing, Phase.Downloading -> {

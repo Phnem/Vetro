@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.mininotif
 
+import com.example.myapplication.ui.design.BrandGreen
+import com.example.myapplication.ui.design.BrandOrange
 import android.graphics.Path
 import android.graphics.RectF
 import android.os.Build
@@ -7,8 +9,6 @@ import android.view.View
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import com.example.myapplication.ui.shared.theme.BrandDeepRed
-import com.example.myapplication.ui.shared.theme.BrandGreen
-import com.example.myapplication.ui.shared.theme.BrandOrange
 
 /** Геометрия острова в пикселях. Вертикальное положение задаёт [MiniNotifHost] по системным отступам. */
 internal data class IslandFrame(

@@ -1,5 +1,12 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.StatusSuccess
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.design.isNext
 import com.example.myapplication.ui.shared.theme.LightPalette
 import androidx.compose.runtime.collectAsState
@@ -10,7 +17,6 @@ import com.example.myapplication.media.download.overallDownloadPercent
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
 import com.example.myapplication.ui.shared.mininotif.WittyLoading
 import com.example.myapplication.ui.shared.components.RollingNumberText
-import com.example.myapplication.ui.shared.theme.StatusSuccess
 import com.example.myapplication.ui.shared.theme.IosScroll
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -32,14 +38,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -52,7 +56,6 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.zIndex
 import com.example.myapplication.ui.shared.components.rememberSectionReveal
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -68,10 +71,8 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -508,8 +509,8 @@ private fun SeasonMenuHeader(
         Spacer(Modifier.height(11.dp))
         // «0 сезонов, 0 эп.» у анонса ничего не сообщает — вместо чипов стоит пояснение ниже.
         if (seasonCount > 0) FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = spacedBy(8.dp),
+            verticalArrangement = spacedBy(8.dp),
         ) {
             HeaderMetaChip(
                 text = if (ru) {
@@ -953,8 +954,8 @@ private fun EpisodeRow(
             )
             Spacer(Modifier.height(6.dp))
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = spacedBy(5.dp),
+                verticalArrangement = spacedBy(4.dp),
             ) {
                 EpisodeMetaChip(
                     text = "E${episodeNumber.toString().padStart(3, '0')}",

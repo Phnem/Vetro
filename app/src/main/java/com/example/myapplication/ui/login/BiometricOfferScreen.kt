@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.login
 
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
 import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricPrompt
@@ -11,11 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,7 +63,7 @@ fun BiometricOfferScreen(
 ) {
     val context = LocalContext.current
     val isDark = isAppInDarkTheme()
-    val ink = if (isDark) Color.White else Color(0xFF1B100D)
+    val ink = (if (isDark) Color.White else Color(0xFF1B100D)).orNext(isDark) { ink }
     var phase by remember { mutableStateOf(AddPillPhase.Idle) }
 
     // «Назад» здесь равно отказу: возвращаться на вход незачем, пользователь уже вошёл.

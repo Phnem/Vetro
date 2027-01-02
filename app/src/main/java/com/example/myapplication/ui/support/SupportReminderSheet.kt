@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.support
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -21,12 +26,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -40,7 +42,6 @@ import androidx.compose.ui.unit.sp
 import com.example.myapplication.network.AppLanguage
 import com.example.myapplication.support.SupportOffer
 import com.example.myapplication.support.SupportOption
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
@@ -74,13 +75,13 @@ fun SupportReminderSheet(
             .navigationBarsPadding()
             .padding(bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = spacedBy(14.dp),
     ) {
         SupportMascot(offer, visible, manager, Modifier.fillMaxWidth().height(220.dp))
         Column(
             modifier = Modifier.padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = spacedBy(6.dp),
         ) {
             Text(
                 text = strings.title,
@@ -102,7 +103,7 @@ fun SupportReminderSheet(
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = spacedBy(8.dp),
         ) {
             if (donate) FilledButton(strings.donate, BrandOrange, Color.White, onDonate)
             if (github) {

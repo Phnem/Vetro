@@ -1,5 +1,12 @@
 package com.example.myapplication.ui.login
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.centeredContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -26,20 +33,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mail
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +77,6 @@ import com.example.myapplication.ui.shared.fluidClickable
 import com.example.myapplication.ui.shared.mascot.LoginMascot
 import com.example.myapplication.ui.shared.mascot.PeekAspect
 import com.example.myapplication.ui.shared.mascot.PeekSeatFraction
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.utils.WelcomeStrings
@@ -101,7 +103,7 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     var passwordFocused by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    val ink = if (isDark) Color.White else Color(0xFF1B100D)
+    val ink = (if (isDark) Color.White else Color(0xFF1B100D)).orNext(isDark) { ink }
 
     fun leaveEmail() {
         focus.clearFocus()
@@ -148,7 +150,7 @@ fun LoginScreen(
                     Column(
                         Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = spacedBy(12.dp),
                     ) {
                         if (!form) {
                             ProviderPill(
@@ -268,7 +270,7 @@ private fun TitleWithMascot(covered: Boolean, isDark: Boolean, compact: Boolean)
     val overlap = mascotHeight * (1f - PeekSeatFraction) - 4.dp
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(-overlap),
+        verticalArrangement = spacedBy(-overlap),
     ) {
         // Сдвиг вправо: маскот сидит на конце слова, и свешенные ноги не закрывают «O».
         LoginMascot(
@@ -345,7 +347,7 @@ private fun ProviderPill(
             .background(container)
             .border(1.dp, outline, CircleShape),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = spacedBy(10.dp, Alignment.CenterHorizontally),
     ) {
         icon?.invoke()
         Text(

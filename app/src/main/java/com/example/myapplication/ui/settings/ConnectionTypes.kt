@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -24,7 +26,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -358,7 +359,7 @@ private fun VetroPackagePage(host: ConnectionHost) {
         Text(text = reason, color = MaterialTheme.colorScheme.error, fontFamily = SnProFamily)
     }
     val uriHandler = LocalUriHandler.current
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(horizontalArrangement = spacedBy(10.dp)) {
         OutlinedButton(
             onClick = { runCatching { uriHandler.openUri(COMMUNITY_SOURCES_URL) } },
             shape = SquircleShape(18.dp),
@@ -387,7 +388,7 @@ private fun VetroPackagePage(host: ConnectionHost) {
     state.installError?.let { reason ->
         Text(text = reason, color = MaterialTheme.colorScheme.error, fontFamily = SnProFamily)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(horizontalArrangement = spacedBy(10.dp)) {
         Button(
             onClick = {
                 host.viewModel.installCustomSource(input)
@@ -420,7 +421,7 @@ private fun InstalledList(host: ConnectionHost, family: CustomSourceFamily) {
     if (list.isEmpty()) return
     Spacer(Modifier.height(4.dp))
     SectionLabel(if (host.ru) "Подключено" else "Connected")
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = spacedBy(10.dp)) {
         list.forEach { source ->
             CustomSourceRow(
                 source = source,
@@ -445,7 +446,7 @@ internal fun PackageReviewSection(host: ConnectionHost) {
     if (previews.isEmpty()) return
     if (previews.size > 1) {
         SectionLabel(if (ru) "Пакетов на проверке: ${previews.size}" else "Packages to review: ${previews.size}")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = spacedBy(10.dp)) {
             Button(
                 onClick = host.viewModel::confirmAllPackages,
                 enabled = !state.isInstalling,

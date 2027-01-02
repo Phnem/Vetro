@@ -1,11 +1,16 @@
 package com.example.myapplication.ui.home
 
-import com.example.myapplication.ui.shared.theme.BrandSand
+import com.example.myapplication.ui.design.BrandLightGray
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.BrandOrangeBright
+import com.example.myapplication.ui.design.BrandSand
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.mascot.MascotEmptyState
 import com.example.myapplication.ui.shared.mascot.MascotScene
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
-import com.example.myapplication.ui.shared.theme.BrandOrange
-import com.example.myapplication.ui.shared.theme.BrandLightGray
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -15,7 +20,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -204,12 +208,12 @@ fun AnimeListActionMenu(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = spacedBy(20.dp)
     ) {
         // --- БЛОК 1: УВЕЛИЧЕННОЕ ПРЕВЬЮ И ИНФО ---
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = spacedBy(16.dp),
             verticalAlignment = Alignment.Top
         ) {
             AsyncImage(
@@ -223,7 +227,7 @@ fun AnimeListActionMenu(
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = spacedBy(8.dp)
             ) {
                 Text(
                     text = state.title,
@@ -255,7 +259,7 @@ fun AnimeListActionMenu(
         // --- БЛОК 2: ДВЕ КНОПКИ — подтверждение + отмена (только обводка) ---
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = spacedBy(12.dp)
         ) {
             Button(
                 onClick = { onEvent(AnimeMenuEvent.OnConfirm) },
@@ -519,7 +523,7 @@ fun CloudSyncPill(
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = spacedBy(10.dp),
             ) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),

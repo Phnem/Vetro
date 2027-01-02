@@ -1,5 +1,11 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,15 +17,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +58,6 @@ import com.example.myapplication.ui.redesign.softSurface
 import com.example.myapplication.ui.redesign.tactile
 import com.example.myapplication.ui.shared.components.IosSwitch
 import com.example.myapplication.ui.shared.components.SpringyBasicTextField
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.example.myapplication.utils.ByokStrings
@@ -121,7 +122,7 @@ private fun CardTitle(text: String, modifier: Modifier = Modifier) {
 private fun StepCard(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().softSurface(isAppInDarkTheme()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = spacedBy(14.dp),
     ) { content() }
 }
 
@@ -234,7 +235,7 @@ internal fun ProviderStep(uiState: AiConnectUiState, viewModel: AiConnectViewMod
     val shown = list.filter { spec ->
         needle.isEmpty() || spec.displayName.contains(needle, true) || spec.aliases.any { it.contains(needle, true) }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(Redesign.Gap)) {
+    Column(verticalArrangement = spacedBy(Redesign.Gap)) {
         shown.forEach { spec ->
             SheetRowCard(
                 title = spec.displayName,
@@ -262,7 +263,7 @@ internal fun AddressStep(uiState: AiConnectUiState, viewModel: AiConnectViewMode
     val spec = uiState.selected ?: return
     val own = remember(ru) { StepStrings(ru) }
     StepCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacedBy(14.dp)) {
             LetterTile(spec.displayName)
             Column(Modifier.weight(1f)) {
                 CardTitle(spec.displayName)
@@ -271,7 +272,7 @@ internal fun AddressStep(uiState: AiConnectUiState, viewModel: AiConnectViewMode
         }
         if (spec.needsRegion) {
             Muted(byok.regionLabel)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = spacedBy(8.dp), verticalArrangement = spacedBy(8.dp)) {
                 spec.regions.keys.forEach { region ->
                     ChoiceChip(region, selected = uiState.region == region, onClick = { viewModel.setRegion(region) })
                 }
@@ -288,7 +289,7 @@ internal fun AddressStep(uiState: AiConnectUiState, viewModel: AiConnectViewMode
                 actions = KeyboardActions(onGo = { viewModel.confirmDetails() }),
             )
             uiState.problem?.let { Problem(problemText(it.kind, it.rejection, byok)) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacedBy(14.dp)) {
                 Text(
                     byok.localSwitch, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
                     fontFamily = SnProFamily, fontSize = 14.sp, lineHeight = 19.sp,
@@ -304,7 +305,7 @@ internal fun AddressStep(uiState: AiConnectUiState, viewModel: AiConnectViewMode
 
 @Composable
 private fun Problem(text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(R.drawable.ph_warning_fill), null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
         Muted(text, color = MaterialTheme.colorScheme.error)
     }
@@ -313,7 +314,7 @@ private fun Problem(text: String) {
 @Composable
 internal fun CheckingStep(uiState: AiConnectUiState, byok: ByokStrings) {
     StepCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacedBy(14.dp)) {
             Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(28.dp), color = BrandOrange, strokeWidth = 3.dp)
             }
@@ -336,7 +337,7 @@ internal fun ModelStep(uiState: AiConnectUiState, viewModel: AiConnectViewModel,
         else -> MaterialTheme.colorScheme.error
     }
     StepCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacedBy(14.dp)) {
             Box(Modifier.size(44.dp).clip(Redesign.InnerShape).background(tone.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                 Icon(
                     painterResource(if (tone == ByokSuccess) R.drawable.ph_check else R.drawable.ph_warning_fill),
@@ -367,7 +368,7 @@ internal fun ModelStep(uiState: AiConnectUiState, viewModel: AiConnectViewModel,
     // Выбранная модель и кнопка стоят над списком: под сорока строками их никто не находил.
     val current = uiState.models.firstOrNull { it.id == uiState.selectedModelId }
     StepCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacedBy(14.dp)) {
             LetterTile(current?.let(::shortName) ?: "?", active = current != null)
             Column(Modifier.weight(1f)) {
                 Muted(own.modelInUse)
@@ -383,12 +384,12 @@ internal fun ModelStep(uiState: AiConnectUiState, viewModel: AiConnectViewModel,
         uiState.models.filter { query.isEmpty() || it.id.contains(query, true) || it.name.contains(query, true) }
     }
     val rest = found.filter { it.id != uiState.selectedModelId }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = spacedBy(4.dp)) {
         CardTitle(own.otherModels)
         Muted(own.tapHint)
     }
     StepField(uiState.modelQuery, viewModel::setModelQuery, byok.modelsFilter, own.clear)
-    Column(verticalArrangement = Arrangement.spacedBy(Redesign.Gap)) {
+    Column(verticalArrangement = spacedBy(Redesign.Gap)) {
         rest.take(MODELS_SHOWN).forEach { model -> ModelRow(model, own, isDark, !uiState.busy) { viewModel.pickModel(model.id) } }
     }
     if (rest.isEmpty()) Muted(own.nothing)
@@ -414,10 +415,10 @@ private fun ModelRow(model: ModelInfo, own: StepStrings, isDark: Boolean, enable
             .softSurface(isDark)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = spacedBy(14.dp),
     ) {
         LetterTile(shortName(model))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = spacedBy(3.dp)) {
             Text(
                 shortName(model), color = MaterialTheme.colorScheme.onSurface, fontFamily = SnProFamily,
                 fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -430,7 +431,7 @@ private fun ModelRow(model: ModelInfo, own: StepStrings, isDark: Boolean, enable
             if (facts.isNotEmpty()) {
                 FlowRow(
                     Modifier.padding(top = 3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = spacedBy(6.dp), verticalArrangement = spacedBy(6.dp),
                 ) { facts.forEach { SoftPill(it, isDark) } }
             }
         }

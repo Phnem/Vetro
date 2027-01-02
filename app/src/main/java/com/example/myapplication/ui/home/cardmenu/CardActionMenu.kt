@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home.cardmenu
 
+import com.example.myapplication.ui.design.orNext
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -68,7 +69,7 @@ internal fun CardActionMenuOverlay(
     onDeleteAnimationFinished: () -> Unit = {},
 ) {
     val isDark = isAppInDarkTheme()
-    val neutralTint = if (isDark) Color.White else Color(0xFF1C1C1E)
+    val neutralTint = (if (isDark) Color.White else Color(0xFF1C1C1E)).orNext(isDark) { ink }
     val actions = listOf(
         ActionMenuItem(
             icon = if (target.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,

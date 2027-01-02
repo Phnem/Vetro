@@ -1,5 +1,12 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.BrandOrangeBright
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -28,13 +35,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardOptions
@@ -54,12 +59,10 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -113,8 +116,6 @@ import com.example.myapplication.ui.shared.mascot.LoginMascot
 import com.example.myapplication.ui.shared.mascot.PeekAspect
 import com.example.myapplication.ui.shared.mascot.PeekSeatFraction
 import com.example.myapplication.ui.shared.mininotif.MiniNotif
-import com.example.myapplication.ui.shared.theme.BrandOrange
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
@@ -258,7 +259,7 @@ fun AiConnectSheet(
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)
                     // Нижнюю панель отступает сама шторка; здесь нужен только отступ под клавиатуру.
                     .imePadding(),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = spacedBy(14.dp),
             ) {
                 if (step == ConnectStep.CHOOSE || step == ConnectStep.DETAILS || step == ConnectStep.RESULT) {
                     SheetTitle(
@@ -357,7 +358,7 @@ private fun SheetTitle(
             )
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacedBy(12.dp)) {
         if (back) button()
         Text(
             text = title,
@@ -416,7 +417,7 @@ private fun InputStep(
                     .background(colors.surface)
                     .border(1.dp, colors.border, cardShape)
                     .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = spacedBy(12.dp),
             ) {
                 // Свободная полоса под ногами маскота, чтобы они не ложились на поле ввода.
                 Spacer(Modifier.height((legs - 26.dp).coerceAtLeast(0.dp)))
@@ -476,7 +477,7 @@ private fun InputStep(
                     .background(colors.group)
                     .border(1.dp, colors.border, groupShape)
                     .padding(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = spacedBy(6.dp),
             ) {
                 Column(Modifier.fillMaxWidth().clip(rowShape).background(colors.surface)) {
                     val turn by animateFloatAsState(
@@ -509,7 +510,7 @@ private fun InputStep(
                     ) {
                         Column(
                             modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = spacedBy(8.dp),
                         ) {
                             EndpointField(uiState.endpoint, viewModel::setEndpoint, viewModel::submit, colors)
                             Text(screen.ownNote, color = colors.muted, fontFamily = SnProFamily, fontSize = 11.sp, lineHeight = 15.sp)
@@ -550,7 +551,7 @@ private fun InputStep(
 
         Column(
             modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(0.52f).height(seatY).padding(start = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            verticalArrangement = spacedBy(8.dp, Alignment.CenterVertically),
         ) {
             Text(screen.helper, color = colors.soft, fontFamily = SnProFamily, fontSize = 14.sp, lineHeight = 19.sp)
             ProviderPill(
@@ -581,7 +582,7 @@ private fun ProviderPill(text: String, found: Boolean, colors: ByokColors, isDar
             .border(1.dp, if (found) ByokSuccess.copy(alpha = 0.35f) else colors.border, CircleShape)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = spacedBy(6.dp),
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(if (found) ByokSuccess else colors.muted))
         Text(
@@ -681,7 +682,7 @@ private fun EndpointField(value: String, onValueChange: (String) -> Unit, onSubm
             .border(if (focused) 1.5.dp else 1.dp, if (focused) BrandOrange else colors.borderStrong, shape)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = spacedBy(8.dp),
     ) {
         Text("URL", color = colors.muted, fontFamily = SnProFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -720,7 +721,7 @@ private fun OptionRow(
             .then(if (onClick != null) Modifier.fluidClickable(scaleDown = 0.98f, onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = spacedBy(12.dp),
     ) {
         ByokIconTile(icon, colors, tint = iconTint)
         Column(Modifier.weight(1f)) {
@@ -804,7 +805,7 @@ private fun DetailsStep(uiState: AiConnectUiState, viewModel: AiConnectViewModel
         Text(spec.displayName, fontFamily = SnProFamily, style = MaterialTheme.typography.titleMedium)
         if (spec.needsRegion) {
             Text(byok.regionLabel, fontFamily = SnProFamily, style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = spacedBy(8.dp)) {
                 spec.regions.keys.forEach { region ->
                     FilterChip(
                         selected = uiState.region == region,
@@ -823,7 +824,7 @@ private fun DetailsStep(uiState: AiConnectUiState, viewModel: AiConnectViewModel
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { viewModel.confirmDetails() }),
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacedBy(10.dp)) {
                 Switch(checked = uiState.allowLocal, onCheckedChange = viewModel::setAllowLocal)
                 Text(byok.localSwitch, fontFamily = SnProFamily, style = MaterialTheme.typography.bodySmall)
             }

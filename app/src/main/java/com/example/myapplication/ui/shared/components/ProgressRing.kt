@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.StatusSuccess
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.animation.animateColorAsState
@@ -33,9 +35,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.MotionTokens
-import com.example.myapplication.ui.shared.theme.StatusSuccess
 
 /** Цвет кольца: ход (бренд), успех (зелёный) и ошибка. */
 enum class RingTone { Active, Success, Error }

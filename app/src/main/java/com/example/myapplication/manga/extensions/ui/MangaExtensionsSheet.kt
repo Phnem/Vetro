@@ -1,19 +1,23 @@
 package com.example.myapplication.manga.extensions.ui
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.utils.runSuspendCatching
 import com.example.myapplication.ui.shared.components.SpringyBasicTextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,10 +29,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +57,6 @@ import com.example.myapplication.manga.extensions.MangaExtensionManager
 import com.example.myapplication.ui.shared.components.GrabberReservedTop
 import com.example.myapplication.ui.shared.components.IosSegmentedControl
 import com.example.myapplication.ui.shared.fluidClickable
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.IosScroll
 import com.example.myapplication.ui.shared.theme.SnProFamily
@@ -156,7 +157,7 @@ fun MangaExtensionsSheet(
     LazyColumn(
         flingBehavior = IosScroll.flingBehavior(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = GrabberReservedTop + 8.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = spacedBy(12.dp),
         modifier = Modifier
             .fillMaxSize()
             .navigationBarsPadding(),
@@ -198,7 +199,7 @@ fun MangaExtensionsSheet(
         }
 
         item(key = "filters") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = spacedBy(10.dp)) {
                 SearchField(ru = ru, value = query, isDark = isDark, onValueChange = { query = it })
                 IosSegmentedControl(
                     optionCount = 2,
@@ -306,7 +307,7 @@ private fun PrimaryAction(
     onInstall: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = spacedBy(8.dp)) {
         val loading = (!catalogReady && !catalogFailed) || bulk != null
         val done = catalogReady && recommended.isEmpty() && bulk == null
         val label = when {

@@ -1,8 +1,13 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,12 +35,9 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,7 +85,7 @@ fun IosSectionHeader(text: String, isDark: Boolean, modifier: Modifier = Modifie
     if (LocalNewDesign.current) {
         Text(
             text = text,
-            color = (if (isDark) Color.White else Color.Black).copy(alpha = 0.62f),
+            color = (if (isDark) Color.White else Color.Black).orNext(isDark) { ink }.copy(alpha = 0.62f),
             fontFamily = SnProFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 15.sp,
@@ -97,7 +99,7 @@ fun IosSectionHeader(text: String, isDark: Boolean, modifier: Modifier = Modifie
     }
     Text(
         text = text.uppercase(),
-        color = (if (isDark) Color.White else Color.Black).copy(alpha = 0.5f),
+        color = (if (isDark) Color.White else Color.Black).orNext(isDark) { ink }.copy(alpha = 0.5f),
         fontFamily = SnProFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
@@ -115,7 +117,7 @@ fun IosSectionHeader(text: String, isDark: Boolean, modifier: Modifier = Modifie
 fun IosSectionFooter(text: String, isDark: Boolean, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        color = (if (isDark) Color.White else Color.Black).copy(alpha = 0.5f),
+        color = (if (isDark) Color.White else Color.Black).orNext(isDark) { ink }.copy(alpha = 0.5f),
         fontFamily = SnProFamily,
         fontSize = 12.sp,
         lineHeight = 16.sp,
@@ -165,7 +167,7 @@ fun IosListGroup(
                 .clip(SquircleShape(IosDesign.GroupRadius))
                 .background(IosDesign.groupBackground(isDark))
                 .padding(IosDesign.GroupPadding),
-            verticalArrangement = Arrangement.spacedBy(IosDesign.GroupRowSpacing),
+            verticalArrangement = spacedBy(IosDesign.GroupRowSpacing),
         ) {
             val cardShape = SquircleShape(IosDesign.RadiusMd)
             rows.forEach { row ->
@@ -697,7 +699,7 @@ private fun IosSelectionCard(
 /** Радио-точка iOS с плавным заполнением: [progress] 0 (пустое кольцо) → 1 (залито акцентом). */
 @Composable
 private fun IosRadioDot(progress: Float, accent: Color, isDark: Boolean) {
-    val ringColor = (if (isDark) Color.White else Color.Black).copy(alpha = 0.22f * (1f - progress))
+    val ringColor = (if (isDark) Color.White else Color.Black).orNext(isDark) { ink }.copy(alpha = 0.22f * (1f - progress))
     Box(
         modifier = Modifier
             .size(24.dp)

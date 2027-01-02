@@ -1,5 +1,14 @@
 package com.example.myapplication.agent
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.StatusSuccess
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.design.isNext
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -22,7 +31,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.PaddingValues as LayoutPaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -32,20 +41,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,10 +75,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.MotionTokens
-import com.example.myapplication.ui.shared.theme.StatusSuccess
 import com.example.myapplication.ui.shared.theme.isAppInDarkTheme
 import com.phnem.vetro.R
 
@@ -90,7 +93,7 @@ internal class AgentPalette(val dark: Boolean) {
     val separator: Color = IosDesign.separator(dark)
 
     /** Инверсный акцент, как у кнопки «Скачать» в Details: чёрный в светлой теме, белый в тёмной. */
-    val strong: Color = if (dark) Color.White else Color.Black
+    val strong: Color = (if (dark) Color.White else Color.Black).orNext(dark) { ink }
     val onStrong: Color = if (dark) Color.Black else Color.White
 }
 
@@ -156,7 +159,7 @@ internal fun AgentSparkle(active: Boolean, modifier: Modifier = Modifier, size: 
 @Composable
 internal fun AgentTypingDots(color: Color, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "agentDots")
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         repeat(3) { index ->
             val level by transition.animateFloat(
                 0.25f, 1f,
@@ -187,7 +190,7 @@ internal fun AgentPageFrame(
     header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     bottom: @Composable () -> Unit = {},
-    content: @Composable (PaddingValues) -> Unit,
+    content: @Composable (LayoutPaddingValues) -> Unit,
 ) {
     val density = LocalDensity.current
     var headerHeight by remember { mutableIntStateOf(0) }
@@ -217,14 +220,14 @@ internal fun AgentHeader(
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = spacedBy(8.dp),
     ) {
         leading()
         Row(
             Modifier.weight(1f).heightIn(min = 42.dp).agentFloating(CircleShape, palette).clip(CircleShape).background(palette.surface)
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = spacedBy(8.dp),
         ) {
             AgentSparkle(working, size = 20.dp)
             Column(Modifier.weight(1f)) {
@@ -288,7 +291,7 @@ private fun sentChips(turn: AgentChatTurn, strings: AgentStrings): List<SentChip
 private fun UserBubble(turn: AgentChatTurn, strings: AgentStrings, palette: AgentPalette, modifier: Modifier) {
     val chips = sentChips(turn, strings)
     if (turn.question.isBlank() && chips.isEmpty()) return
-    Column(modifier.widthIn(max = 320.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.widthIn(max = 320.dp), horizontalAlignment = Alignment.End, verticalArrangement = spacedBy(6.dp)) {
         for (chip in chips) AgentChip(chip.icon, chip.label, palette)
         if (turn.question.isNotBlank()) {
             Box(
@@ -304,7 +307,7 @@ internal fun AgentConfirmation(card: AgentCard, strings: AgentStrings, palette: 
     val proposal = card.proposal
     val outcome = card.outcome
     if (outcome != null) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacedBy(8.dp)) {
             val confirmed = outcome == AgentActionOutcome.CONFIRMED
             Icon(
                 painterResource(if (confirmed) R.drawable.ph_check else R.drawable.ph_x), null,
@@ -315,7 +318,7 @@ internal fun AgentConfirmation(card: AgentCard, strings: AgentStrings, palette: 
         return
     }
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(palette.surface)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = spacedBy(8.dp)) {
             Text(proposal.title, color = palette.text, fontWeight = FontWeight.SemiBold)
             Text(strings.change(proposal.change), color = palette.secondary, style = MaterialTheme.typography.bodyMedium)
             val listed = when (val change = proposal.change) {
@@ -324,7 +327,7 @@ internal fun AgentConfirmation(card: AgentCard, strings: AgentStrings, palette: 
                 else -> emptyList()
             }
             listed.forEach { Text("• $it", color = palette.text, style = MaterialTheme.typography.bodyMedium) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = spacedBy(8.dp)) {
                 Button(
                     onClick = { onDecision(proposal.id, true) },
                     colors = ButtonDefaults.buttonColors(containerColor = BrandOrange, contentColor = Color.Black),
@@ -352,7 +355,7 @@ private fun TurnView(
         visibleState = visible,
         enter = fadeIn(tween(220)) + slideInVertically(MotionTokens.sheetPresent()) { it / 6 },
     ) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = spacedBy(12.dp)) {
             UserBubble(turn, strings, palette, Modifier.align(Alignment.End))
             for (card in turn.cards) AgentConfirmation(card, strings, palette, onDecision)
             turn.answer?.let { answer ->
@@ -375,7 +378,7 @@ internal fun AgentConversation(
     onExample: (String) -> Unit,
     onAction: (SurfaceAction) -> Unit,
     onDecision: (String, Boolean) -> Unit,
-    contentPadding: PaddingValues,
+    contentPadding: LayoutPaddingValues,
     hint: String? = null,
 ) {
     val list = rememberLazyListState()
@@ -393,14 +396,14 @@ internal fun AgentConversation(
             start = 18.dp, end = 18.dp,
             top = contentPadding.calculateTopPadding() + 8.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = spacedBy(16.dp),
     ) {
         items(state.turns.size) { index ->
             TurnView(state.turns[index], index == state.turns.lastIndex, state, strings, palette, onAction, onDecision)
         }
         item {
             if (state.running && state.turns.lastOrNull()?.cards?.none { it.outcome == null } == true) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacedBy(10.dp)) {
                     AgentTypingDots(BrandOrange)
                     Text(
                         if (state.searching) strings.searching else strings.thinking,
@@ -463,7 +466,7 @@ private fun AgentEmptyState(
     palette: AgentPalette,
     strings: AgentStrings,
     onExample: (String) -> Unit,
-    contentPadding: PaddingValues,
+    contentPadding: LayoutPaddingValues,
     hint: String?,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -489,9 +492,9 @@ private fun AgentEmptyState(
             Text(hint, Modifier.padding(top = 10.dp), color = palette.secondary, style = MaterialTheme.typography.bodyMedium)
         }
         Spacer(Modifier.weight(1.1f))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = spacedBy(10.dp)) {
             strings.topics.chunked(2).take(rows).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = spacedBy(10.dp)) {
                     row.forEach { topic -> AgentTopicCard(topic, palette, Modifier.weight(1f)) { onExample(topic.prompt) } }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }

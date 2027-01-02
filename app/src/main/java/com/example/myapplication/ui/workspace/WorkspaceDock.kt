@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.workspace
 
+import com.example.myapplication.ui.design.Icon
 import com.example.myapplication.ui.shared.PlacedCoordinates
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -15,7 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -64,6 +64,8 @@ fun WorkspaceDock(
     menuWindowMorph: MenuWindowMorph? = null,
     /** Разделы рабочей области: книги выключаются в настройках, тогда их гнезда в доке нет. */
     pages: List<WorkspacePage> = WorkspacePage.Ordered,
+    /** Где сейчас стоит пейджер (страница с дробью): в новом дизайне подсветка едет вместе со страницей. */
+    position: (() -> Float)? = null,
 ) {
     val dimAlpha by animateFloatAsState(
         targetValue = if (dimmed) 0.35f else 1f,
@@ -102,6 +104,8 @@ fun WorkspaceDock(
             MenuSlotIcon(morph = menuWindowMorph, tint = tint, contentDescription = menuLabel)
         },
         selectedIndex = if (menuOpen) pages.size else selected.index,
+        position = if (menuOpen) null else position,
+        onDragSelect = { index -> if (!dimmed && !hidden) { if (index < pages.size) onSelect(pages[index]) else onOpenMenu() } },
         // Кнопка поиска видна ВСЕГДА, а не только на коллекции: иначе капсула меняла бы
         // ширину при каждом свайпе, а вместе с ней прыгал бы шаг подсветки. Нажатие с
         // другого раздела сначала возвращает на коллекцию — искать всё равно можно только там.

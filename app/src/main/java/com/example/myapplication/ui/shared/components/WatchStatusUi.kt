@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.StatusSuccess
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Bookmark
@@ -11,8 +13,6 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.myapplication.data.models.WatchStatus
-import com.example.myapplication.ui.shared.theme.BrandOrange
-import com.example.myapplication.ui.shared.theme.StatusSuccess
 
 /**
  * Акцент статуса — только из брендовой палитры (оранжевый / зелёный / нейтральный): «идёт» — оранжевый,

@@ -1,5 +1,12 @@
 package com.example.myapplication.ui.details
 
+import com.example.myapplication.ui.design.BrandOrangeBright
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.components.SpringyOutlinedField
 import com.example.myapplication.ui.shared.mascot.MascotEmptyState
 import com.example.myapplication.ui.shared.mascot.MascotScene
@@ -18,14 +25,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,7 +40,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -43,10 +47,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -71,7 +73,6 @@ import com.example.myapplication.domain.enrichment.PosterCandidate
 import com.example.myapplication.domain.enrichment.TitleCandidate
 import com.example.myapplication.ui.shared.components.accent
 import com.example.myapplication.ui.shared.components.icon
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.MotionTokens
 import com.example.myapplication.ui.shared.theme.SnProFamily
@@ -207,13 +208,13 @@ private fun CoversGrid(state: DetailsPickerState.Covers, onPick: (PosterCandidat
             flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(),
             columns = GridCells.Fixed(3),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = spacedBy(10.dp),
+            verticalArrangement = spacedBy(12.dp),
         ) {
             items(state.items, key = { it.url }) { poster ->
                 Column(
                     Modifier.clickable(enabled = !state.saving) { onPick(poster) },
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = spacedBy(4.dp),
                 ) {
                     AsyncImage(
                         model = ImageRequest.Builder(LocalContext.current).data(poster.url).crossfade(true).build(),
@@ -305,7 +306,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StatusContent(
         flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(),
         modifier = Modifier.weight(1f, fill = false),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = spacedBy(8.dp),
     ) {
         items(WatchStatus.entries, key = { it.name }) { status ->
             StatusRow(
@@ -454,7 +455,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SourcesContent(
             LazyColumn(
                 flingBehavior = com.example.myapplication.ui.shared.theme.IosScroll.flingBehavior(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = spacedBy(8.dp),
             ) {
                 items(state.items, key = { it.key }) { candidate ->
                     CandidateRow(candidate, enabled = !state.saving, onClick = { onPick(candidate) })
@@ -536,7 +537,7 @@ private fun CandidateRow(candidate: TitleCandidate, enabled: Boolean, onClick: (
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = spacedBy(2.dp)) {
             Text(
                 candidate.titleEn,
                 fontFamily = SnProFamily,

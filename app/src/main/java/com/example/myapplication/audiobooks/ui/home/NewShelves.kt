@@ -1,5 +1,11 @@
 package com.example.myapplication.audiobooks.ui.home
 
+import com.example.myapplication.ui.design.PaddingValues
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.orNext
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.theme.LightPalette
 import com.example.myapplication.ui.redesign.SoftPill
 import com.example.myapplication.ui.redesign.softSurface
@@ -18,7 +24,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -27,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -38,8 +42,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -228,7 +230,7 @@ internal fun SpineRow(
         if (scrolls && LocalBookMesh.current != null) {
             LazyRow(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SpineGap),
+                horizontalArrangement = spacedBy(SpineGap),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 items(n) { index -> spine(index, books[index]) }
@@ -239,7 +241,7 @@ internal fun SpineRow(
             Modifier
                 .fillMaxWidth()
                 .then(if (scrolls) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
-            horizontalArrangement = Arrangement.spacedBy(
+            horizontalArrangement = spacedBy(
                 SpineGap,
                 if (scrolls) Alignment.Start else Alignment.CenterHorizontally,
             ),
@@ -255,7 +257,7 @@ internal fun bookKey(b: CachedBook): String = "${b.source}/${b.key}/${b.title}"
 /** Линия полки: тонкая светлая кромка и мягкая тень вниз, края растворяются. */
 @Composable
 internal fun ShelfBaseline(isDark: Boolean, modifier: Modifier = Modifier) {
-    val ink = if (isDark) Color.White else Color.Black
+    val ink = (if (isDark) Color.White else Color.Black).orNext(isDark) { ink }
     Box(
         modifier
             .fillMaxWidth()
@@ -303,7 +305,7 @@ internal fun ShelfCardV2(
     bookModifier: (index: Int) -> Modifier = { Modifier },
     onFaces: (index: Int, faces: BookFaceLayers) -> Unit = { _, _ -> },
 ) {
-    val ink = if (isDark) Color.White else Color(0xFF111111)
+    val ink = (if (isDark) Color.White else Color(0xFF111111)).orNext(isDark) { ink }
     val shape = RoundedCornerShape(24.dp)
     if (LocalNewDesign.current) {
         // Сжатия под пальцем нет намеренно: масштаб сдвинул бы точку, из которой вылетают книги.
@@ -400,7 +402,7 @@ private fun ShelfStage(
             val dims = angledDims(cover)
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+                horizontalArrangement = spacedBy(gap, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 PlaceholderStyles.take(3).forEachIndexed { index, style ->
@@ -424,7 +426,7 @@ private fun ShelfStage(
             val dims = angledDims(cover)
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+                horizontalArrangement = spacedBy(gap, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 books.forEachIndexed { index, book ->
@@ -527,7 +529,7 @@ internal fun ShelfPageV2(
     onBook: (CachedBook) -> Unit,
     onClose: () -> Unit,
 ) {
-    val ink = if (isDark) Color.White else Color(0xFF111111)
+    val ink = (if (isDark) Color.White else Color(0xFF111111)).orNext(isDark) { ink }
     val density = LocalDensity.current
     val rise = with(density) { 24.dp.toPx() }
     val captionRise = with(density) { 6.dp.toPx() }
@@ -545,8 +547,8 @@ internal fun ShelfPageV2(
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 160.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = spacedBy(10.dp),
+            verticalArrangement = spacedBy(10.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {

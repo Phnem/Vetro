@@ -1,5 +1,15 @@
 package com.example.myapplication.ui.workspace
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
+import com.example.myapplication.ui.design.isNext
+import com.example.myapplication.ui.design.Sight
+import com.example.myapplication.ui.design.Scenery
+import com.example.myapplication.ui.design.LocalTravel
+import com.example.myapplication.ui.design.LandscapeCanvas
+import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
+import com.example.myapplication.ui.design.padding
 import androidx.compose.runtime.rememberUpdatedState
 import com.example.myapplication.data.local.ContentSections
 import com.example.myapplication.data.local.ContentSection
@@ -20,11 +30,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.runtime.Composable
@@ -263,6 +271,17 @@ fun WorkspaceScreen(
     }
     LaunchedEffect(menuOpen) { if (menuOpen) notificationTray.collapse() }
 
+    // Пейзаж нового дизайна: один на все разделы, камеру ведёт пейджер. В прежнем виде его никто не рисует.
+    val scenery = remember(pagerState) {
+        Scenery(SectionSights) { pagerState.currentPage + pagerState.currentPageOffsetFraction }
+    }
+    LaunchedEffect(scenery, homeViewModel) {
+        // Солнце горит ярче, пока в коллекции есть непросмотренные обновления.
+        homeViewModel.uiState.map { it.updates.isNotEmpty() }.distinctUntilChanged().collectLatest { fresh ->
+            scenery.sun.animateTo(if (fresh) Scenery.FRESH else Scenery.CALM, MotionTokens.camera())
+        }
+    }
+
     // Пока страницы едут, их стекло неподвижно относительно собственных бэкдропов — координаты
     // ему не нужны, и kyant не должен пересчитывать его на каждом кадре (см. PinnableBackdrop).
     val pinnedDuringSwipe = remember(pagerState) { { pagerState.isScrollInProgress } }
@@ -276,6 +295,7 @@ fun WorkspaceScreen(
             LocalBackdropPinned provides pinnedDuringSwipe,
             com.example.myapplication.agent.LocalAgentOpener provides if (availableAgent != null) { id: String? -> navController.navigateToAgent(id) } else null,
         ) {
+        if (isNext) LandscapeCanvas(scenery, Modifier.fillMaxSize())
         if (pagesReady) HorizontalPager(
             flingBehavior = IosScroll.pagerFlingBehavior(pagerState),
             // Резинка на краях у «наезда» страниц читается как дёрганье (см. IosScroll.pagerFlingBehavior).
@@ -292,6 +312,7 @@ fun WorkspaceScreen(
             userScrollEnabled = !cardSelectionActive && !com.example.myapplication.ui.shared.SheetGate.anyOpen,
         ) { index ->
             Box(modifier = Modifier.workspacePageMotion(pagerState, index)) {
+            CompositionLocalProvider(LocalTravel provides scenery.travels[index]) {
             when (WorkspacePage.ofIndex(index)) {
                 WorkspacePage.HOME -> HomeScreen(
                     navController = navController,
@@ -321,6 +342,7 @@ fun WorkspaceScreen(
                     onOverlayVisibleChange = { settingsOverlayVisible = it },
                     onDockVisibleChange = { settingsDockVisible = it },
                 )
+            }
             }
             }
         }
@@ -440,6 +462,7 @@ fun WorkspaceScreen(
             // новому разделу. С settledPage она стояла бы на старом до конца анимации и потом
             // прыгала.
             selected = WorkspacePage.ofIndex(pagerState.targetPage),
+            position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
             language = language,
             dimmed = cardSelectionActive,
             onSelect = { page ->
@@ -472,7 +495,7 @@ private fun Modifier.workspacePageMotion(pagerState: PagerState, index: Int): Mo
         scaleX = transform.scale
         scaleY = transform.scale
         translationX = transform.translationXFraction * size.width
-        shape = RoundedCornerShape(transform.cornerDp.dp)
+        shape = FreeCornerShape(transform.cornerDp.dp)
         clip = transform.cornerDp > 0f
     }
     .drawWithContent {
@@ -510,8 +533,14 @@ private fun Modifier.workspacePageMotion(pagerState: PagerState, index: Int): Mo
     // выигрыш в обычном скролле в пределах шума. Цена — текстура размером со страницу.
     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
 
+/** В новом дизайне страницы прозрачные и лежат на общем пейзаже: они просто едут рядом, «наезд» смешал бы их. */
+private val FlatPage = PageTransform(scale = 1f, translationXFraction = 0f, dimAlpha = 0f, cornerDp = 0f, shadowAlpha = 0f)
+
+/** Точки разделов на панораме, в порядке [WorkspacePage]: мыс слева от солнца, река под солнцем, остров. */
+private val SectionSights = listOf(Sight(pan = .28f, horizon = .29f), Sight(pan = .60f, horizon = .22f), Sight(pan = .94f, horizon = .25f))
+
 private fun PagerState.transformFor(index: Int): PageTransform =
-    workspacePageTransform(workspacePageOffset(index, currentPage, currentPageOffsetFraction))
+    if (isNext) FlatPage else workspacePageTransform(workspacePageOffset(index, currentPage, currentPageOffsetFraction))
 
 /** Ширина и предельная плотность тени по ведущему краю наезжающей страницы. */
 private val PAGE_SHADOW_WIDTH = 24.dp

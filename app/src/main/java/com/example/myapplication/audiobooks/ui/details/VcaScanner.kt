@@ -1,5 +1,8 @@
 package com.example.myapplication.audiobooks.ui.details
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
 import android.Manifest
 import android.content.pm.PackageManager
 import android.util.Size
@@ -20,10 +23,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,7 +47,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap

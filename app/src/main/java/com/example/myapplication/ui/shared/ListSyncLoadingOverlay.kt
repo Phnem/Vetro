@@ -1,5 +1,9 @@
 package com.example.myapplication.ui.shared
 
+import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -14,16 +18,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -87,7 +87,7 @@ fun ListSyncLoadingOverlay(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(corner))
+                .clip(FreeCornerShape(corner))
                 .background(panelTint)
                 .glassFill(isDark)
                 .glassRim(corner, isDark)
@@ -279,7 +279,7 @@ private fun GradientLinearProgress(
     val cornerPx = 2.dp
     if (fraction != null) {
         Canvas(
-            modifier = modifier.clip(RoundedCornerShape(cornerPx))
+            modifier = modifier.clip(FreeCornerShape(cornerPx))
         ) {
             val w = size.width
             val h = size.height
@@ -315,7 +315,7 @@ private fun GradientLinearProgress(
             label = "sh"
         )
         Canvas(
-            modifier = modifier.clip(RoundedCornerShape(cornerPx))
+            modifier = modifier.clip(FreeCornerShape(cornerPx))
         ) {
             val w = size.width
             val h = size.height

@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.settings
 
+import com.example.myapplication.ui.design.BrandOrangeBright
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import com.example.myapplication.ui.shared.LocalNewDesign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,15 +13,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.data.ai.byok.ByokRoute
 import com.example.myapplication.ui.shared.fluidClickable
-import com.example.myapplication.ui.shared.theme.BrandOrangeBright
 import com.example.myapplication.ui.shared.theme.IosDesign
 import com.example.myapplication.ui.shared.theme.SnProFamily
 
@@ -106,11 +107,11 @@ fun AiConnectionCard(
             .background(colors.glass)
             .border(1.dp, colors.border, shape)
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = spacedBy(14.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = spacedBy(12.dp)) {
             ByokIconTile(Icons.Outlined.Key, colors, size = 40.dp, accent = true)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = spacedBy(4.dp)) {
                 Text(
                     text = strings.label,
                     color = colors.text,
@@ -131,7 +132,7 @@ fun AiConnectionCard(
             }
             if (!newDesign) shown.provider?.let { ActiveBadge(strings.active(it), isDark, Modifier.widthIn(max = 132.dp)) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = spacedBy(8.dp)) {
             if (shown.connected) {
                 ByokCapsule(
                     text = strings.configure,
@@ -173,7 +174,7 @@ private fun ActiveBadge(text: String, isDark: Boolean, modifier: Modifier = Modi
             .border(1.dp, ByokSuccess.copy(alpha = 0.3f), CircleShape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = spacedBy(6.dp),
     ) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(ByokSuccess))
         Text(

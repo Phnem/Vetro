@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.shared.components
 
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.DrawableRes
@@ -25,16 +30,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -315,7 +316,7 @@ private fun WebLinkPopupMenu(
             ) {
                 Column(modifier = Modifier.width(MENU_WIDTH)) {
                     if (menuBelow) MenuArrow(pointUp = true, fraction = arrowFraction, color = pillColor)
-                    Column(verticalArrangement = Arrangement.spacedBy(MENU_GAP)) {
+                    Column(verticalArrangement = spacedBy(MENU_GAP)) {
                         links.forEach { link ->
                             val res = webLinkIconRes(link.siteKey) ?: return@forEach
                             val name = ApprovedSite.of(link.siteKey)?.displayName ?: link.siteKey

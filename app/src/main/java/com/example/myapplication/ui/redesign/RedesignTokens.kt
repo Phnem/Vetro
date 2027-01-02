@@ -1,21 +1,21 @@
 package com.example.myapplication.ui.redesign
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.BrandSand
+import com.example.myapplication.ui.design.RoundedCornerShape
 import androidx.compose.ui.graphics.SolidColor
 import com.example.myapplication.ui.design.step
 import com.example.myapplication.ui.design.orNext
 import com.example.myapplication.ui.design.isNext
 import com.example.myapplication.ui.design.designTones
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.ui.shared.theme.BrandOrange
-import com.example.myapplication.ui.shared.theme.BrandSand
 
 /**
  * Токены нового дизайна. Он постоянный: `LocalNewDesign` всегда `true`.
  *
- * Цвета берутся только из брендовой палитры ([com.example.myapplication.ui.shared.theme.BrandOrange]
+ * Цвета берутся только из брендовой палитры ([com.example.myapplication.ui.design.BrandOrange]
  * и нейтрали), пружины — только из `MotionTokens`. Всё новое лежит в пакете `ui/redesign`: экраны
  * ветвятся по `LocalNewDesign` и зовут отсюда, поэтому утверждённый дизайн переносится целиком, а
  * отклонённый удаляется вместе с пакетом.
@@ -33,7 +33,7 @@ object Redesign {
     val ActionSize get() = 54.dp.step()
     val PillHeight get() = 38.dp.step()
 
-    val CardShape = RoundedCornerShape(RadiusCard)
+    val CardShape get() = RoundedCornerShape(RadiusCard)
     val InnerShape get() = RoundedCornerShape(RadiusInner)
 
     /** Мягкая поверхность группы: в тёмной теме подсвечивает фон, в светлой — белый лист с тенью. */

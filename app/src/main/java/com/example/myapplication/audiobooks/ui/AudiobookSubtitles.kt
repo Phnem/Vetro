@@ -1,5 +1,10 @@
 package com.example.myapplication.audiobooks.ui
 
+import com.example.myapplication.ui.design.BrandOrange
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,12 +18,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,7 +48,6 @@ import com.example.myapplication.media.subtitles.whisper.ModelState
 import com.example.myapplication.media.subtitles.whisper.WhisperModel
 import com.example.myapplication.media.subtitles.whisper.WhisperModelStore
 import com.example.myapplication.network.AppLanguage
-import com.example.myapplication.ui.shared.theme.BrandOrange
 import com.example.myapplication.ui.shared.theme.SnProFamily
 import com.phnem.vetro.R
 import kotlinx.coroutines.delay
@@ -213,7 +214,7 @@ internal fun ColumnScope.SubtitlesSheetContent(
     }
     if (mode == AudiobookSubtitleMode.BOOK_TEXT) {
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(start = 4.dp)) {
+        Row(horizontalArrangement = spacedBy(8.dp), modifier = Modifier.padding(start = 4.dp)) {
             if (bookState is BookTextState.NeedsModel) ModelButton(models, modelStates, WhisperModel.BASE, strings)
             if (bookState is BookTextState.NotFound || bookState is BookTextState.Mismatch || bookState is BookTextState.Failed) {
                 SmallAction(strings.searchAgain, primary = false) {

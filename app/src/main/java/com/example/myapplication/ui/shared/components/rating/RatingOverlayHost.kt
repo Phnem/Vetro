@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.shared.components.rating
 
+import androidx.compose.foundation.shape.RoundedCornerShape as FreeCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -13,10 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -138,7 +138,7 @@ fun RatingOverlayHost(
                     // Держим бабл видимым почти весь путь и гасим только в конце втягивания,
                     // чтобы было видно, как он «всасывается» в слайдер.
                     alpha = (p * 5f).coerceIn(0f, 1f)
-                    shape = RoundedCornerShape((8f + (1f - p) * 40f).dp)
+                    shape = FreeCornerShape((8f + (1f - p) * 40f).dp)
                     clip = true
                 },
         ) {

@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.home.cardmenu
 
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -24,7 +26,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -264,7 +265,7 @@ internal fun ActionMenuOverlay(
                     }
                     .width(actionsWidth)
                     .testTag("card_action_row"),
-                horizontalArrangement = Arrangement.spacedBy(ACTION_SPACING, Alignment.CenterHorizontally),
+                horizontalArrangement = spacedBy(ACTION_SPACING, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 actions.forEachIndexed { index, action ->

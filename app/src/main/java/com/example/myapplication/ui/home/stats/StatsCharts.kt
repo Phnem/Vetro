@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.home.stats
 
+import com.example.myapplication.ui.design.Icon
+import com.example.myapplication.ui.design.RoundedCornerShape
+import com.example.myapplication.ui.design.Text
+import com.example.myapplication.ui.design.padding
+import com.example.myapplication.ui.design.spacedBy
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -15,12 +20,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -81,7 +82,7 @@ internal data class StatsColumnItem(
 private val ColumnHeight = 170.dp
 private val ColumnGap = 10.dp
 private val ColumnMaxWidth = 52.dp
-private val ColumnShape = RoundedCornerShape(16.dp)
+private val ColumnShape get() = RoundedCornerShape(16.dp)
 private const val ColumnMinFraction = 0.08f
 
 @Composable
@@ -94,7 +95,7 @@ internal fun StatsColumns(items: List<StatsColumnItem>, selected: Int?, onToggle
         val startX = (maxWidth - (width * count + ColumnGap * (count - 1))) / 2
         Row(
             modifier = Modifier.align(Alignment.TopCenter),
-            horizontalArrangement = Arrangement.spacedBy(ColumnGap),
+            horizontalArrangement = spacedBy(ColumnGap),
         ) {
             items.forEachIndexed { i, item ->
                 val isSelected = i == selected
@@ -164,14 +165,14 @@ internal data class StatsRow(
 
 private val RowHeight = 68.dp
 private val RowGap = 10.dp
-private val RowShape = RoundedCornerShape(22.dp)
+private val RowShape get() = RoundedCornerShape(22.dp)
 
 @Composable
 internal fun StatsRows(rows: List<StatsRow>, selected: Int?, onTap: (Int) -> Unit) {
     val reveal = LocalStatsReveal.current
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
+        Column(verticalArrangement = spacedBy(RowGap)) {
             rows.forEachIndexed { i, row ->
                 val active = i == selected
                 val background by animateColorAsState(
